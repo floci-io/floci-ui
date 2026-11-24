@@ -64,6 +64,7 @@ describe('describeRequest', () => {
         // The usage of a payment key is an operation on the key, not a child
         // that is created.
         expect(describeRequest('POST', '/api/clouds/aws/services/paymentcryptography/resources/k/usage')).toMatchObject({operation: 'Usage'})
+        expect(describeRequest('POST', '/api/clouds/aws/services/paymentcryptography/resources/k/policy')).toMatchObject({operation: 'Policy'})
         expect(describeRequest('DELETE', '/api/clouds/aws/services/email/inbox')).toMatchObject({operation: 'Clear'})
     })
 
