@@ -905,6 +905,7 @@ describe('AwsPaymentCryptographyAdapter', () => {
         expect((sent[0] as ListKeysCommand).input).toEqual({MaxResults: 1})
     })
 
+
     test('the command a key is read with has one name in the file', () => {
         const source = readFileSync(new URL('./AwsPaymentCryptographyAdapter.ts', import.meta.url), 'utf8')
 
@@ -916,6 +917,19 @@ describe('AwsPaymentCryptographyAdapter', () => {
         // the rules of a key's replication are read from the same answer the
         // detail is.
         expect(source.match(/new GetKeyCommand\(/g)).toHaveLength(1)
+    })
+
+    test('each method keeps its own documentation', () => {
+        const source = readFileSync(new URL('./AwsPaymentCryptographyAdapter.ts', import.meta.url), 'utf8')
+        const deletion = source.indexOf('async delete(')
+
+        // The text about the deletion belongs to the deletion and to nothing
+        // else, so it is not the documentation of the method above it.
+        expect(source.match(/Deletion is scheduled, not immediate/g)).toHaveLength(1)
+        expect(source.slice(source.lastIndexOf('/**', deletion), deletion)).toContain(
+            'Deletion is scheduled, not immediate',
+        )
+
     })
 
     describe('aliases', () => {
