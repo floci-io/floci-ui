@@ -212,6 +212,191 @@ describe('credentialed route CORS', () => {
         expect(writes).toBe(2)
     })
 
+    test('refuses a cross-origin write that makes a key, because a key may be made by importing a block', async () => {
+        const routes = new Hono()
+        let writes = 0
+        routes.post('/:cloud/services/paymentcryptography/resources', (c) => {
+            writes += 1
+            return c.json({ok: true})
+        })
+        routes.post('/:cloud/services/s3/resources', (c) => {
+            writes += 1
+            return c.json({ok: true})
+        })
+        const app = createApiApp(routes)
+
+        const url = 'http://localhost/api/clouds/aws/services/paymentcryptography/resources'
+        const preflight = await app.fetch(new Request(url, {
+            method: 'OPTIONS',
+            headers: {origin: UNTRUSTED_ORIGIN, 'access-control-request-method': 'POST'},
+        }))
+        expect(preflight.headers.get('access-control-allow-origin')).toBeNull()
+
+        for (const origin of [UNTRUSTED_ORIGIN, 'null']) {
+            const response = await app.fetch(new Request(url, {method: 'POST', headers: {origin}}))
+            expect(response.status).toBe(403)
+        }
+        const trusted = await app.fetch(new Request(url, {method: 'POST', headers: {origin: TRUSTED_ORIGIN}}))
+        expect(trusted.status).toBe(200)
+
+        // The refusal is about a payment cryptography key: another service's
+        // create route is not a key and stays permissive.
+        const other = await app.fetch(new Request(
+            'http://localhost/api/clouds/aws/services/s3/resources',
+            {method: 'POST', headers: {origin: UNTRUSTED_ORIGIN}},
+        ))
+        expect(other.status).toBe(200)
+        expect(other.headers.get('access-control-allow-origin')).toBe('*')
+        expect(writes).toBe(2)
+    })
+
+    test('refuses a cross-origin delete of a key, because it takes the key away', async () => {
+        const routes = new Hono()
+        let deletes = 0
+        routes.delete('/:cloud/services/paymentcryptography/resources/:id', (c) => {
+            deletes += 1
+            return c.json({ok: true})
+        })
+        const app = createApiApp(routes)
+
+        // The delete is a request without a body and without a header of its
+        // own, so the browser sends it without asking first: the refusal is
+        // what stops it.
+        const url = 'http://localhost/api/clouds/aws/services/paymentcryptography/resources/key%2Fabc1234'
+        const preflight = await app.fetch(new Request(url, {
+            method: 'OPTIONS',
+            headers: {origin: UNTRUSTED_ORIGIN, 'access-control-request-method': 'DELETE'},
+        }))
+        expect(preflight.headers.get('access-control-allow-origin')).toBeNull()
+
+        for (const origin of [UNTRUSTED_ORIGIN, 'null']) {
+            const response = await app.fetch(new Request(url, {method: 'DELETE', headers: {origin}}))
+            expect(response.status).toBe(403)
+        }
+        const trusted = await app.fetch(new Request(url, {method: 'DELETE', headers: {origin: TRUSTED_ORIGIN}}))
+        expect(trusted.status).toBe(200)
+        expect(deletes).toBe(1)
+    })
+
+    test('refuses a cross-origin write of the tags of a key', async () => {
+        const routes = new Hono()
+        let writes = 0
+        routes.patch('/:cloud/services/paymentcryptography/resources/:id/tags', (c) => {
+            writes += 1
+            return c.json({ok: true})
+        })
+        const app = createApiApp(routes)
+
+        // The tags are written on the key, and the write is on a row of the key,
+        // so the row rule closes it with the row.
+        const url = 'http://localhost/api/clouds/aws/services/paymentcryptography/resources/key%2Fabc1234/tags'
+        const preflight = await app.fetch(new Request(url, {
+            method: 'OPTIONS',
+            headers: {origin: UNTRUSTED_ORIGIN, 'access-control-request-method': 'PATCH'},
+        }))
+        expect(preflight.headers.get('access-control-allow-origin')).toBeNull()
+
+        const trusted = await app.fetch(new Request(url, {
+            method: 'OPTIONS',
+            headers: {origin: TRUSTED_ORIGIN, 'access-control-request-method': 'PATCH'},
+        }))
+        expect(trusted.headers.get('access-control-allow-origin')).toBe(TRUSTED_ORIGIN)
+        expect(writes).toBe(0)
+    })
+
+    test('does not serve the list of the account keys to another origin', async () => {
+        const routes = new Hono()
+        routes.get('/:cloud/services/paymentcryptography/resources', (c) => c.json({items: []}))
+        const app = createApiApp(routes)
+
+        // The create route is the path of the collection, so the rule that
+        // refuses the create refuses the read with it: a hostile page should
+        // not learn which keys the account holds.
+        const url = 'http://localhost/api/clouds/aws/services/paymentcryptography/resources'
+        const response = await app.fetch(new Request(url, {headers: {origin: UNTRUSTED_ORIGIN}}))
+        expect(response.headers.get('access-control-allow-origin')).toBeNull()
+
+        const trusted = await app.fetch(new Request(url, {headers: {origin: TRUSTED_ORIGIN}}))
+        expect(trusted.headers.get('access-control-allow-origin')).toBe(TRUSTED_ORIGIN)
+    })
+
+    test('refuses a cross-origin export, so a request that does not ask first is refused too', async () => {
+        const routes = new Hono()
+        let exports = 0
+        routes.post('/:cloud/services/paymentcryptography/resources/:id/export', (c) => {
+            exports += 1
+            return c.json({keyMaterial: 'D0112P0'})
+        })
+        const app = createApiApp(routes)
+
+        // A request with a simple content type asks nothing first, so the
+        // refusal is the only thing that stops it: the material of the key
+        // would be read out of the account.
+        const url = 'http://localhost/api/clouds/aws/services/paymentcryptography/resources/key%2Fabc1234/export'
+        const response = await app.fetch(new Request(url, {
+            method: 'POST',
+            headers: {origin: UNTRUSTED_ORIGIN, 'content-type': 'text/plain'},
+            body: '{}',
+        }))
+        expect(response.status).toBe(403)
+        expect(exports).toBe(0)
+
+        const trusted = await app.fetch(new Request(url, {
+            method: 'POST',
+            headers: {origin: TRUSTED_ORIGIN, 'content-type': 'application/json'},
+            body: '{}',
+        }))
+        expect(trusted.status).toBe(200)
+        expect(exports).toBe(1)
+    })
+
+    test('does not serve the list of the account KMS keys to another origin', async () => {
+        const routes = new Hono()
+        routes.get('/:cloud/services/kms/resources', (c) => c.json({items: []}))
+        const app = createApiApp(routes)
+
+        // The list says which keys the account holds, and a hostile page should
+        // not learn that.
+        const url = 'http://localhost/api/clouds/aws/services/kms/resources'
+        const response = await app.fetch(new Request(url, {headers: {origin: UNTRUSTED_ORIGIN}}))
+        expect(response.headers.get('access-control-allow-origin')).toBeNull()
+
+        const trusted = await app.fetch(new Request(url, {headers: {origin: TRUSTED_ORIGIN}}))
+        expect(trusted.headers.get('access-control-allow-origin')).toBe(TRUSTED_ORIGIN)
+    })
+
+    test('refuses a cross-origin delete of a KMS key', async () => {
+        const routes = new Hono()
+        let deletes = 0
+        routes.delete('/:cloud/services/kms/resources/:id', (c) => {
+            deletes += 1
+            return c.json({ok: true})
+        })
+        const app = createApiApp(routes)
+
+        const url = 'http://localhost/api/clouds/aws/services/kms/resources/key-1'
+        for (const origin of [UNTRUSTED_ORIGIN, 'null']) {
+            const response = await app.fetch(new Request(url, {method: 'DELETE', headers: {origin}}))
+            expect(response.status).toBe(403)
+        }
+        const trusted = await app.fetch(new Request(url, {method: 'DELETE', headers: {origin: TRUSTED_ORIGIN}}))
+        expect(trusted.status).toBe(200)
+        expect(deletes).toBe(1)
+    })
+
+    test('the console reached by the loopback address is trusted as well', async () => {
+        const routes = new Hono()
+        routes.get('/:cloud/services/paymentcryptography/resources', (c) => c.json({items: []}))
+        const app = createApiApp(routes)
+
+        // The dev server serves the console by the address as well as by the
+        // name, so a console opened by the address is the console the operator
+        // asked for.
+        const url = 'http://localhost/api/clouds/aws/services/paymentcryptography/resources'
+        const response = await app.fetch(new Request(url, {headers: {origin: 'http://127.0.0.1:4500'}}))
+        expect(response.headers.get('access-control-allow-origin')).toBe('http://127.0.0.1:4500')
+    })
+
     test('keeps existing non-crypto KMS routes permissive', async () => {
         const schema = await server.fetch(new Request(KMS_SCHEMA_URL, {
             headers: {origin: UNTRUSTED_ORIGIN},
