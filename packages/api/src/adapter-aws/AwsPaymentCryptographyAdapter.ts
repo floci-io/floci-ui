@@ -54,6 +54,7 @@ import type {
     CloudResource,
     CloudServiceAdapter,
     CreateResourceInput,
+    ExportedKeyMaterial,
     ResourceQuery,
     ServiceSchema,
 } from '../cloud-spi/types'
