@@ -17,6 +17,8 @@ async function mockCloudApi(page: Page) {
             json = {cloud, service: 'storage', displayName: 'Storage', actions: ['list'], fields: [], filters: [], columns: [{name: 'name', label: 'Name'}]}
         } else if (path.endsWith('/resources')) {
             json = []
+        } else if (path.endsWith('/resource-counts')) {
+            json = []
         } else {
             throw new Error(`Unexpected API request: ${path}`)
         }

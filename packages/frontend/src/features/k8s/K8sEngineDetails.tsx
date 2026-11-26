@@ -346,4 +346,5 @@ function invalidateK8sQueries(queryClient: ReturnType<typeof useQueryClient>, cl
     void queryClient.invalidateQueries({queryKey: ['k8s', cloud, clusterName]})
     void queryClient.invalidateQueries({predicate: ({queryKey}) => isExplorerListKey(queryKey, cloud, 'k8s')})
     void queryClient.invalidateQueries({queryKey: cloudQueryKeys.resources(cloud, 'k8s')})
+    void queryClient.invalidateQueries({queryKey: cloudQueryKeys.resourceCounts(cloud)})
 }
