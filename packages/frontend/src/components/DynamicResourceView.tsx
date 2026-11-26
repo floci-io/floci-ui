@@ -1212,6 +1212,7 @@ export function DynamicResourceView({
           onChanged={(change) => {
             void qc.invalidateQueries({queryKey: cloudQueryKeys.explorer(cloud, service, change.accountId, change.region)});
             void qc.invalidateQueries({queryKey: cloudQueryKeys.explorerResource(cloud, service, change.accountId, change.region)});
+            void qc.invalidateQueries({queryKey: cloudQueryKeys.resourceCounts(cloud)});
             if (change.removed) {
               setSelection((current) =>
                 current?.accountId === change.accountId && current.region === change.region &&
@@ -1229,6 +1230,7 @@ export function DynamicResourceView({
           capabilities={resourceCapabilities}
           onChanged={() => {
             void qc.invalidateQueries({queryKey: cloudQueryKeys.explorer(cloud, service, accountId, region)});
+            void qc.invalidateQueries({queryKey: cloudQueryKeys.resourceCounts(cloud)});
             if (activeSelected) {
               void qc.invalidateQueries({queryKey: cloudQueryKeys.explorerResource(cloud, service, accountId, region, activeSelected.id)});
             }
@@ -1292,6 +1294,7 @@ export function DynamicResourceView({
           runtimeReachable={canUseRuntime}
           onRecovered={() => {
             void qc.invalidateQueries({queryKey: cloudQueryKeys.explorer(cloud, service, accountId, region)});
+            void qc.invalidateQueries({queryKey: cloudQueryKeys.resourceCounts(cloud)});
             if (activeSelected) {
               void qc.invalidateQueries({queryKey: cloudQueryKeys.explorerResource(cloud, service, accountId, region, activeSelected.id)});
             }
@@ -1305,6 +1308,7 @@ export function DynamicResourceView({
           runtimeReachable={canUseRuntime}
           onChanged={() => {
             void qc.invalidateQueries({queryKey: cloudQueryKeys.explorer(cloud, service, accountId, region)});
+            void qc.invalidateQueries({queryKey: cloudQueryKeys.resourceCounts(cloud)});
             if (activeSelected) {
               void qc.invalidateQueries({queryKey: cloudQueryKeys.explorerResource(cloud, service, accountId, region, activeSelected.id)});
             }
@@ -1317,6 +1321,7 @@ export function DynamicResourceView({
           runtimeReachable={canUseRuntime}
           onChanged={(change) => {
             void qc.invalidateQueries({queryKey: cloudQueryKeys.explorer(cloud, service, accountId, region)});
+            void qc.invalidateQueries({queryKey: cloudQueryKeys.resourceCounts(cloud)});
             if (activeSelected) {
               void qc.invalidateQueries({queryKey: cloudQueryKeys.explorerResource(cloud, service, accountId, region, activeSelected.id)});
             }
@@ -1359,6 +1364,7 @@ export function DynamicResourceView({
           canPurge={capabilityFor(resourceCapabilities, "purgeQueue") !== undefined}
           onMessagesChanged={() => {
             void qc.invalidateQueries({queryKey: cloudQueryKeys.explorer(cloud, service, accountId, region)});
+            void qc.invalidateQueries({queryKey: cloudQueryKeys.resourceCounts(cloud)});
             if (activeSelected) {
               void qc.invalidateQueries({queryKey: cloudQueryKeys.explorerResource(cloud, service, accountId, region, activeSelected.id)});
             }

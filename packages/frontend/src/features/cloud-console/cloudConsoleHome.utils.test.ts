@@ -10,17 +10,19 @@ describe('Console Home status copy', () => {
     })
 
     it.each([
-        [status('coming_soon'), false, false, false, 'Not available in this emulator yet'],
-        [status('reachable'), false, true, false, 'Loading resources'],
-        [status('reachable'), false, false, false, 'Resources across available services'],
-    ] as const)('names resources plainly (%#)', (cloudStatus, statusLoading, resourcesLoading, resourcesError, expected) => {
-        expect(resourceDetailFor(cloudStatus, statusLoading, resourcesLoading, resourcesError)).toBe(expected)
+        [status('coming_soon'), false, false, 0, 'Not available in this emulator yet'],
+        [status('reachable'), false, true, 0, 'Loading resources'],
+        [status('reachable'), false, false, 0, 'Resources across available services'],
+        [status('reachable'), false, false, 2, 'Failed to load 2 services'],
+        [status('reachable'), false, true, 1, 'Loading resources; 1 service failed'],
+    ] as const)('names resources plainly (%#)', (cloudStatus, statusLoading, resourcesLoading, resourcesErrorCount, expected) => {
+        expect(resourceDetailFor(cloudStatus, statusLoading, resourcesLoading, resourcesErrorCount)).toBe(expected)
     })
 
     it('says when a list is known to be incomplete, after loading and errors', () => {
-        expect(resourceDetailFor(status('reachable'), false, false, false, true)).toBe('Some resources could not be read')
-        expect(resourceDetailFor(status('reachable'), false, false, true, true)).toBe('Resource load failed')
-        expect(resourceDetailFor(status('reachable'), false, true, false, true)).toBe('Loading resources')
+        expect(resourceDetailFor(status('reachable'), false, false, 0, true)).toBe('Some resources could not be read')
+        expect(resourceDetailFor(status('reachable'), false, false, 1, true)).toBe('Failed to load 1 service')
+        expect(resourceDetailFor(status('reachable'), false, true, 0, true)).toBe('Loading resources')
         expect(serviceMetaLabel(status('reachable'), false, 'resources', true)).toBe('resources, list incomplete')
         expect(serviceMetaLabel(status('reachable'), false, 'resources')).toBe('resources')
         expect(serviceMetaLabel(status('reachable'), true, 'resources', true)).toBe('loading resources')
