@@ -29,14 +29,19 @@ export function resourceDetailFor(
     status: CloudStatus | undefined,
     statusLoading: boolean,
     resourcesLoading: boolean,
-    resourcesError: boolean,
+    resourcesErrorCount: number,
     resourcesIncomplete = false,
 ): string {
     if (statusLoading) return 'Waiting for runtime status'
     if (status?.runtime === 'unavailable') return 'Blocked until runtime is reachable'
     if (status?.runtime === 'coming_soon') return 'Not available in this emulator yet'
+    if (resourcesLoading && resourcesErrorCount > 0) {
+        return `Loading resources; ${resourcesErrorCount} service${resourcesErrorCount === 1 ? '' : 's'} failed`
+    }
     if (resourcesLoading) return 'Loading resources'
-    if (resourcesError) return 'Resource load failed'
+    if (resourcesErrorCount > 0) {
+        return `Failed to load ${resourcesErrorCount} service${resourcesErrorCount === 1 ? '' : 's'}`
+    }
     if (resourcesIncomplete) return 'Some resources could not be read'
     return 'Resources across available services'
 }

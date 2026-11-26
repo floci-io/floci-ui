@@ -680,6 +680,7 @@ function MoveOrCopyModal({
             setDestResourceId(created.id)
             setNewResourceName('')
             void qc.invalidateQueries({queryKey: keys.resourcesKey})
+            void qc.invalidateQueries({queryKey: cloudQueryKeys.resourceCounts(cloud)})
         },
     })
 
