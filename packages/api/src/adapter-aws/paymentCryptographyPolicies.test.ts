@@ -8,7 +8,7 @@ import {
     type PaymentCryptographyClient,
 } from '@aws-sdk/client-payment-cryptography'
 import {AwsPaymentCryptographyAdapter} from './AwsPaymentCryptographyAdapter'
-import {getKeyPolicy, putKeyPolicy, deleteKeyPolicy, type KeyPolicyLookup} from './paymentCryptographyPolicies'
+import {getKeyPolicy, putKeyPolicy, deleteKeyPolicy, isKeyArn, type KeyPolicyLookup} from './paymentCryptographyPolicies'
 import {ValidationError} from '../cloud-spi/errors'
 
 type SendResult = Record<string, unknown>
@@ -173,6 +173,16 @@ describe('the policy of a payment key', () => {
         expect(await getKeyPolicy(client, ARN)).toEqual({policy: null, unavailable: true})
     })
 
+    test('a policy that is not read with the ARN of a key is not read at all', async () => {
+        const {client, sent} = stubClient(() => ({Policy: POLICY}))
+
+        // The policy commands take the ARN of a key, so a value that is not one
+        // is not asked about: the service would refuse it with an error that
+        // says nothing the console can show.
+        expect(await getKeyPolicy(client, 'abcd1234')).toEqual({policy: null, unavailable: true})
+        expect(sent.some((command) => command instanceof GetResourcePolicyCommand)).toBe(false)
+    })
+
     test('a key that holds no policy is not a policy that could not be read', async () => {
         const {client} = stubClient(() => {
             throw Object.assign(new Error('not found'), {name: 'ResourceNotFoundException'})
@@ -278,6 +288,19 @@ describe('the policy of a payment key', () => {
         expect(sent.some((command) => command instanceof DeleteResourcePolicyCommand)).toBe(true)
     })
 
+    test('a removal that answers with a status alone is not a removal that happened', async () => {
+        const {client} = stubClient((command) => {
+            if (command instanceof DeleteResourcePolicyCommand) {
+                // A refusal that names nothing says the request failed, not that
+                // the policy was already gone.
+                throw Object.assign(new Error('not found'), {$metadata: {httpStatusCode: 404}})
+            }
+            return {}
+        })
+
+        await expect(deleteKeyPolicy(client, ARN)).rejects.toThrow('not found')
+    })
+
     test('a refusal that is not a missing policy still fails the removal', async () => {
         const {client} = stubClient((command) => {
             if (command instanceof DeleteResourcePolicyCommand) {
@@ -342,7 +365,23 @@ describe('the policy of a payment key', () => {
         expect((put as PutResourcePolicyCommand).input.ResourceArn).toBe(ARN)
     })
 
-    test('a policy is not written against a value that is not an ARN', async () => {
+    test('the ARN of an alias is not the ARN of a key', async () => {
+        // The ARN of an alias carries the payment cryptography prefix as well,
+        // so the resource part is what tells the two apart.
+        const aliasArn = 'arn:aws:payment-cryptography:us-east-1:000000000000:alias/ExampleAlias'
+        const {client, sent} = stubClient(() => ({}))
+
+        expect(isKeyArn(ARN)).toBe(true)
+        expect(isKeyArn(aliasArn)).toBe(false)
+
+        // The policy commands take the ARN of a key alone, so the alias ARN is
+        // refused here rather than by the service.
+        await expect(putKeyPolicy(client, aliasArn, POLICY)).rejects.toBeInstanceOf(ValidationError)
+        await expect(deleteKeyPolicy(client, aliasArn)).rejects.toBeInstanceOf(ValidationError)
+        expect(sent.some((command) => command instanceof PutResourcePolicyCommand)).toBe(false)
+    })
+
+    test('a policy that is not written against a value that is not an ARN', async () => {
         const {client, sent} = stubClient(() => ({}))
 
         // The service would refuse this with an InvalidArnException, so it is

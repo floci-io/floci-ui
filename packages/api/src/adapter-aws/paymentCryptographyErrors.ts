@@ -1,13 +1,36 @@
+import {NOT_IMPLEMENTED_NAMES} from './awsErrors'
+
+/**
+ * Whether an error names the resource that is not there.
+ *
+ * <p>Payment Cryptography answers a missing key with `ResourceNotFoundException`
+ * and HTTP **400**, the way KMS does, so the name is the signal.
+ */
+export function namesMissingResource(error: unknown): boolean {
+    if (typeof error !== 'object' || error === null) return false
+    return (error as {name?: string}).name === 'ResourceNotFoundException'
+}
+
 /**
  * Whether an error says the resource is not there.
  *
- * <p>Payment Cryptography answers a missing key with `ResourceNotFoundException` and
- * HTTP **400**, the way KMS does, so the name is the signal and the status is only
- * a fallback for the emulator.
+ * <p>The name is the signal and the status is only a fallback for the emulator.
+ *
+ * <p>The name always wins over the status: a runtime that does not serve the
+ * operation answers with the status a missing key carries, and a refusal that
+ * names itself is not a missing resource whatever status it carries.
  */
 export function isNotFound(error: unknown): boolean {
     if (typeof error !== 'object' || error === null) return false
-    if ((error as {name?: string}).name === 'ResourceNotFoundException') return true
+    const name = (error as {name?: string}).name
+    // The runtime that does not serve the operation says so by name, and what
+    // is missing there is the operation, not the resource.
+    if (name !== undefined && NOT_IMPLEMENTED_NAMES.has(name)) return false
+    if (name === 'ResourceNotFoundException') return true
+    // The status is a fallback for the emulator, and only where the name says
+    // nothing: a refusal that names itself does not become a missing resource
+    // because the status says 404.
+    if (name !== undefined) return false
     const metadata = (error as {$metadata?: {httpStatusCode?: number}}).$metadata
     return metadata?.httpStatusCode === 404
 }
@@ -27,9 +50,7 @@ export function isNotFound(error: unknown): boolean {
 export function isNotImplemented(error: unknown): boolean {
     if (typeof error !== 'object' || error === null) return false
     const name = (error as {name?: string}).name
-    if (name === 'UnknownOperationException' || name === 'NotImplemented' || name === 'UnsupportedOperationException') {
-        return true
-    }
+    if (name !== undefined) return NOT_IMPLEMENTED_NAMES.has(name)
     const metadata = (error as {$metadata?: {httpStatusCode?: number}}).$metadata
     return metadata?.httpStatusCode === 501
 }

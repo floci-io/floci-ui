@@ -5,10 +5,13 @@ import {
     type PaymentCryptographyClient,
 } from '@aws-sdk/client-payment-cryptography'
 import {ValidationError} from '../cloud-spi/errors'
-import {isNotFound, isNotImplemented} from './paymentCryptographyErrors'
+import {isNotFound, isNotImplemented, namesMissingResource} from './paymentCryptographyErrors'
 
 /** The prefix the ARN of a payment cryptography key carries. */
 const KEY_ARN_PREFIX = 'arn:aws:payment-cryptography:'
+
+/** The part of the ARN that names the resource, and the kind that carries it. */
+const KEY_ARN_RESOURCE = ':key/'
 
 /**
  * The ARN of a key, or the reason the value is not one.
@@ -18,7 +21,7 @@ const KEY_ARN_PREFIX = 'arn:aws:payment-cryptography:'
  * answers with an InvalidArnException that says nothing the console can show.
  */
 function requireKeyArn(keyArn: string): string {
-    if (!keyArn.startsWith(KEY_ARN_PREFIX)) {
+    if (!isKeyArn(keyArn)) {
         throw new ValidationError(`the policy of a key is changed by the ARN of the key, not by ${keyArn}`)
     }
     return keyArn
@@ -30,9 +33,13 @@ function requireKeyArn(keyArn: string): string {
  * <p>The console names a key by its ARN, so the answer is usually yes, and the
  * ARN a caller names another way (an alias name, a short key id) is resolved to
  * the ARN the key has.
+ *
+ * <p>The ARN of an alias carries the same prefix as the ARN of a key, so the
+ * resource part is what tells the two apart: the policy commands take the ARN of
+ * a key alone.
  */
 export function isKeyArn(value: string): boolean {
-    return value.startsWith(KEY_ARN_PREFIX)
+    return value.startsWith(KEY_ARN_PREFIX) && value.includes(KEY_ARN_RESOURCE)
 }
 
 /**
@@ -66,6 +73,11 @@ export async function getKeyPolicy(
     client: PaymentCryptographyClient,
     keyArn: string,
 ): Promise<KeyPolicyLookup> {
+    // The same rule the write path follows: the policy commands take the ARN of
+    // a key. A value that is not one cannot be read, so it is reported as
+    // unreadable rather than sent to the service, which would refuse it with an
+    // error that says nothing the console can show.
+    if (!isKeyArn(keyArn)) return {policy: null, unavailable: true}
     try {
         const res = await client.send(new GetResourcePolicyCommand({ResourceArn: keyArn}))
         return {policy: res.Policy ?? null}
@@ -118,7 +130,10 @@ export async function deleteKeyPolicy(
         // A runtime that does not serve the operation has removed nothing, so
         // the removal must not pass for one that already happened.
         if (isNotImplemented(error)) throw error
-        if (isNotFound(error)) return
+        // A key that holds no policy is a key whose policy is already gone, and
+        // the refusal that says so names the resource that is missing. A status
+        // on its own says the request failed, not that the policy was gone.
+        if (namesMissingResource(error)) return
         throw error
     }
 }

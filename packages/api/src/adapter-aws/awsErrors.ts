@@ -139,7 +139,7 @@ const NOT_FOUND_NAMES = new Set([
     'InvalidAMIID.NotFound',
 ])
 
-const NOT_IMPLEMENTED_NAMES = new Set([
+export const NOT_IMPLEMENTED_NAMES = new Set([
     'NotImplemented',
     'UnsupportedOperation',
     'UnsupportedOperationException',
