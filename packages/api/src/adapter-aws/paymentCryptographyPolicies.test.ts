@@ -69,6 +69,19 @@ function runtimeStub(policy: string | null = POLICY) {
     })
 }
 
+/**
+ * The answer of a runtime that does not serve the operation at all.
+ *
+ * <p>It carries the name and the status a missing key carries, so a rule that
+ * reads the status alone cannot tell the two apart.
+ */
+function unknownOperation(): Error {
+    return Object.assign(new Error('Unknown operation: PaymentCryptographyControlPlane.GetResourcePolicy'), {
+        name: 'UnknownOperationException',
+        $metadata: {httpStatusCode: 404},
+    })
+}
+
 describe('the policy of a payment key', () => {
     test('a policy is put on the key', async () => {
         const {client, sent} = runtimeStub()
@@ -184,6 +197,48 @@ describe('the policy of a payment key', () => {
         expect(resource?.metadata.keyPolicyUnavailable).toBe(true)
     })
 
+    test('a runtime that does not serve the operation says so, rather than that the policy could not be read', async () => {
+        const {client} = stubClient(() => {
+            // A Floci build that predates the policy operations answers every
+            // call for one with this name, and with the status a missing key
+            // answers with.
+            throw unknownOperation()
+        })
+
+        // A runtime without the operation is not a policy that could not be
+        // read: there is no policy on this runtime to read.
+        expect(await getKeyPolicy(client, ARN)).toEqual({policy: null, unsupported: true})
+    })
+
+    test('a runtime that does not serve the operation leaves the key on screen and says so', async () => {
+        const {client} = stubClient((command) => {
+            if (command instanceof GetKeyCommand) return {Key: key}
+            if (command instanceof GetResourcePolicyCommand) throw unknownOperation()
+            return {}
+        })
+        const adapter = new AwsPaymentCryptographyAdapter(client)
+
+        const resource = await adapter.get(KEY_ID)
+
+        // The key is still a key: the policy is enrichment, and a runtime that
+        // has no policy operation does not take the key with it.
+        expect(resource?.name).toBe(ARN)
+        expect(resource?.metadata.keyPolicyUnsupported).toBe(true)
+        expect(resource?.metadata.keyPolicyUnavailable).toBeUndefined()
+        expect(resource?.metadata.keyPolicy).toBeUndefined()
+    })
+
+    test('a runtime that does not serve the operation has removed no policy', async () => {
+        const {client} = stubClient((command) => {
+            if (command instanceof DeleteResourcePolicyCommand) throw unknownOperation()
+            return {}
+        })
+
+        // The removal must not pass for one that happened: the runtime has no
+        // policy to remove.
+        await expect(deleteKeyPolicy(client, ARN)).rejects.toThrow('Unknown operation')
+    })
+
     test('the policy is read with the key, not after it', async () => {
         let inFlight = 0
         let peak = 0
@@ -254,6 +309,18 @@ describe('the policy of a payment key', () => {
 
         // @ts-expect-error a lookup that failed carries no policy of its own.
         const impossible: KeyPolicyLookup = {policy: POLICY, unavailable: true}
+        expect(impossible.policy).toBe(POLICY)
+    })
+
+    test('a lookup the runtime cannot answer cannot carry a policy', () => {
+        const unsupported: KeyPolicyLookup = {policy: null, unsupported: true}
+        const read: KeyPolicyLookup = {policy: POLICY}
+
+        expect(unsupported.policy).toBeNull()
+        expect(read.policy).toBe(POLICY)
+
+        // @ts-expect-error a runtime that does not serve the operation carries no policy of its own.
+        const impossible: KeyPolicyLookup = {policy: POLICY, unsupported: true}
         expect(impossible.policy).toBe(POLICY)
     })
 

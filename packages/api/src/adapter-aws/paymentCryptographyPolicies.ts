@@ -5,7 +5,7 @@ import {
     type PaymentCryptographyClient,
 } from '@aws-sdk/client-payment-cryptography'
 import {ValidationError} from '../cloud-spi/errors'
-import {isNotFound} from './paymentCryptographyErrors'
+import {isNotFound, isNotImplemented} from './paymentCryptographyErrors'
 
 /** The prefix the ARN of a payment cryptography key carries. */
 const KEY_ARN_PREFIX = 'arn:aws:payment-cryptography:'
@@ -36,16 +36,19 @@ export function isKeyArn(value: string): boolean {
 }
 
 /**
- * The policy of a key, and whether the lookup of it failed.
+ * The policy of a key, and why it is not known.
  *
  * <p>A key that holds no policy is not the same as a key whose policy cannot be
- * read, so the two are told apart here rather than by the caller. A lookup that
- * failed carries no policy: the two cannot happen at once, so the type says so
- * and a policy that was read cannot be dropped by a caller that answers both.
+ * read, and neither is the same as a key whose policy the runtime cannot answer
+ * at all, so the three are told apart here rather than by the caller. A lookup
+ * that failed carries no policy: the states cannot happen at once, so the type
+ * says so and a policy that was read cannot be dropped by a caller that answers
+ * more than one of them.
  */
 export type KeyPolicyLookup =
-    | {policy: string | null; unavailable?: false}
-    | {policy: null; unavailable: true}
+    | {policy: string | null; unavailable?: false; unsupported?: false}
+    | {policy: null; unavailable: true; unsupported?: false}
+    | {policy: null; unavailable?: false; unsupported: true}
 
 /**
  * The resource-based policy of a key, which is what lets another account use it.
@@ -54,6 +57,10 @@ export type KeyPolicyLookup =
  * so a denial or a throttle is reported rather than thrown, and the key stays on
  * screen. A key that holds no policy answers a policy of null, and so does a key
  * that is not there.
+ *
+ * <p>A runtime that does not serve the operation at all is said so, because it is
+ * not a policy that could not be read: the runtime has no policies yet, and the
+ * operator can tell that apart from a call that failed.
  */
 export async function getKeyPolicy(
     client: PaymentCryptographyClient,
@@ -63,6 +70,11 @@ export async function getKeyPolicy(
         const res = await client.send(new GetResourcePolicyCommand({ResourceArn: keyArn}))
         return {policy: res.Policy ?? null}
     } catch (error) {
+        // The runtime that does not serve the operation answers 404 with
+        // UnknownOperationException, which a missing key also answers with, so
+        // the runtime is asked first: it has no policy to read, while a missing
+        // key has no policy to hold.
+        if (isNotImplemented(error)) return {policy: null, unsupported: true}
         if (isNotFound(error)) return {policy: null}
         // The refusal says nothing of the policy the key holds, so it is reported
         // as unreadable rather than taken for one that is not there.
@@ -103,6 +115,9 @@ export async function deleteKeyPolicy(
     try {
         await client.send(new DeleteResourcePolicyCommand({ResourceArn: arn}))
     } catch (error) {
+        // A runtime that does not serve the operation has removed nothing, so
+        // the removal must not pass for one that already happened.
+        if (isNotImplemented(error)) throw error
         if (isNotFound(error)) return
         throw error
     }

@@ -153,6 +153,30 @@ describe("the policy of a payment key", () => {
     ).toBeNull();
   });
 
+  it("says the runtime does not support policies yet, rather than that the policy could not be read", () => {
+    renderSection({...key, metadata: {enabled: true, keyPolicyUnsupported: true}});
+
+    // A runtime that does not serve the operation is not a call that failed:
+    // the operator can tell the two apart, and only one of them is something
+    // they can wait for.
+    expect(screen.getByText("The runtime does not support policies yet.")).toBeTruthy();
+    expect(screen.queryByText("The policy could not be read.")).toBeNull();
+    expect(
+      screen.queryByText("No policy: the key is used only by the account that holds it."),
+    ).toBeNull();
+  });
+
+  it("does not offer to write a policy on a runtime that does not support them", () => {
+    renderSection({...key, metadata: {enabled: true, keyPolicyUnsupported: true}});
+
+    // The write would be refused by the runtime, so the console does not offer
+    // it.
+    expect(screen.queryByRole("button", {name: /policy/i})).toBeNull();
+    // The state is the one the API published, and not the one a policy that
+    // was never read would give.
+    expect(screen.getByText("The runtime does not support policies yet.")).toBeTruthy();
+  });
+
   it("says the policy has not been read yet when the key is on its way", () => {
     renderSection(undefined);
 

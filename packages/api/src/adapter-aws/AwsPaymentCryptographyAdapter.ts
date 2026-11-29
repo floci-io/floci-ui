@@ -583,10 +583,15 @@ function toResource(
  * none, because it never read one. A read that failed is said so, so it cannot
  * pass for a key that holds none. A policy that was read is published, even
  * where the lookup says it failed: the policy is what the key holds.
+ *
+ * <p>A runtime that does not serve the operation is published as its own state,
+ * because it is not a policy that could not be read: the runtime has no policies
+ * yet, and the console says so rather than blaming the call.
  */
 function policyMetadata(policyLookup: KeyPolicyLookup | undefined): Record<string, unknown> {
     if (!policyLookup) return {}
     if (policyLookup.policy !== null) return {keyPolicy: policyLookup.policy}
+    if (policyLookup.unsupported) return {keyPolicyUnsupported: true}
     if (policyLookup.unavailable) return {keyPolicyUnavailable: true}
     return {keyPolicy: null}
 }
