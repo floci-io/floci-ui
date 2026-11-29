@@ -4,23 +4,50 @@ import {publishedPolicy} from "@/lib/paymentCryptography";
 
 describe("the policy the API published", () => {
   it("is the policy the key holds", () => {
-    expect(publishedPolicy({keyPolicy: '{"Version":"2012-10-17"}'})).toBe('{"Version":"2012-10-17"}');
+    expect(publishedPolicy({keyPolicy: '{"Version":"2012-10-17"}'})).toEqual({
+      state: "held",
+      policy: '{"Version":"2012-10-17"}',
+    });
   });
 
   it("is none where the API published that the key holds none", () => {
-    expect(publishedPolicy({keyPolicy: null})).toBeNull();
+    expect(publishedPolicy({keyPolicy: null})).toEqual({state: "none"});
   });
 
   it("is not published where the API published no policy at all", () => {
-    expect(publishedPolicy({})).toBeUndefined();
-    expect(publishedPolicy(undefined)).toBeUndefined();
+    expect(publishedPolicy({})).toEqual({state: "not-read"});
+    expect(publishedPolicy(undefined)).toEqual({state: "not-read"});
+  });
+
+  it("is unreadable where the API published that the read failed", () => {
+    expect(publishedPolicy({keyPolicyUnavailable: true})).toEqual({state: "unreadable"});
+  });
+
+  it("is unsupported where the API published that the runtime has no policy", () => {
+    expect(publishedPolicy({keyPolicyUnsupported: true})).toEqual({state: "unsupported"});
   });
 
   it("is not a name inherited from the prototype", () => {
     // A name inherited from the prototype is not a state the API published, so
     // a key that holds no policy does not hold the one the prototype names.
-    const metadata = Object.create({keyPolicy: '{"Version":"2012-10-17"}'});
+    const metadata = Object.create({
+      keyPolicy: '{"Version":"2012-10-17"}',
+      keyPolicyUnavailable: true,
+      keyPolicyUnsupported: true,
+    });
 
-    expect(publishedPolicy(metadata)).toBeUndefined();
+    expect(publishedPolicy(metadata)).toEqual({state: "not-read"});
+  });
+
+  it("is not read as one where the API published a name that is not a state", () => {
+    // A policy that is neither the document nor an explicit none is a state the
+    // API did not publish, so the console does not read it as one.
+    expect(publishedPolicy({keyPolicy: 42})).toEqual({state: "not-read"});
+    expect(publishedPolicy({keyPolicy: undefined})).toEqual({state: "not-read"});
+  });
+
+  it("is not read as a failure where the API published a flag that is not set", () => {
+    expect(publishedPolicy({keyPolicyUnavailable: false})).toEqual({state: "not-read"});
+    expect(publishedPolicy({keyPolicyUnsupported: false})).toEqual({state: "not-read"});
   });
 });
