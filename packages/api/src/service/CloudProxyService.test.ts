@@ -119,4 +119,45 @@ describe('the settings of a payment key', () => {
 
         expect(seen).toEqual(['setUsage', 'setPolicy'])
     })
+
+    test('a setting of a key is refused for any other service', async () => {
+        let called = false
+        const service = serviceWith([
+            paymentAdapter({
+                setPolicy: async () => {
+                    called = true
+                },
+            } as Partial<CloudServiceAdapter>),
+            {
+                cloud: 'aws',
+                service: 'storage',
+                schema: () => ({
+                    cloud: 'aws',
+                    service: 'storage',
+                    displayName: 'Storage',
+                    fields: [],
+                    actions: ['list'],
+                    filters: [],
+                    columns: [],
+                }),
+                list: async () => [],
+                get: async () => null,
+                create: async () => {
+                    throw new Error('not used')
+                },
+                delete: async () => {},
+                setPolicy: async () => {
+                    called = true
+                },
+            } as unknown as CloudServiceAdapter,
+        ])
+
+        // The route that reaches the setting is registered for every cloud and
+        // service, so an adapter that grows a method of the same name for
+        // another purpose must not be written to with a payment setting.
+        await expect(
+            service.setPaymentCryptographyKeyPolicy('aws', 'storage', 'bucket-a', {policy: '{}'}),
+        ).rejects.toThrow('Setting a key policy is not supported for aws/storage')
+        expect(called).toBe(false)
+    })
 })

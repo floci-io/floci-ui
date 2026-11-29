@@ -364,6 +364,29 @@ describe('activity recorder', () => {
         expect(items[0]).toMatchObject({resourceType: 'instance', resourceName: 'web-1'})
     })
 
+    test('tells a policy that was put from one that was taken away', async () => {
+        const {app} = appWith((routes) => {
+            routes.post('/api/clouds/aws/services/paymentcryptography/resources/:id/policy', (c) => c.json({ok: true}))
+        })
+
+        await app.request('/api/clouds/aws/services/paymentcryptography/resources/key%2Fabc/policy', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({policy: '{"Version":"2012-10-17"}'}),
+        })
+        await app.request('/api/clouds/aws/services/paymentcryptography/resources/key%2Fabc/policy', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({policy: ''}),
+        })
+
+        // The policy is put and taken away by the same route, so the path alone
+        // cannot tell the two apart. A removal takes away another account's
+        // access to the key, so the feed says which of the two happened.
+        const {items} = await feed(app)
+        expect(items.slice(0, 2).map(({operation}) => operation)).toEqual(['Remove policy', 'Policy'])
+    })
+
     test('remembers a resource only in the account and region it was seen in', async () => {
         const {app} = appWith((routes) => {
             routes.post('/api/clouds/aws/services/parameters/resources', (c) =>

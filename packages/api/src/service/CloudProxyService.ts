@@ -311,7 +311,14 @@ export class CloudProxyService {
         id: string,
         input: Record<string, unknown>,
     ): Promise<void> {
-        await this.setKeySetting(cloud, service, 'setUsage', id, input, `${cloud}/${service} does not do this`)
+        await this.setKeySetting(
+            cloud,
+            service,
+            'setUsage',
+            id,
+            input,
+            `Setting a key usage is not supported for ${cloud}/${service}`,
+        )
     }
 
     /**
@@ -342,6 +349,11 @@ export class CloudProxyService {
      * <p>Only the payment cryptography service has these settings, so the
      * dispatch that reaches the adapter lives here once rather than in each of
      * the settings, and the refusal each of them answers with is its own.
+     *
+     * <p>The service is named here rather than taken from the request: the route
+     * that reaches this is registered for every cloud and service, and an
+     * adapter that grows a method of the same name for another purpose must not
+     * be written to with a payment setting.
      */
     private async setKeySetting(
         cloud: CloudProvider,
@@ -351,13 +363,16 @@ export class CloudProxyService {
         input: Record<string, unknown>,
         refusal: string,
     ): Promise<void> {
-        const adapter = this.requireAdapter(cloud, service)
+        if (service !== 'paymentcryptography') {
+            throw new NotSupportedError(refusal)
+        }
+        const adapter = this.requireAdapter(cloud, 'paymentcryptography')
         const setter = adapter as {
             setUsage?: (id: string, input: Record<string, unknown>) => Promise<void>
             setPolicy?: (id: string, input: Record<string, unknown>) => Promise<void>
         }
         const set = setter[method]
-        if (!set) {
+        if (typeof set !== 'function') {
             throw new NotSupportedError(refusal)
         }
         await set.call(setter, id, input)

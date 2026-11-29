@@ -337,7 +337,7 @@ export function activityRecorder(log: ActivityLog = activityLog): MiddlewareHand
             log.record({
                 cloud: described.cloud,
                 service: described.service,
-                operation: described.operation,
+                operation: await policyOperation(described, c.req),
                 resourceType: stringField(body, 'type'),
                 resourceName: resourceNameFor(described, c.req.query(), body, await copyTarget(described, c.req)),
                 status: statusCode < 400 ? 'success' : 'failed',
@@ -397,6 +397,28 @@ async function copyTarget(described: ResourceRequest, req: HonoRequest): Promise
     } catch {
         return null
     }
+}
+
+/**
+ * The operation the recorder records for a policy.
+ *
+ * <p>The policy of a key is put and taken away by the same route, so the path
+ * alone cannot tell the two apart. The request body carries the difference: an
+ * empty policy is the removal, and a removal takes away another account's
+ * access to the key, so the feed says which of the two happened.
+ */
+async function policyOperation(described: ResourceRequest, req: HonoRequest): Promise<string> {
+    if (described.operation !== 'Policy') return described.operation
+    try {
+        // The handler has already parsed the body; Hono serves it from its cache.
+        const parsed: unknown = await req.json()
+        if (!parsed || typeof parsed !== 'object') return described.operation
+        const {policy} = parsed as Record<string, unknown>
+        if (typeof policy === 'string' && policy.trim() === '') return 'Remove policy'
+    } catch {
+        // The body is not there, so the operation stays what the path says.
+    }
+    return described.operation
 }
 
 function failureDetail(error: unknown, statusCode: number, body: Record<string, unknown> | null): string | null {

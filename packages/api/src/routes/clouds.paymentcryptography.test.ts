@@ -101,4 +101,54 @@ describe('the payment cryptography routes', () => {
             expect(res.status).toBe(400)
         }
     })
+
+    test('the policy route passes the body to the adapter', async () => {
+        const seen: Array<Record<string, unknown>> = []
+        const app = appWithRoutes([
+            paymentAdapter({
+                setPolicy: async (_id: string, input: Record<string, unknown>) => {
+                    seen.push(input)
+                },
+            } as Partial<CloudServiceAdapter>),
+        ])
+
+        const res = await app.request(
+            '/api/clouds/aws/services/paymentcryptography/resources/key%2Fabc/policy',
+            {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({policy: '{"Version":"2012-10-17"}'}),
+            },
+        )
+
+        expect(res.status).toBe(200)
+        expect(seen[0]).toEqual({policy: '{"Version":"2012-10-17"}'})
+    })
+
+    test('a policy body that is not an object is refused', async () => {
+        let called = false
+        const app = appWithRoutes([
+            paymentAdapter({
+                setPolicy: async () => {
+                    called = true
+                },
+            } as Partial<CloudServiceAdapter>),
+        ])
+
+        for (const body of ['null', '[]', '42']) {
+            const res = await app.request(
+                '/api/clouds/aws/services/paymentcryptography/resources/key%2Fabc/policy',
+                {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body,
+                },
+            )
+
+            // A body of null is a fault of the caller, and it is refused here
+            // rather than reaching the adapter as a fault of the server.
+            expect(res.status).toBe(400)
+        }
+        expect(called).toBe(false)
+    })
 })
