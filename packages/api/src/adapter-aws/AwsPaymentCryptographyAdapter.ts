@@ -581,8 +581,12 @@ function toResource(
  *
  * <p>The policy is published only where it was read: a row of the table carries
  * none, because it never read one. A read that failed is said so, so it cannot
- * pass for a key that holds none. A policy that was read is published, even
- * where the lookup says it failed: the policy is what the key holds.
+ * pass for a key that holds none.
+ *
+ * <p>The three states cannot happen at once, so the type keeps them apart and
+ * the order these are checked in does not decide what is published: a lookup
+ * that failed carries no policy, and a lookup the runtime cannot answer
+ * carries neither.
  *
  * <p>A runtime that does not serve the operation is published as its own state,
  * because it is not a policy that could not be read: the runtime has no policies

@@ -65,7 +65,13 @@ const CHILD_NOUNS: Record<string, string> = {
     image: 'image',
 }
 
-/** POST actions that are operations on an existing resource, not a create. */
+/**
+ * POST actions that are operations on an existing resource, not a create.
+ *
+ * <p>The action is the last segment of the path, so a segment here names an
+ * operation for every cloud and service. The comment above an entry says what
+ * the route it was written for does, not what the segment may mean elsewhere.
+ */
 const ACTION_VERBS = new Set([
     'start', 'stop', 'reboot', 'invoke', 'terminate',
     'encrypt', 'decrypt', 'sign', 'verify', 'rotate',

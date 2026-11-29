@@ -366,8 +366,12 @@ describe('activity recorder', () => {
 
     test('tells a policy that was put from one that was taken away', async () => {
         const {app} = appWith((routes) => {
+            routes.post('/api/clouds/aws/services/paymentcryptography/resources', (c) =>
+                c.json({id: 'key/abc', name: 'abc', type: 'key'}, 201))
             routes.post('/api/clouds/aws/services/paymentcryptography/resources/:id/policy', (c) => c.json({ok: true}))
         })
+
+        await app.request('/api/clouds/aws/services/paymentcryptography/resources', {method: 'POST', body: '{}'})
 
         await app.request('/api/clouds/aws/services/paymentcryptography/resources/key%2Fabc/policy', {
             method: 'POST',
@@ -385,6 +389,10 @@ describe('activity recorder', () => {
         // access to the key, so the feed says which of the two happened.
         const {items} = await feed(app)
         expect(items.slice(0, 2).map(({operation}) => operation)).toEqual(['Remove policy', 'Policy'])
+
+        // The row names the key the policy was set on, the way the other
+        // operations on a remembered resource do.
+        expect(items[0]).toMatchObject({resourceType: 'key', resourceName: 'abc'})
     })
 
     test('remembers a resource only in the account and region it was seen in', async () => {
