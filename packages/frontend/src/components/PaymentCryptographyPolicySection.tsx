@@ -3,7 +3,8 @@ import {useMutation, useQueryClient} from "@tanstack/react-query";
 import {ShieldCheck, Trash2} from "lucide-react";
 import {setPaymentCryptographyKeyPolicy} from "@/api/cloudProxyClient";
 import {getAccountId} from "@/lib/accountStore";
-import {publishedPolicy} from "@/lib/paymentCryptography";
+import {getRegion} from "@/lib/regionStore";
+import {publishedPolicy, type PublishedPolicyState} from "@/lib/paymentCryptography";
 import type {CloudProvider} from "@/types/cloud";
 import type {CloudResource} from "@/types/resource";
 
@@ -20,11 +21,11 @@ interface PaymentCryptographyPolicySectionProps {
  * The state the API published for the policy of a key.
  *
  * <p>The API owns the state: it publishes the policy where it read one, it
- * publishes none where it did not read one, and it says so when the read failed
- * or when the runtime does not serve the operation at all. The console only picks
- * the sentence.
+ * publishes none where it did not read one, and it says so when the read
+ * failed or when the runtime does not serve the operation at all. The console
+ * only picks the sentence.
  */
-type PolicyState = "held" | "none" | "unreadable" | "unsupported" | "not-read" | "key-unreadable";
+type PolicyState = PublishedPolicyState | "key-unreadable";
 
 /** What the console says for each state the API published. */
 const POLICY_SENTENCES: Record<PolicyState, string> = {
@@ -57,10 +58,14 @@ export function PaymentCryptographyPolicySection({
   // one place, so the draft the editor opens with and the sentence the
   // section picks cannot disagree about it.
   const published = publishedPolicy(resource?.metadata);
-  const held = typeof published === "string" ? published : "";
+  const held = published.state === "held" ? published.policy : "";
   const state = policyState(resource, keyUnreadable);
   const [policy, setPolicy] = useState(held);
   const [editing, setEditing] = useState(false);
+  // The failure of the write the operator made last. React Query keeps a
+  // mutation's error until that mutation runs again, so the failure of a save
+  // would still be on screen after a removal that worked.
+  const [failure, setFailure] = useState<string | null>(null);
 
   // The key's policy is the truth, but a draft the user is writing is theirs:
   // a refresh that arrives while the editor is open does not take it.
@@ -75,9 +80,13 @@ export function PaymentCryptographyPolicySection({
       setPaymentCryptographyKeyPolicy(cloud, variables.target.service, variables.target.id, {
         policy: variables.policy,
       }),
-    // Captured when the request is made: an account switch while it is in
-    // flight must not refresh another account's resources.
-    onMutate: () => ({accountId: getAccountId()}),
+    // Captured when the request is made: an account or region switch while it
+    // is in flight must not refresh another account's or region's resources.
+    onMutate: () => {
+      setFailure(null);
+      return {accountId: getAccountId(), region: getRegion()};
+    },
+    onError: (error) => setFailure(error instanceof Error ? error.message : String(error)),
     onSuccess: async (_result, variables, context) => {
       // The write stays pending until the key has been read back, so the panel
       // does not offer to write again over a policy it has not read, and a
@@ -86,13 +95,14 @@ export function PaymentCryptographyPolicySection({
         queryKey: [
           "cloud-resource",
           context.accountId,
+          context.region,
           cloud,
           variables.target.service,
           variables.target.id,
         ],
       });
       await queryClient.invalidateQueries({
-        queryKey: ["cloud-resources", context.accountId, cloud, variables.target.service],
+        queryKey: ["cloud-resources", context.accountId, context.region, cloud, variables.target.service],
       });
       setEditing(false);
     },
@@ -102,15 +112,22 @@ export function PaymentCryptographyPolicySection({
     mutationFn: (target: CloudResource) =>
       setPaymentCryptographyKeyPolicy(cloud, target.service, target.id, { policy: "" }),
     // Captured when the request is made, for the same reason as the save.
-    onMutate: () => ({accountId: getAccountId()}),
-    onSuccess: (_result, target, context) => {
+    onMutate: () => {
+      setFailure(null);
+      return {accountId: getAccountId(), region: getRegion()};
+    },
+    onError: (error) => setFailure(error instanceof Error ? error.message : String(error)),
+    onSuccess: async (_result, target, context) => {
+      // The removal waits for the read-back for the same reason the save does:
+      // a write that is offered again over a policy that has not been read
+      // back would leave the key holding whichever write landed last.
+      await queryClient.invalidateQueries({
+        queryKey: ["cloud-resource", context.accountId, context.region, cloud, target.service, target.id],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["cloud-resources", context.accountId, context.region, cloud, target.service],
+      });
       setEditing(false);
-      void queryClient.invalidateQueries({
-        queryKey: ["cloud-resource", context.accountId, cloud, target.service, target.id],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["cloud-resources", context.accountId, cloud, target.service],
-      });
     },
   });
 
@@ -191,11 +208,9 @@ export function PaymentCryptographyPolicySection({
           )}
         </>
       )}
-      {(save.error instanceof Error || remove.error instanceof Error) && (
+      {failure !== null && (
         <p className="form-error" role="alert">
-          {(save.error ?? remove.error) instanceof Error
-            ? ((save.error ?? remove.error) as Error).message
-            : ""}
+          {failure}
         </p>
       )}
     </section>
@@ -203,26 +218,20 @@ export function PaymentCryptographyPolicySection({
 }
 
 /**
- * The state the metadata of a key publishes for its policy.
+ * The state the key's metadata publishes for its policy.
  *
- * <p>The names are the API's own, so they are read as own properties: a name
- * inherited from the prototype is not a state the API published. A key that was
- * not read at all is not a key whose policy is none.
+ * <p>The state is read through the rule the console keeps in one place, so the
+ * names are read as own properties there: a name inherited from the prototype
+ * is not a state the API published.
  *
- * <p>A key that was read is a key that was read, whatever else the caller says
- * about it, so the key the console read is the one the state is taken from.
+ * <p>A key that was not read at all is not a key whose policy is none. A key
+ * that was read is a key that was read, whatever else the caller says about it,
+ * so the key the console read is the one the state is taken from.
  */
 function policyState(
   resource: CloudResource | undefined,
   keyUnreadable?: boolean,
 ): PolicyState {
   if (!resource) return keyUnreadable ? "key-unreadable" : "not-read";
-  const metadata = resource.metadata;
-  // A runtime that does not serve the operation is not a policy that could not
-  // be read, so it is named before the unreadable state.
-  if (metadata.keyPolicyUnsupported === true) return "unsupported";
-  if (metadata.keyPolicyUnavailable === true) return "unreadable";
-  const published = publishedPolicy(metadata);
-  if (published === undefined) return "not-read";
-  return published === null ? "none" : "held";
+  return publishedPolicy(resource.metadata).state;
 }

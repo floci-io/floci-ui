@@ -7,6 +7,7 @@ import {setPaymentCryptographyKeyPolicy} from "@/api/cloudProxyClient";
 import {PaymentCryptographyPolicySection} from "@/components/PaymentCryptographyPolicySection";
 import sectionSource from "@/components/PaymentCryptographyPolicySection.tsx?raw";
 import {DEFAULT_ACCOUNT_ID, setAccountId} from "@/lib/accountStore";
+import {setRegion} from "@/lib/regionStore";
 import type {CloudResource} from "@/types/resource";
 
 vi.mock("@/api/cloudProxyClient", () => ({
@@ -14,6 +15,9 @@ vi.mock("@/api/cloudProxyClient", () => ({
 }));
 
 const setPolicy = vi.mocked(setPaymentCryptographyKeyPolicy);
+
+/** The region the explorer is in, which the keys it registers carry. */
+const REGION = "us-east-1";
 
 const POLICY = JSON.stringify({
   Version: "2012-10-17",
@@ -42,12 +46,23 @@ const key: CloudResource = {
 
 function renderSection(
   resource: CloudResource | undefined,
-  options: {keyUnreadable?: boolean; runtimeReachable?: boolean} = {},
+  options: {
+    keyUnreadable?: boolean;
+    runtimeReachable?: boolean;
+    /** The refresh that follows a write does not answer until it is released. */
+    refreshPending?: boolean;
+  } = {},
 ) {
   const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
   const invalidated: unknown[][] = [];
+  const pendingRefreshes: Array<() => void> = [];
   client.invalidateQueries = vi.fn(async (filters: unknown) => {
     invalidated.push([filters]);
+    if (options.refreshPending) {
+      await new Promise<void>((resolve) => {
+        pendingRefreshes.push(resolve);
+      });
+    }
     return {status: "success", statusText: "", data: undefined, error: null} as never;
   }) as typeof client.invalidateQueries;
 
@@ -65,6 +80,8 @@ function renderSection(
   const {rerender} = render(view(resource));
   return {
     invalidated,
+    // The refreshes that follow a write are answered.
+    releaseRefresh: () => pendingRefreshes.splice(0).forEach((resolve) => resolve()),
     // The panel is rendered again by the view that holds it, so a section can
     // be painted twice, as an account switch paints it.
     rerender: (target: CloudResource | undefined = resource, reachable?: boolean) =>
@@ -77,6 +94,7 @@ describe("the policy of a payment key", () => {
     setPolicy.mockReset();
     setPolicy.mockResolvedValue(undefined as never);
     setAccountId(DEFAULT_ACCOUNT_ID);
+    setRegion(REGION);
   });
 
   it("attaches the policy the form holds", async () => {
@@ -110,9 +128,12 @@ describe("the policy of a payment key", () => {
 
     await waitFor(() => expect(invalidated.length).toBeGreaterThan(0));
     const keys = invalidated.map(([filters]) => (filters as {queryKey: unknown[]}).queryKey);
+    // The keys the explorer registers carry the region, so a key without it
+    // refreshes nothing.
     expect(keys).toContainEqual([
       "cloud-resource",
       DEFAULT_ACCOUNT_ID,
+      REGION,
       "aws",
       "paymentcryptography",
       key.id,
@@ -120,6 +141,7 @@ describe("the policy of a payment key", () => {
     expect(keys).toContainEqual([
       "cloud-resources",
       DEFAULT_ACCOUNT_ID,
+      REGION,
       "aws",
       "paymentcryptography",
     ]);
@@ -220,9 +242,12 @@ describe("the policy of a payment key", () => {
 
     await waitFor(() => expect(invalidated.length).toBeGreaterThan(0));
     const keys = invalidated.map(([filters]) => (filters as {queryKey: unknown[]}).queryKey);
+    // The keys the explorer registers carry the region, so a key without it
+    // refreshes nothing.
     expect(keys).toContainEqual([
       "cloud-resource",
       DEFAULT_ACCOUNT_ID,
+      REGION,
       "aws",
       "paymentcryptography",
       key.id,
@@ -230,6 +255,7 @@ describe("the policy of a payment key", () => {
     expect(keys).toContainEqual([
       "cloud-resources",
       DEFAULT_ACCOUNT_ID,
+      REGION,
       "aws",
       "paymentcryptography",
     ]);
@@ -258,9 +284,12 @@ describe("the policy of a payment key", () => {
 
     await waitFor(() => expect(invalidated.length).toBeGreaterThan(0));
     const keys = invalidated.map(([filters]) => (filters as {queryKey: unknown[]}).queryKey);
+    // The keys the explorer registers carry the region, so a key without it
+    // refreshes nothing.
     expect(keys).toContainEqual([
       "cloud-resource",
       DEFAULT_ACCOUNT_ID,
+      REGION,
       "aws",
       "paymentcryptography",
       key.id,
@@ -268,6 +297,7 @@ describe("the policy of a payment key", () => {
     expect(keys).toContainEqual([
       "cloud-resources",
       DEFAULT_ACCOUNT_ID,
+      REGION,
       "aws",
       "paymentcryptography",
     ]);
@@ -327,8 +357,7 @@ describe("the policy of a payment key", () => {
     expect(screen.getByRole("button", {name: "Save policy"})).toBeDisabled();
   });
 
-  it("keeps the editor still while it saves", async () => {
-    let release: (() => void) | undefined;
+  it("keeps the editor still while it saves", async () => {    let release: (() => void) | undefined;
     setPolicy.mockImplementation(
       () =>
         new Promise<void>((resolve) => {
@@ -353,11 +382,80 @@ describe("the policy of a payment key", () => {
     });
   });
 
+  it("keeps the removal still until the key has been read back", async () => {
+    let release: (() => void) | undefined;
+    setPolicy.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const user = userEvent.setup();
+    const {invalidated, releaseRefresh} = renderSection(key, {refreshPending: true});
+
+    await user.click(screen.getByRole("button", {name: /Remove policy/i}));
+    await waitFor(() => expect(setPolicy).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      release?.();
+    });
+
+    // The removal is not finished until the key has been read back, so the
+    // second refresh waits for the first: a write offered now would land over
+    // a policy the console has not read.
+    await waitFor(() => expect(invalidated.length).toBe(1));
+    expect(screen.getByRole("button", {name: /Edit policy/i})).toBeDisabled();
+
+    // Once the key has been read back, the controls are offered again. The
+    // second refresh is asked for when the first is answered, so it is
+    // answered in turn.
+    await act(async () => {
+      releaseRefresh();
+    });
+    await waitFor(() => expect(invalidated.length).toBe(2));
+    await act(async () => {
+      releaseRefresh();
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("button", {name: /Edit policy/i})).toBeEnabled(),
+    );
+  });
+
+  it("says the failure of the write that failed", async () => {
+    setPolicy.mockRejectedValue(new Error("The runtime refused the policy."));
+    const user = userEvent.setup();
+    renderSection(key);
+
+    await user.click(screen.getByRole("button", {name: /Edit policy/i}));
+    fireEvent.change(screen.getByLabelText("Key policy"), {target: {value: "{}"}});
+    await user.click(screen.getByRole("button", {name: /Save policy/i}));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The runtime refused the policy.");
+  });
+
+  it("does not keep the failure of an earlier write after a write that worked", async () => {
+    setPolicy.mockRejectedValueOnce(new Error("The runtime refused the policy."));
+    const user = userEvent.setup();
+    renderSection(key);
+
+    await user.click(screen.getByRole("button", {name: /Edit policy/i}));
+    fireEvent.change(screen.getByLabelText("Key policy"), {target: {value: "{}"}});
+    await user.click(screen.getByRole("button", {name: /Save policy/i}));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The runtime refused the policy.");
+
+    // The removal that works says nothing about the failure of the save.
+    await user.click(screen.getByRole("button", {name: /Cancel/i}));
+    await user.click(screen.getByRole("button", {name: /Remove policy/i}));
+
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
   it("reads the policy through the rule the console keeps in one place", () => {
     // The draft the editor opens with and the sentence the section picks read
     // the policy through one rule, so a name inherited from the prototype
     // cannot be the policy one of them holds and not the other's.
     expect(sectionSource).not.toMatch(/metadata\.keyPolicy\b/);
+    expect(sectionSource).not.toMatch(/metadata\.keyPolicyUnavailable\b/);
+    expect(sectionSource).not.toMatch(/metadata\.keyPolicyUnsupported\b/);
   });
 
   it("does not take a policy the prototype names for the policy the key holds", () => {
