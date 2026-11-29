@@ -51,7 +51,7 @@ export class AwsSesAdapter implements CloudServiceAdapter {
         const messages = await this.fetchInbox()
         const resources: CloudResource[] = []
         for (const message of messages) resources.push(await messageToResource(message))
-        return filterBySearch(resources, query.search)
+        return sortNewestFirst(filterBySearch(resources, query.search))
     }
 
     async get(id: string): Promise<CloudResource | null> {
@@ -169,4 +169,25 @@ function stringValue(value: unknown): string {
 
 function stringList(value: unknown): string[] {
     return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : []
+}
+
+function sortNewestFirst(resources: CloudResource[]): CloudResource[] {
+    return resources
+        .map((resource, index) => ({resource, index, instant: parseInstant(resource.createdAt)}))
+        .sort((left, right) => {
+            if (!left.instant) return right.instant ? 1 : left.index - right.index
+            if (!right.instant) return -1
+            return Temporal.Instant.compare(right.instant, left.instant) || left.index - right.index
+        })
+        .map(({resource}) => resource)
+}
+
+function parseInstant(timestamp: string | null): Temporal.Instant | null {
+    if (!timestamp) return null
+    try {
+        return Temporal.Instant.from(timestamp)
+    } catch (error) {
+        if (error instanceof RangeError) return null
+        throw error
+    }
 }
