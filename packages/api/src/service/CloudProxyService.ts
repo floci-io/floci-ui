@@ -311,14 +311,71 @@ export class CloudProxyService {
         id: string,
         input: Record<string, unknown>,
     ): Promise<void> {
-        const adapter = this.requireAdapter(cloud, service)
+        await this.setKeySetting(
+            cloud,
+            service,
+            'setUsage',
+            id,
+            input,
+            `Setting a key usage is not supported for ${cloud}/${service}`,
+        )
+    }
+
+    /**
+     * The policy that lets another account use a key.
+     *
+     * <p>Only the payment cryptography service has this, so the adapter's own
+     * method answers it.
+     */
+    async setPaymentCryptographyKeyPolicy(
+        cloud: CloudProvider,
+        service: CloudServiceType,
+        id: string,
+        input: Record<string, unknown>,
+    ): Promise<void> {
+        await this.setKeySetting(
+            cloud,
+            service,
+            'setPolicy',
+            id,
+            input,
+            `Setting a key policy is not supported for ${cloud}/${service}`,
+        )
+    }
+
+    /**
+     * A setting of a key, handed to the adapter that owns it.
+     *
+     * <p>Only the payment cryptography service has these settings, so the
+     * dispatch that reaches the adapter lives here once rather than in each of
+     * the settings, and the refusal each of them answers with is its own.
+     *
+     * <p>The service is named here rather than taken from the request: the route
+     * that reaches this is registered for every cloud and service, and an
+     * adapter that grows a method of the same name for another purpose must not
+     * be written to with a payment setting.
+     */
+    private async setKeySetting(
+        cloud: CloudProvider,
+        service: CloudServiceType,
+        method: 'setUsage' | 'setPolicy',
+        id: string,
+        input: Record<string, unknown>,
+        refusal: string,
+    ): Promise<void> {
+        if (service !== 'paymentcryptography') {
+            throw new NotSupportedError(refusal)
+        }
+        const adapter = this.requireAdapter(cloud, 'paymentcryptography')
         const setter = adapter as {
             setUsage?: (id: string, input: Record<string, unknown>) => Promise<void>
+            setPolicy?: (id: string, input: Record<string, unknown>) => Promise<void>
         }
-        if (!setter.setUsage) {
-            throw new NotSupportedError(`${cloud}/${service} does not do this`)
+        const set = setter[method]
+        if (typeof set !== 'function') {
+            throw new NotSupportedError(refusal)
         }
-        await setter.setUsage(id, input)
+        await set.call(setter, id, input)
     }
 
     async encryptKms(cloud: CloudProvider, keyId: string, input: KmsEncryptInput): Promise<KmsEncryptResult> {

@@ -3,6 +3,7 @@ import type {HonoRequest, MiddlewareHandler} from 'hono'
 import {clampLimit} from '../cloud-spi/childCollections'
 import {CloudError, toHttpError, ValidationError} from '../cloud-spi/errors'
 import type {CloudProvider} from '../cloud-spi/types'
+import {isPolicyRemoval} from '../adapter-aws/paymentCryptographyPolicies'
 import {ACCOUNT_HEADER, REGION_HEADER} from './clouds'
 import {
     activityLog,
@@ -65,7 +66,13 @@ const CHILD_NOUNS: Record<string, string> = {
     image: 'image',
 }
 
-/** POST actions that are operations on an existing resource, not a create. */
+/**
+ * POST actions that are operations on an existing resource, not a create.
+ *
+ * <p>The action is the last segment of the path, so a segment here names an
+ * operation for every cloud and service. The comment above an entry says what
+ * the route it was written for does, not what the segment may mean elsewhere.
+ */
 const ACTION_VERBS = new Set([
     'start', 'stop', 'reboot', 'invoke', 'terminate',
     'encrypt', 'decrypt', 'sign', 'verify', 'rotate',
@@ -73,8 +80,9 @@ const ACTION_VERBS = new Set([
     'attach', 'detach', 'associate', 'disassociate',
     'authorize', 'authorize-egress', 'revoke', 'revoke-egress',
     'modify-attribute', 'release', 'deregister',
-    // The usage of a payment key: the key is enabled or disabled, not created.
+    // The payment cryptography routes: the key is changed, not created.
     'usage',
+    'policy',
 ])
 
 const CLOUD_PROVIDERS = new Set(['aws', 'azure', 'gcp', 'oci'])
@@ -336,7 +344,7 @@ export function activityRecorder(log: ActivityLog = activityLog): MiddlewareHand
             log.record({
                 cloud: described.cloud,
                 service: described.service,
-                operation: described.operation,
+                operation: await policyOperation(described, c.req),
                 resourceType: stringField(body, 'type'),
                 resourceName: resourceNameFor(described, c.req.query(), body, await copyTarget(described, c.req)),
                 status: statusCode < 400 ? 'success' : 'failed',
@@ -396,6 +404,29 @@ async function copyTarget(described: ResourceRequest, req: HonoRequest): Promise
     } catch {
         return null
     }
+}
+
+/**
+ * The operation the recorder records for a policy.
+ *
+ * <p>The policy of a key is put and taken away by the same route, so the path
+ * alone cannot tell the two apart. The request body carries the difference: an
+ * empty policy and an explicit null are the two ways it says the policy is
+ * gone, and a removal takes away another account's access to the key, so the
+ * feed says which of the two happened.
+ */
+async function policyOperation(described: ResourceRequest, req: HonoRequest): Promise<string> {
+    if (described.operation !== 'Policy') return described.operation
+    try {
+        // The handler has already parsed the body; Hono serves it from its cache.
+        const parsed: unknown = await req.json()
+        if (!parsed || typeof parsed !== 'object') return described.operation
+        const {policy} = parsed as Record<string, unknown>
+        if (isPolicyRemoval(policy)) return 'Remove policy'
+    } catch {
+        // The body is not there, so the operation stays what the path says.
+    }
+    return described.operation
 }
 
 function failureDetail(error: unknown, statusCode: number, body: Record<string, unknown> | null): string | null {

@@ -64,6 +64,7 @@ describe('describeRequest', () => {
         // The usage of a payment key is an operation on the key, not a child
         // that is created.
         expect(describeRequest('POST', '/api/clouds/aws/services/paymentcryptography/resources/k/usage')).toMatchObject({operation: 'Usage'})
+        expect(describeRequest('POST', '/api/clouds/aws/services/paymentcryptography/resources/k/policy')).toMatchObject({operation: 'Policy'})
         expect(describeRequest('DELETE', '/api/clouds/aws/services/email/inbox')).toMatchObject({operation: 'Clear'})
     })
 
@@ -361,6 +362,48 @@ describe('activity recorder', () => {
 
         const {items} = await feed(app)
         expect(items[0]).toMatchObject({resourceType: 'instance', resourceName: 'web-1'})
+    })
+
+    test('tells a policy that was put from one that was taken away', async () => {
+        const {app} = appWith((routes) => {
+            routes.post('/api/clouds/aws/services/paymentcryptography/resources', (c) =>
+                c.json({id: 'key/abc', name: 'abc', type: 'key'}, 201))
+            routes.post('/api/clouds/aws/services/paymentcryptography/resources/:id/policy', (c) => c.json({ok: true}))
+        })
+
+        await app.request('/api/clouds/aws/services/paymentcryptography/resources', {method: 'POST', body: '{}'})
+
+        await app.request('/api/clouds/aws/services/paymentcryptography/resources/key%2Fabc/policy', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({policy: '{"Version":"2012-10-17"}'}),
+        })
+        await app.request('/api/clouds/aws/services/paymentcryptography/resources/key%2Fabc/policy', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({policy: ''}),
+        })
+        await app.request('/api/clouds/aws/services/paymentcryptography/resources/key%2Fabc/policy', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({policy: null}),
+        })
+
+        // The policy is put and taken away by the same route, so the path alone
+        // cannot tell the two apart. A removal takes away another account's
+        // access to the key, so the feed says which of the two happened.
+        const {items} = await feed(app)
+        // An empty policy and an explicit null are the two ways the request
+        // says the policy is gone, and the adapter acts on both.
+        expect(items.slice(0, 3).map(({operation}) => operation)).toEqual([
+            'Remove policy',
+            'Remove policy',
+            'Policy',
+        ])
+
+        // The row names the key the policy was set on, the way the other
+        // operations on a remembered resource do.
+        expect(items[0]).toMatchObject({resourceType: 'key', resourceName: 'abc'})
     })
 
     test('remembers a resource only in the account and region it was seen in', async () => {
