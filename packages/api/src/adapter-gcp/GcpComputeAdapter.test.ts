@@ -416,6 +416,30 @@ describe('GcpComputeAdapter', () => {
             expect(override.availability).toBe('coming_soon')
         })
 
+        test('reads the legacy health when an older image answers /_floci/health with a Google 503', async () => {
+            const calls = stubFetch((url) => url.endsWith('/_floci/health')
+                ? json({error: {code: 503, message: 'Service storage is disabled'}}, 503)
+                : json({services: {gke: 'running'}, version: '0.9.0'}))
+            const override = await adapter().resolveDescriptorOverride()
+            expect(calls.map((call) => call.url)).toEqual([`${ENDPOINT}/_floci/health`, `${ENDPOINT}/_floci-gcp/health`])
+            expect(override.availability).toBe('coming_soon')
+        })
+
+        test('stays available when a foreign 503 has no legacy health behind it', async () => {
+            const calls = stubFetch((url) => url.endsWith('/_floci/health')
+                ? new Response('Service Unavailable', {status: 503})
+                : json({error: {code: 404}}, 404))
+            expect(await adapter().resolveDescriptorOverride()).toEqual({})
+            expect(calls).toHaveLength(2)
+        })
+
+        test('reads a DOWN health report without asking the legacy path', async () => {
+            const calls = stubFetch(() => json({status: 'DOWN', services: {gke: 'running'}}, 503))
+            const override = await adapter().resolveDescriptorOverride()
+            expect(calls.map((call) => call.url)).toEqual([`${ENDPOINT}/_floci/health`])
+            expect(override.availability).toBe('coming_soon')
+        })
+
         test('stays available when health cannot be read', async () => {
             stubFetch(() => {
                 throw new TypeError('connection refused')

@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, test} from 'bun:test'
 import {RuntimeUnavailableError} from '../cloud-spi/errors'
-import {cloudHealthProbe, probeFlociHealth} from './flociHealth'
+import {LEGACY_HEALTH, cloudHealthProbe, probeFlociHealth, readFlociHealth, wantsLegacyHealth} from './flociHealth'
 
 const originalFetch = globalThis.fetch
 const ENDPOINT = 'http://localhost:4577'
@@ -21,6 +21,41 @@ function stubFetch(handler: (url: string) => Response) {
 function probe(rejectClientErrors: boolean) {
     return probeFlociHealth({endpoint: ENDPOINT, path: '/_floci/health', label: 'Floci-AZ', rejectClientErrors})
 }
+
+describe('wantsLegacyHealth', () => {
+    test('is a 404 or a 503 without a health report, nothing else', () => {
+        expect(wantsLegacyHealth(404, null)).toBe(true)
+        expect(wantsLegacyHealth(503, null)).toBe(true)
+        expect(wantsLegacyHealth(503, 'DOWN')).toBe(false)
+        expect(wantsLegacyHealth(200, null)).toBe(false)
+        expect(wantsLegacyHealth(401, null)).toBe(false)
+    })
+})
+
+describe('readFlociHealth', () => {
+    const read = () => readFlociHealth<{status?: string; version?: string}>((path) => globalThis.fetch(`${ENDPOINT}${path}`), LEGACY_HEALTH.gcp)
+
+    test('returns the contract report without a legacy request', async () => {
+        const calls = stubFetch(() => new Response('{"status":"UP","version":"1.0.0"}', {status: 200}))
+        expect(await read()).toEqual({status: 'UP', version: '1.0.0'})
+        expect(calls).toEqual([`${ENDPOINT}/_floci/health`])
+    })
+
+    test('returns the legacy report after a 404 or a foreign 503', async () => {
+        for (const contract of [new Response('', {status: 404}), new Response('{"error":{"code":503}}', {status: 503})]) {
+            const calls = stubFetch((url) => url.endsWith('/_floci/health')
+                ? contract
+                : new Response('{"version":"0.9.0"}', {status: 200}))
+            expect(await read()).toEqual({version: '0.9.0'})
+            expect(calls).toEqual([`${ENDPOINT}/_floci/health`, `${ENDPOINT}/_floci-gcp/health`])
+        }
+    })
+
+    test('returns null when no path answers with a report', async () => {
+        stubFetch(() => new Response('Service Unavailable', {status: 503}))
+        expect(await read()).toBeNull()
+    })
+})
 
 describe('probeFlociHealth', () => {
     test('probes the health path on the endpoint', async () => {

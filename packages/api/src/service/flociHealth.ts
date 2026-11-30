@@ -84,7 +84,7 @@ export async function probeFlociHealth(probe: FlociHealthProbe): Promise<FlociHe
     // A 404 body is never read: an older floci-gcp answers it with a Cloud Storage error.
     const report = res.status === 503 ? await healthReport(res) : null
 
-    if (legacy && (res.status === 404 || (res.status === 503 && report === null))) {
+    if (legacy && wantsLegacyHealth(res.status, report)) {
         const old = await get(probe, legacy.path)
         if (old.status !== 404) {
             judge(probe, old, old.status === 503 ? await healthReport(old) : null)
@@ -98,6 +98,56 @@ export async function probeFlociHealth(probe: FlociHealthProbe): Promise<FlociHe
 
     judge(probe, res, report)
     return {hint: null}
+}
+
+/**
+ * Whether an answer on `/_floci/health` sends a runtime with a legacy health path
+ * there: a 404, or a 503 without a Floci health report (an older floci-gcp with
+ * Cloud Storage disabled answers a Google error). `report` is the 503's report
+ * status from {@link healthReport}, or null.
+ */
+export function wantsLegacyHealth(status: number, report: string | null): boolean {
+    return status === 404 || (status === 503 && report === null)
+}
+
+/**
+ * The health report of the runtime behind `fetchPath`, read by the same rule as
+ * {@link probeFlociHealth}: `/_floci/health` first, then `legacy.path` when
+ * {@link wantsLegacyHealth} says so and the legacy path answers anything but 404.
+ * Resolves to the deciding answer's JSON body when it is a 2xx or a 503 carrying a
+ * health report, otherwise null. Transport failures reject.
+ */
+export async function readFlociHealth<T>(
+    fetchPath: (path: string) => Promise<Response>,
+    legacy?: LegacyHealth,
+): Promise<T | null> {
+    let res = await fetchPath(FLOCI_HEALTH_PATH)
+    // A 404 body is never read: an older floci-gcp answers it with a Cloud Storage error.
+    let body = res.status === 404 ? await discard(res) : await jsonBody(res)
+    if (legacy && wantsLegacyHealth(res.status, res.status === 503 ? reportOf(body) : null)) {
+        const old = await fetchPath(legacy.path)
+        if (old.status !== 404) {
+            res = old
+            body = await jsonBody(old)
+        } else {
+            await discard(old)
+        }
+    }
+    const answered = res.ok || (res.status === 503 && reportOf(body) !== null)
+    return answered && typeof body === 'object' && body !== null ? (body as T) : null
+}
+
+async function discard(res: Response): Promise<undefined> {
+    await res.body?.cancel()
+    return undefined
+}
+
+async function jsonBody(res: Response): Promise<unknown> {
+    try {
+        return JSON.parse(await res.text())
+    } catch {
+        return undefined
+    }
 }
 
 async function get(probe: FlociHealthProbe, path: string): Promise<Response> {
@@ -122,13 +172,12 @@ function judge(probe: FlociHealthProbe, res: Response, report: string | null): v
 
 /** The health report's `status` (`UP` or `DOWN`), or null when the body is not a Floci health report. */
 async function healthReport(res: Response): Promise<string | null> {
-    try {
-        const body: unknown = JSON.parse(await res.text())
-        const status = typeof body === 'object' && body !== null ? (body as {status?: unknown}).status : undefined
-        return status === 'UP' || status === 'DOWN' ? status : null
-    } catch {
-        return null
-    }
+    return reportOf(await jsonBody(res))
+}
+
+function reportOf(body: unknown): string | null {
+    const status = typeof body === 'object' && body !== null ? (body as {status?: unknown}).status : undefined
+    return status === 'UP' || status === 'DOWN' ? status : null
 }
 
 function errorMessage(error: unknown): string {
