@@ -383,12 +383,23 @@ describe('activity recorder', () => {
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({policy: ''}),
         })
+        await app.request('/api/clouds/aws/services/paymentcryptography/resources/key%2Fabc/policy', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({policy: null}),
+        })
 
         // The policy is put and taken away by the same route, so the path alone
         // cannot tell the two apart. A removal takes away another account's
         // access to the key, so the feed says which of the two happened.
         const {items} = await feed(app)
-        expect(items.slice(0, 2).map(({operation}) => operation)).toEqual(['Remove policy', 'Policy'])
+        // An empty policy and an explicit null are the two ways the request
+        // says the policy is gone, and the adapter acts on both.
+        expect(items.slice(0, 3).map(({operation}) => operation)).toEqual([
+            'Remove policy',
+            'Remove policy',
+            'Policy',
+        ])
 
         // The row names the key the policy was set on, the way the other
         // operations on a remembered resource do.

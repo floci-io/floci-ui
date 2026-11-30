@@ -8,7 +8,7 @@ import {
     type PaymentCryptographyClient,
 } from '@aws-sdk/client-payment-cryptography'
 import {AwsPaymentCryptographyAdapter} from './AwsPaymentCryptographyAdapter'
-import {getKeyPolicy, putKeyPolicy, deleteKeyPolicy, isKeyArn, type KeyPolicyLookup} from './paymentCryptographyPolicies'
+import {getKeyPolicy, putKeyPolicy, deleteKeyPolicy, isKeyArn, isPolicyRemoval, type KeyPolicyLookup} from './paymentCryptographyPolicies'
 import {ValidationError} from '../cloud-spi/errors'
 
 type SendResult = Record<string, unknown>
@@ -83,6 +83,18 @@ function unknownOperation(): Error {
 }
 
 describe('the policy of a payment key', () => {
+    test('a request says the policy is gone in two ways', () => {
+        // The console's own removal sends an empty policy, and a caller that
+        // writes the removal as null means the same thing. The adapter acts on
+        // both, so the rule is one rule.
+        expect(isPolicyRemoval('')).toBe(true)
+        expect(isPolicyRemoval('   ')).toBe(true)
+        expect(isPolicyRemoval(null)).toBe(true)
+        expect(isPolicyRemoval(POLICY)).toBe(false)
+        expect(isPolicyRemoval(undefined)).toBe(false)
+        expect(isPolicyRemoval(42)).toBe(false)
+    })
+
     test('a policy is put on the key', async () => {
         const {client, sent} = runtimeStub()
         const adapter = new AwsPaymentCryptographyAdapter(client)
@@ -127,6 +139,19 @@ describe('the policy of a payment key', () => {
         const resource = await adapter.get(KEY_ID)
 
         expect(resource?.metadata.keyPolicy).toBeNull()
+    })
+
+    test('a policy that is null removes the one the key has', async () => {
+        const {client, sent} = runtimeStub()
+        const adapter = new AwsPaymentCryptographyAdapter(client)
+
+        await adapter.setPolicy(KEY_ID, {policy: null})
+
+        // A caller that writes the removal as null means the same thing as the
+        // empty policy the console sends.
+        const command = sent.find((each) => each instanceof DeleteResourcePolicyCommand)
+        expect(command).toBeDefined()
+        expect(sent.some((each) => each instanceof PutResourcePolicyCommand)).toBe(false)
     })
 
     test('a request that says nothing about the policy is refused, not a removal', async () => {

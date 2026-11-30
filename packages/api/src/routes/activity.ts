@@ -3,6 +3,7 @@ import type {HonoRequest, MiddlewareHandler} from 'hono'
 import {clampLimit} from '../cloud-spi/childCollections'
 import {CloudError, toHttpError, ValidationError} from '../cloud-spi/errors'
 import type {CloudProvider} from '../cloud-spi/types'
+import {isPolicyRemoval} from '../adapter-aws/paymentCryptographyPolicies'
 import {ACCOUNT_HEADER, REGION_HEADER} from './clouds'
 import {
     activityLog,
@@ -410,8 +411,9 @@ async function copyTarget(described: ResourceRequest, req: HonoRequest): Promise
  *
  * <p>The policy of a key is put and taken away by the same route, so the path
  * alone cannot tell the two apart. The request body carries the difference: an
- * empty policy is the removal, and a removal takes away another account's
- * access to the key, so the feed says which of the two happened.
+ * empty policy and an explicit null are the two ways it says the policy is
+ * gone, and a removal takes away another account's access to the key, so the
+ * feed says which of the two happened.
  */
 async function policyOperation(described: ResourceRequest, req: HonoRequest): Promise<string> {
     if (described.operation !== 'Policy') return described.operation
@@ -420,7 +422,7 @@ async function policyOperation(described: ResourceRequest, req: HonoRequest): Pr
         const parsed: unknown = await req.json()
         if (!parsed || typeof parsed !== 'object') return described.operation
         const {policy} = parsed as Record<string, unknown>
-        if (typeof policy === 'string' && policy.trim() === '') return 'Remove policy'
+        if (isPolicyRemoval(policy)) return 'Remove policy'
     } catch {
         // The body is not there, so the operation stays what the path says.
     }

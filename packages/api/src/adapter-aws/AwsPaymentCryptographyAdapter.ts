@@ -17,7 +17,7 @@ import {
     UntagResourceCommand,
 } from '@aws-sdk/client-payment-cryptography'
 import {setKeyUsage} from './paymentCryptographyLifecycle'
-import {deleteKeyPolicy, getKeyPolicy, isKeyArn, putKeyPolicy, type KeyPolicyLookup} from './paymentCryptographyPolicies'
+import {deleteKeyPolicy, getKeyPolicy, isKeyArn, isPolicyRemoval, putKeyPolicy, type KeyPolicyLookup} from './paymentCryptographyPolicies'
 import {isNotFound} from './paymentCryptographyErrors'
 import {RuntimeError, ValidationError} from '../cloud-spi/errors'
 import {
@@ -211,13 +211,17 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
         // short id would otherwise be refused by the service with an error that
         // says nothing.
         const keyArn = isKeyArn(identifier) ? identifier : await this.resolvedArnOf(identifier)
-        // An empty policy is the console's way of saying that the policy is gone,
-        // so it removes the one the key holds rather than attaching nothing.
-        if (policy === null || policy.trim() === '') {
+        // An empty policy and an explicit null are the two ways a request says
+        // the policy is gone, so it removes the one the key holds rather than
+        // attaching nothing. The rule is one rule, and the feed that records
+        // what this did asks the same one.
+        if (isPolicyRemoval(policy)) {
             await deleteKeyPolicy(this.client, keyArn)
             return
         }
-        await putKeyPolicy(this.client, keyArn, policy)
+        // The checks above have refused everything that is neither the document
+        // nor the removal, so what is left here is the document.
+        await putKeyPolicy(this.client, keyArn, policy as string)
     }
 
     /**
