@@ -6,6 +6,7 @@ import {beforeEach, describe, expect, it, vi} from "vitest";
 import {setPaymentCryptographyKeyReplication} from "@/api/cloudProxyClient";
 import {PaymentCryptographyReplicationSection} from "@/components/PaymentCryptographyReplicationSection";
 import {DEFAULT_ACCOUNT_ID, setAccountId} from "@/lib/accountStore";
+import {setRegion} from "@/lib/regionStore";
 import type {CloudResource} from "@/types/resource";
 
 vi.mock("@/api/cloudProxyClient", () => ({
@@ -53,6 +54,7 @@ describe("the replication of a payment key", () => {
     setReplication.mockReset();
     setReplication.mockResolvedValue(undefined as never);
     setAccountId(DEFAULT_ACCOUNT_ID);
+    setRegion(null);
   });
 
   it("replicates the key to the Region that is chosen", async () => {
@@ -226,17 +228,21 @@ describe("the replication of a payment key", () => {
     });
   });
 
-  it("refreshes the resource and the list of the account it saved in", async () => {
+  it("refreshes the resource and the list of the account and region it saved in", async () => {
     const user = userEvent.setup();
+    setRegion("us-east-2");
     const {invalidated} = renderSection(key);
 
     await user.click(screen.getByRole("button", {name: /Stop replicating to us-east-2/i}));
 
     await waitFor(() => expect(invalidated.length).toBeGreaterThan(0));
     const keys = invalidated.map(([filters]) => (filters as {queryKey: unknown[]}).queryKey);
+    // The queries are scoped by the account and the region, so a key without
+    // the region names none of them, and the refresh would reach nothing.
     expect(keys).toContainEqual([
       "cloud-resource",
       DEFAULT_ACCOUNT_ID,
+      "us-east-2",
       "aws",
       "paymentcryptography",
       key.id,
@@ -244,8 +250,51 @@ describe("the replication of a payment key", () => {
     expect(keys).toContainEqual([
       "cloud-resources",
       DEFAULT_ACCOUNT_ID,
+      "us-east-2",
       "aws",
       "paymentcryptography",
+    ]);
+  });
+
+  it("refreshes the region the write was made in, not the one the user is in", async () => {
+    const user = userEvent.setup();
+    setRegion("us-east-2");
+    let settle: () => void = () => {};
+    setReplication.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          settle = resolve;
+        }),
+    );
+    const {invalidated, rerender} = renderSection(key);
+
+    await user.type(screen.getByLabelText("Region to replicate to"), "us-west-2");
+    await user.click(screen.getByRole("button", {name: /Replicate to/i}));
+    await waitFor(() => expect(setReplication).toHaveBeenCalledTimes(1));
+
+    // The region is switched while the request is in flight, and the panel is
+    // painted again, which is what a region switch does to the explorer.
+    setRegion("eu-west-1");
+    rerender();
+    settle();
+
+    await waitFor(() => expect(invalidated.length).toBeGreaterThan(0));
+    const keys = invalidated.map(([filters]) => (filters as {queryKey: unknown[]}).queryKey);
+    expect(keys).toContainEqual([
+      "cloud-resource",
+      DEFAULT_ACCOUNT_ID,
+      "us-east-2",
+      "aws",
+      "paymentcryptography",
+      key.id,
+    ]);
+    expect(keys).not.toContainEqual([
+      "cloud-resource",
+      DEFAULT_ACCOUNT_ID,
+      "eu-west-1",
+      "aws",
+      "paymentcryptography",
+      key.id,
     ]);
   });
 
@@ -275,6 +324,7 @@ describe("the replication of a payment key", () => {
     expect(keys).toContainEqual([
       "cloud-resource",
       DEFAULT_ACCOUNT_ID,
+      null,
       "aws",
       "paymentcryptography",
       key.id,
@@ -282,6 +332,7 @@ describe("the replication of a payment key", () => {
     expect(keys).not.toContainEqual([
       "cloud-resource",
       "111111111111",
+      null,
       "aws",
       "paymentcryptography",
       key.id,

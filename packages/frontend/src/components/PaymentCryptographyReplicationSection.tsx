@@ -3,6 +3,7 @@ import {useMutation, useQueryClient} from "@tanstack/react-query";
 import {Globe2, Plus, Trash2} from "lucide-react";
 import {setPaymentCryptographyKeyReplication} from "@/api/cloudProxyClient";
 import {getAccountId} from "@/lib/accountStore";
+import {getRegion} from "@/lib/regionStore";
 import type {CloudProvider} from "@/types/cloud";
 import type {CloudResource} from "@/types/resource";
 
@@ -78,9 +79,10 @@ export function PaymentCryptographyReplicationSection({
         removeReplicationRegions: remove,
       });
     },
-    // Captured now: an account switch while the request is in flight must not
-    // refresh another account's resources.
-    onMutate: () => ({accountId: getAccountId()}),
+    // Captured now: an account or region switch while the request is in flight
+    // must not refresh another account's or region's resources. The queries
+    // are scoped by both, so a key without the region names none of them.
+    onMutate: () => ({accountId: getAccountId(), region: getRegion()}),
     onSuccess: (_result, change) => {
       // The key holds the draft's Regions now, so the next change is diffed
       // against them.
@@ -98,10 +100,10 @@ export function PaymentCryptographyReplicationSection({
       setRegion("");
       if (!context) return;
       void queryClient.invalidateQueries({
-        queryKey: ["cloud-resource", context.accountId, cloud, change.service, change.id],
+        queryKey: ["cloud-resource", context.accountId, context.region, cloud, change.service, change.id],
       });
       void queryClient.invalidateQueries({
-        queryKey: ["cloud-resources", context.accountId, cloud, change.service],
+        queryKey: ["cloud-resources", context.accountId, context.region, cloud, change.service],
       });
     },
   });
