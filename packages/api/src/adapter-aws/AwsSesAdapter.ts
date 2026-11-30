@@ -173,21 +173,30 @@ function stringList(value: unknown): string[] {
 
 function sortNewestFirst(resources: CloudResource[]): CloudResource[] {
     return resources
-        .map((resource, index) => ({resource, index, instant: parseInstant(resource.createdAt)}))
+        .map((resource, index) => ({resource, index, timestamp: parseTimestamp(resource.createdAt)}))
         .sort((left, right) => {
-            if (!left.instant) return right.instant ? 1 : left.index - right.index
-            if (!right.instant) return -1
-            return Temporal.Instant.compare(right.instant, left.instant) || left.index - right.index
+            if (!left.timestamp) return right.timestamp ? 1 : left.index - right.index
+            if (!right.timestamp) return -1
+            if (left.timestamp.milliseconds !== right.timestamp.milliseconds) {
+                return left.timestamp.milliseconds > right.timestamp.milliseconds ? -1 : 1
+            }
+            if (left.timestamp.subMillisecondNanoseconds !== right.timestamp.subMillisecondNanoseconds) {
+                return left.timestamp.subMillisecondNanoseconds > right.timestamp.subMillisecondNanoseconds ? -1 : 1
+            }
+            return left.index - right.index
         })
         .map(({resource}) => resource)
 }
 
-function parseInstant(timestamp: string | null): Temporal.Instant | null {
+function parseTimestamp(timestamp: string | null): {
+    milliseconds: number
+    subMillisecondNanoseconds: number
+} | null {
     if (!timestamp) return null
-    try {
-        return Temporal.Instant.from(timestamp)
-    } catch (error) {
-        if (error instanceof RangeError) return null
-        throw error
-    }
+    const milliseconds = Date.parse(timestamp)
+    if (Number.isNaN(milliseconds)) return null
+
+    const fraction = timestamp.match(/\.(\d+)(?:Z|[+-]\d{2}:?\d{2})?$/i)?.[1] ?? ''
+    const subMillisecondNanoseconds = Number(fraction.slice(3, 9).padEnd(6, '0'))
+    return {milliseconds, subMillisecondNanoseconds}
 }
