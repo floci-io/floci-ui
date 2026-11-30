@@ -436,6 +436,7 @@ export function awsPaymentCryptographySchema(): ServiceSchema {
         columns: paymentCryptographyColumns,
         notice:
             'The keys a payment operator holds and the alias names that point at them: their attributes, ' +
-            'their check value and their state. Key replication and Multi-Party Approval are not in this view.',
+            'their check value and their state. The Regions a key is replicated to are in this view; ' +
+            'Multi-Party Approval is not.',
     }
 }
