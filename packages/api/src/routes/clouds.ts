@@ -80,6 +80,15 @@ const MAX_QUERY_LOG_GROUPS = 50
 export const EMPTY_BUCKET_DEADLINE_MS = 120_000
 export const EMPTY_BUCKET_IDLE_TIMEOUT_SECONDS = 150
 
+/**
+ * The Regions of a payment key are changed with a read of the key and a
+ * command for the Regions that go and one for the ones that come, so the
+ * route can take three round trips. The console waits 60 seconds for it, and
+ * the connection is given longer than that, so a change that outlives Bun's
+ * idle default is not dropped after it has been applied.
+ */
+export const REPLICATION_IDLE_TIMEOUT_SECONDS = 120
+
 export function createCloudRoutes(
     injectedService?: CloudProxyService,
     accountService: (accountId?: string | null, region?: string | null) => CloudProxyService = serviceForAccount,
@@ -1174,6 +1183,19 @@ export function createCloudRoutes(
         return withRuntime(c, async () => {
             const input = await jsonBody<Record<string, unknown>>(c)
             await svc(c).setPaymentCryptographyKeyPolicy(cloud, serviceType, c.req.param('id'), input)
+            return c.json({ok: true})
+        })
+    })
+
+    app.post('/:cloud/services/:service/resources/:id/replication', async (c) => {
+        const cloud = c.req.param('cloud') as CloudProvider
+        const serviceType = c.req.param('service') as CloudServiceType
+        if (!isCloudProvider(cloud) || !isServiceType(serviceType)) throw new NotFoundError('Unknown cloud or service')
+
+        extendRequestTimeout(c, REPLICATION_IDLE_TIMEOUT_SECONDS)
+        return withRuntime(c, async () => {
+            const input = await jsonBody<Record<string, unknown>>(c)
+            await svc(c).setPaymentCryptographyKeyReplication(cloud, serviceType, c.req.param('id'), input)
             return c.json({ok: true})
         })
     })

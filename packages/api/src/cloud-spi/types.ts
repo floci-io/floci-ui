@@ -750,6 +750,22 @@ export interface CloudServiceAdapter {
     reboot?(id: string): Promise<void>
     updateTags?(id: string, tags: Record<string, string | null>): Promise<void>
     /**
+     * Whether a payment key may be used. Optional because only the payment
+     * cryptography service has keys whose usage is a setting of their own.
+     */
+    setUsage?(id: string, input: Record<string, unknown>): Promise<void>
+    /**
+     * The Regions a payment key is replicated to. Optional for the same
+     * reason: the Regions are a setting of a payment key and of nothing else.
+     */
+    setReplication?(id: string, input: Record<string, unknown>): Promise<void>
+    /**
+     * The policy that lets another account use a payment key. Optional for the
+     * same reason: the policy is a setting of a payment key and of nothing
+     * else.
+     */
+    setPolicy?(id: string, input: Record<string, unknown>): Promise<void>
+    /**
      * Cheap liveness check. Defaults to `list()`, which is a valid probe for
      * every current adapter; override where listing is expensive.
      */
