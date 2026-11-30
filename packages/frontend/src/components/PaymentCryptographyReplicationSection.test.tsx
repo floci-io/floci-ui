@@ -298,6 +298,35 @@ describe("the replication of a payment key", () => {
     ]);
   });
 
+  it("refreshes the queries the explorer holds", async () => {
+    const user = userEvent.setup();
+    setRegion("us-east-2");
+    const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
+    // The explorer's own queries, keyed the way DynamicResourceView keys them.
+    const listKey = ["cloud-resources", DEFAULT_ACCOUNT_ID, "us-east-2", "aws", "paymentcryptography", "", {}];
+    const detailKey = ["cloud-resource", DEFAULT_ACCOUNT_ID, "us-east-2", "aws", "paymentcryptography", key.id];
+    client.setQueryData(listKey, []);
+    client.setQueryData(detailKey, key);
+
+    render(
+      <QueryClientProvider client={client}>
+        <PaymentCryptographyReplicationSection
+          cloud="aws"
+          resource={key}
+          runtimeReachable={true}
+        />
+      </QueryClientProvider>,
+    );
+
+    await user.click(screen.getByRole("button", {name: /Stop replicating to us-east-2/i}));
+
+    // The refresh reaches the queries the explorer holds, and not a key of the
+    // same shape: the queries are scoped by the account and the region, so a
+    // key without the region names none of them.
+    await waitFor(() => expect(client.getQueryState(detailKey)?.isInvalidated).toBe(true));
+    expect(client.getQueryState(listKey)?.isInvalidated).toBe(true);
+  });
+
   it("refreshes the account the write was made in, not the one the user is in", async () => {
     const user = userEvent.setup();
     let settle: () => void = () => {};
