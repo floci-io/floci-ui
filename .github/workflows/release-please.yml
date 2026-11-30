@@ -78,9 +78,10 @@ jobs:
       contents: write
       pull-requests: read
     steps:
+      # The workflow's own revision, so a tag recovery of a release older than the script still
+      # has it; the full history carries every tag the script reads the range from.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ inputs.tag || needs.release-please.outputs.tag-name }}
           fetch-depth: 0
 
       - name: Append the contributors to the release notes

@@ -28,16 +28,30 @@ add() {
 }
 
 # Squash merges end their subject with "(#N)"; the release commit itself is skipped.
+# A failed lookup stops the script before the release is edited, so a partial list never
+# replaces a complete one.
+pr_author() {
+    local attempt
+    for attempt in 1 2 3; do
+        if gh api "repos/${repo}/pulls/$1" --jq 'if .user.type == "Bot" then "" else .user.login end' 2>/dev/null; then
+            return 0
+        fi
+        sleep $((attempt * 5))
+    done
+    echo "Could not read the author of #$1; release notes left as they are." >&2
+    return 1
+}
 while read -r number; do
-    author="$(gh api "repos/${repo}/pulls/${number}" --jq 'select(.user.type != "Bot") | .user.login' 2>/dev/null || true)"
+    author="$(pr_author "$number")" || exit 1
     add "$author"
 done < <(git log --format='%s' "$range" | grep -v '^chore(main): release ' | grep -oE '\(#[0-9]+\)$' | tr -d '(#)' | sort -un)
 
-# Co-authors with a GitHub noreply address name their login in it: <id>+<login>@users.noreply.github.com.
+# Co-authors with a GitHub noreply address name their login in it, in either form:
+# <id>+<login>@users.noreply.github.com or the older <login>@users.noreply.github.com.
 while read -r login; do
     add "$login"
 done < <(git log --format='%(trailers:key=Co-authored-by,valueonly)' "$range" \
-    | grep -oE '[0-9]+\+[A-Za-z0-9-]+@users\.noreply\.github\.com' | sed -E 's/^[0-9]+\+//; s/@.*//' | sort -u)
+    | grep -oE '<([0-9]+\+)?[A-Za-z0-9-]+@users\.noreply\.github\.com>' | sed -E 's/^<([0-9]+\+)?//; s/@.*//' | sort -u)
 
 if [[ ${#logins[@]} -eq 0 ]]; then
     echo "No contributors found in ${range}; release notes left as they are."
