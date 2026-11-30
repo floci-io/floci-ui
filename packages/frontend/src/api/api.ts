@@ -24,6 +24,7 @@ export const apiEndpointKeys = {
       tags: "clouds.services.resources.tags",
       usage: "clouds.services.resources.usage",
       policy: "clouds.services.resources.policy",
+      replication: "clouds.services.resources.replication",
       delete: "clouds.services.resources.delete",
       invoke: "clouds.services.resources.invoke",
       encrypt: "clouds.services.resources.encrypt",
@@ -329,13 +330,13 @@ export const endpointRegistry: EndpointRegistry = new Map([
     },
   ],
   [
-  apiEndpointKeys.clouds.resources.invoke,
-  {
-    path: "/clouds/:cloud/services/:service/resources/:id/invoke",
-    method: "POST",
-    telemetry: { service: "cloud-proxy" },
-  },
-],
+    apiEndpointKeys.clouds.resources.invoke,
+    {
+      path: "/clouds/:cloud/services/:service/resources/:id/invoke",
+      method: "POST",
+      telemetry: { service: "cloud-proxy" },
+    },
+  ],
   [
     apiEndpointKeys.clouds.resources.get,
     {
@@ -348,6 +349,14 @@ export const endpointRegistry: EndpointRegistry = new Map([
     apiEndpointKeys.clouds.resources.usage,
     {
       path: "/clouds/:cloud/services/:service/resources/:id/usage",
+      method: "POST",
+      telemetry: { service: "cloud-proxy" },
+    },
+  ],
+  [
+    apiEndpointKeys.clouds.resources.replication,
+    {
+      path: "/clouds/:cloud/services/:service/resources/:id/replication",
       method: "POST",
       telemetry: { service: "cloud-proxy" },
     },

@@ -1212,6 +1212,14 @@ pre,
     background: var(--elevated);
 }
 
+/* A row that sits inside a section rather than under a heading: the chrome
+   of the row is the section's, so the row carries none of its own. */
+.input-row.plain {
+    padding: 8px 0;
+    border-bottom: none;
+    background: none;
+}
+
 .input {
     height: 30px;
     min-width: 260px;
