@@ -5,7 +5,8 @@ name: Release Please
 # On every push to main, release-please keeps one release PR open with the next version in
 # package.json and packages/frontend/package.json and the CHANGELOG.md entry. Merging that PR
 # tags the release (plain X.Y.Z, no "v", matching the image tags) and creates the GitHub
-# Release. The jobs below then build and push the multi-arch image and scan the tag.
+# Release. The jobs below then build and push the multi-arch image, credit the release's
+# contributors in its notes (.github/scripts/release-contributors.sh), and scan the tag.
 #
 # GH_TOKEN must be a fine-grained PAT with contents and pull-requests write on this repo. The
 # default GITHUB_TOKEN cannot be used: PRs it opens do not run CI (GitHub's recursion guard).
@@ -66,7 +67,30 @@ jobs:
       tag: ${{ inputs.tag || needs.release-please.outputs.tag-name }}
     secrets: inherit
 
-  # Step 3: Run security scanners against the release tag
+  # Step 3: Credit everyone who contributed, at the end of the GitHub Release notes
+  credit-contributors:
+    needs: release-please
+    if: >-
+      !cancelled() && (inputs.tag != '' ||
+      (needs.release-please.result == 'success' && needs.release-please.outputs.release-created == 'true'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      # The workflow's own revision, so a tag recovery of a release older than the script still
+      # has it; the full history carries every tag the script reads the range from.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Append the contributors to the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || needs.release-please.outputs.tag-name }}
+        run: .github/scripts/release-contributors.sh "$TAG"
+
+  # Step 4: Run security scanners against the release tag
   security-scan:
     needs: release-please
     if: >-
