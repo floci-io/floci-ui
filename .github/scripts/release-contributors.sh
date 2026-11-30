@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Appends a "Contributors" section to a GitHub Release, crediting the author of
+# every pull request merged since the previous release plus anyone named in a
+# Co-authored-by trailer. Bots are left out. Running it again replaces the
+# section instead of adding a second one.
+#
+# Usage: release-contributors.sh <tag> [--dry-run]
+# Needs: gh (authenticated), git history with tags, GITHUB_REPOSITORY or a
+# current directory whose origin is the repository.
+set -euo pipefail
+
+tag="${1:?usage: release-contributors.sh <tag> [--dry-run]}"
+dry_run="${2:-}"
+repo="${GITHUB_REPOSITORY:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}"
+marker="### Contributors"
+
+previous="$(git describe --tags --abbrev=0 --match='[0-9]*.[0-9]*.[0-9]*' "${tag}^" 2>/dev/null || true)"
+range="${previous:+${previous}..}${tag}"
+
+logins=()
+add() {
+    local login="$1" known
+    [[ -z "$login" || "$login" == *"[bot]" ]] && return 0
+    for known in "${logins[@]+"${logins[@]}"}"; do
+        [[ "$known" == "$login" ]] && return 0
+    done
+    logins+=("$login")
+}
+
+# Squash merges end their subject with "(#N)"; the release commit itself is skipped.
+while read -r number; do
+    author="$(gh api "repos/${repo}/pulls/${number}" --jq 'select(.user.type != "Bot") | .user.login' 2>/dev/null || true)"
+    add "$author"
+done < <(git log --format='%s' "$range" | grep -v '^chore(main): release ' | grep -oE '\(#[0-9]+\)$' | tr -d '(#)' | sort -un)
+
+# Co-authors with a GitHub noreply address name their login in it: <id>+<login>@users.noreply.github.com.
+while read -r login; do
+    add "$login"
+done < <(git log --format='%(trailers:key=Co-authored-by,valueonly)' "$range" \
+    | grep -oE '[0-9]+\+[A-Za-z0-9-]+@users\.noreply\.github\.com' | sed -E 's/^[0-9]+\+//; s/@.*//' | sort -u)
+
+if [[ ${#logins[@]} -eq 0 ]]; then
+    echo "No contributors found in ${range}; release notes left as they are."
+    exit 0
+fi
+
+mentions=""
+for i in "${!logins[@]}"; do
+    login="@${logins[$i]}"
+    if (( i == 0 )); then mentions="$login"
+    elif (( i == ${#logins[@]} - 1 )); then mentions="$mentions and $login"
+    else mentions="$mentions, $login"
+    fi
+done
+section="${marker}"$'\n\n'"Thank you to everyone who contributed to this release: ${mentions}."
+
+if [[ "$dry_run" == "--dry-run" ]]; then
+    printf '%s\n' "$section"
+    exit 0
+fi
+
+body="$(gh release view "$tag" --repo "$repo" --json body --jq .body)"
+body="${body%%"${marker}"*}"
+while [[ "$body" == *$'\n' || "$body" == *' ' ]]; do body="${body%?}"; done
+notes="$(printf '%s\n\n%s\n' "$body" "$section")"
+
+printf '%s' "$notes" | gh release edit "$tag" --repo "$repo" --notes-file -
+echo "Credited ${#logins[@]} contributors on ${tag}."
