@@ -225,7 +225,7 @@ function runtimeValue(status?: CloudStatus): string {
 function runtimeDetail(status?: CloudStatus, loading?: boolean): string {
     if (loading) return 'Checking runtime'
     if (!status) return 'Status unavailable'
-    if (status.runtime === 'reachable') return 'Runtime reachable'
+    if (status.runtime === 'reachable') return status.hint ?? 'Runtime reachable'
     if (status.runtime === 'unavailable') return status.error ?? 'Runtime unavailable'
     return 'Runtime coming soon'
 }

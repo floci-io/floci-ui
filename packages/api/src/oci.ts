@@ -1,9 +1,6 @@
 import {RuntimeUnavailableError, httpStatusToCloudError} from './cloud-spi/errors'
 import {cloudEndpoint} from './service/endpoints'
-import {probeFlociHealth} from './service/flociHealth'
-
-/** Floci-OCI's health endpoint; like Floci-GCP it does not answer `/_floci/health`. */
-const OCI_HEALTH_PATH = '/_floci-oci/health'
+import {cloudHealthProbe, probeFlociHealth} from './service/flociHealth'
 
 export interface OciRuntimeFetchOptions {
     emptyOnNotFound?: boolean
@@ -103,9 +100,13 @@ export class OciRestRuntimeClient implements OciRuntimeClient {
         return this.namespacePromise
     }
 
+    /**
+     * Liveness probe on the control-plane `/_floci/health`, falling back to the
+     * legacy `/_floci-oci/health` of images older than floci-oci 0.7.0. A 4xx
+     * counts as unavailable: a 404 on both means the endpoint is not Floci-OCI.
+     */
     async health(): Promise<void> {
-        // A 4xx counts too: a 404 here means the endpoint is not Floci-OCI.
-        await probeFlociHealth({endpoint: this.endpoint, path: OCI_HEALTH_PATH, label: 'Floci-OCI', rejectClientErrors: true})
+        await probeFlociHealth(cloudHealthProbe('oci', this.endpoint))
     }
 }
 

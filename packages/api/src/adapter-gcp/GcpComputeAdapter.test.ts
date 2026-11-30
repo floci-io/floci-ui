@@ -402,9 +402,18 @@ describe('GcpComputeAdapter', () => {
         test('is unavailable with a reason when health omits compute (floci-gcp 0.9.0)', async () => {
             const calls = stubFetch(health({gke: 'running', cloudrun: 'running'}))
             const override = await adapter().resolveDescriptorOverride()
-            expect(calls[0].url).toBe(`${ENDPOINT}/_floci-gcp/health`)
+            expect(calls.map((call) => call.url)).toEqual([`${ENDPOINT}/_floci/health`])
             expect(override.availability).toBe('coming_soon')
             expect(override.reason).toContain('floci-gcp:nightly')
+        })
+
+        test('reads the legacy health of an image older than floci-gcp 0.14.0', async () => {
+            const calls = stubFetch((url) => url.endsWith('/_floci/health')
+                ? json({error: {code: 404, message: 'bucket not found'}}, 404)
+                : json({services: {gke: 'running'}, version: '0.9.0'}))
+            const override = await adapter().resolveDescriptorOverride()
+            expect(calls.map((call) => call.url)).toEqual([`${ENDPOINT}/_floci/health`, `${ENDPOINT}/_floci-gcp/health`])
+            expect(override.availability).toBe('coming_soon')
         })
 
         test('stays available when health cannot be read', async () => {

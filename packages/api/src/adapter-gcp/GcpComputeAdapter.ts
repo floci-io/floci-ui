@@ -6,6 +6,7 @@ import {
     gcpComputeSchema,
 } from '../cloud-spi/computeSchema'
 import {gcp, type GcpRuntimeClient} from '../gcp'
+import {FLOCI_HEALTH_PATH, LEGACY_HEALTH} from '../service/flociHealth'
 import type {
     CloudResource,
     CloudServiceDescriptorOverride,
@@ -37,7 +38,10 @@ const COMPUTE_PREFIX = '/compute/v1/projects'
 const OPERATION_POLL_ATTEMPTS = 20
 const OPERATION_POLL_INTERVAL_MS = 100
 const DEFAULT_DISK_SIZE_GB = 10
-const HEALTH_PATH = '/_floci-gcp/health'
+
+/** The part of the runtime's health report this adapter reads. */
+type GcpHealth = {services?: Record<string, unknown>}
+
 const HEALTH_TTL_MS = 5_000
 const HEALTH_TIMEOUT_MS = 2_000
 const DEFAULT_NETWORK = 'default'
@@ -125,9 +129,10 @@ export class GcpComputeAdapter implements CloudServiceAdapter {
 
         let value = true
         try {
-            const health = await this.client.json<{services?: Record<string, unknown>}>(HEALTH_PATH, {
-                signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
-            })
+            // An image older than floci-gcp 0.14.0 404s /_floci/health and answers only the legacy path.
+            const signal = AbortSignal.timeout(HEALTH_TIMEOUT_MS)
+            const health = await this.client.json<GcpHealth>(FLOCI_HEALTH_PATH, {signal}, {emptyOnNotFound: true})
+                ?? await this.client.json<GcpHealth>(LEGACY_HEALTH.gcp.path, {signal})
             if (health?.services && typeof health.services === 'object') value = 'compute' in health.services
         } catch {
             value = true

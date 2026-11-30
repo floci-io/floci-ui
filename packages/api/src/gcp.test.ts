@@ -96,21 +96,26 @@ describe('GcpRestRuntimeClient.json', () => {
 })
 
 describe('GcpRestRuntimeClient.health', () => {
-    test("probes the runtime's own health endpoint", async () => {
-        const calls = stubFetch(() => new Response('{"services":{"gcs":"running"}}', {status: 200}))
+    test('probes the control-plane /_floci/health first', async () => {
+        const calls = stubFetch(() => new Response('{"status":"UP","cloud":"gcp"}', {status: 200}))
         await client().health()
 
-        // Deliberately not /_floci/health, which this runtime 404s.
-        expect(calls[0]).toBe(`${ENDPOINT}/_floci-gcp/health`)
+        expect(calls).toEqual([`${ENDPOINT}/_floci/health`])
     })
 
-    test('treats any non-5xx as reachable', async () => {
-        // "Responded at all" is the signal — an older runtime without this exact
-        // path still proves the process is up and routing.
-        for (const status of [200, 401, 403, 404]) {
-            stubFetch(() => new Response('', {status}))
-            await expect(client().health()).resolves.toBeUndefined()
-        }
+    test('falls back to /_floci-gcp/health on an image older than floci-gcp 0.14.0', async () => {
+        const calls = stubFetch((url) => url.endsWith('/_floci/health')
+            ? new Response('', {status: 404})
+            : new Response('{"services":{"gcs":"running"}}', {status: 200}))
+        await expect(client().health()).resolves.toBeUndefined()
+        expect(calls).toEqual([`${ENDPOINT}/_floci/health`, `${ENDPOINT}/_floci-gcp/health`])
+    })
+
+    test('reports a 4xx as unavailable, since the endpoint is not Floci-GCP', async () => {
+        stubFetch(() => new Response('', {status: 404}))
+        await expect(client().health()).rejects.toBeInstanceOf(RuntimeUnavailableError)
+        stubFetch(() => new Response('', {status: 403}))
+        await expect(client().health()).rejects.toBeInstanceOf(RuntimeUnavailableError)
     })
 
     test('reports 5xx as unavailable', async () => {

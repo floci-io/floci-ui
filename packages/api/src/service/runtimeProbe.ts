@@ -1,9 +1,9 @@
 import type {CloudProvider} from '../cloud-spi/types'
 import {azureEndpoint} from '../azure'
-import {gcp, gcpEndpoint} from '../gcp'
-import {oci, ociEndpoint} from '../oci'
+import {gcpEndpoint} from '../gcp'
+import {ociEndpoint} from '../oci'
 import {cloudEndpoint} from './endpoints'
-import {probeFlociHealth} from './flociHealth'
+import {cloudHealthProbe, probeFlociHealth, type FlociHealthResult} from './flociHealth'
 
 /**
  * Liveness probes per runtime.
@@ -13,15 +13,18 @@ import {probeFlociHealth} from './flociHealth'
  * else was broken, and a cloud with no storage adapter reported "coming_soon"
  * even when its runtime was up. These probe the runtime itself.
  */
-export type RuntimeProbe = () => Promise<void>
+export type RuntimeProbe = () => Promise<FlociHealthResult | void>
 
+/**
+ * Every runtime answers the control-plane `/_floci/health`. Floci-GCP images
+ * before 0.14.0 and Floci-OCI images before 0.7.0 answer only their legacy
+ * `/_floci-<cloud>/health`; the probe falls back to it and returns an upgrade hint.
+ */
 export const runtimeProbes: Record<CloudProvider, RuntimeProbe> = {
-    // Every runtime exposes a health endpoint, but under its own path: core and
-    // Floci-AZ use /_floci/health, Floci-GCP and Floci-OCI use /_floci-<cloud>/health.
-    aws: () => probeFlociHealth({endpoint: awsEndpoint(), path: '/_floci/health', label: 'Floci core', rejectClientErrors: false}),
-    azure: () => probeFlociHealth({endpoint: azureEndpoint(), path: '/_floci/health', label: 'Floci-AZ', rejectClientErrors: true}),
-    gcp: () => gcp.health(),
-    oci: () => oci.health(),
+    aws: () => probeFlociHealth(cloudHealthProbe('aws', awsEndpoint())),
+    azure: () => probeFlociHealth(cloudHealthProbe('azure', azureEndpoint())),
+    gcp: () => probeFlociHealth(cloudHealthProbe('gcp', gcpEndpoint())),
+    oci: () => probeFlociHealth(cloudHealthProbe('oci', ociEndpoint())),
 }
 
 export function endpointFor(cloud: CloudProvider): string | null {

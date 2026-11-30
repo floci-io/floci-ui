@@ -73,6 +73,8 @@ export interface CloudStatus {
     endpoint: string | null
     checkedAt: string
     error: string | null
+    /** Set while the runtime is reachable but should be upgraded, e.g. it predates `/_floci/health`. */
+    hint?: string
     /** AWS only: the region the request was served in. */
     region?: string
     services?: CloudServiceStatus[]

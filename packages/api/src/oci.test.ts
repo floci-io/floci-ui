@@ -141,11 +141,19 @@ describe('OciRestRuntimeClient.namespace', () => {
 })
 
 describe('OciRestRuntimeClient.health', () => {
-    test("probes the runtime's own health endpoint", async () => {
-        const calls = stubFetch(() => new Response('{"services":{"objectstorage":"running"}}', {status: 200}))
+    test('probes the control-plane /_floci/health first', async () => {
+        const calls = stubFetch(() => new Response('{"status":"UP","cloud":"oci"}', {status: 200}))
         await client().health()
 
-        expect(calls[0]).toBe(`${ENDPOINT}/_floci-oci/health`)
+        expect(calls).toEqual([`${ENDPOINT}/_floci/health`])
+    })
+
+    test('falls back to /_floci-oci/health on an image older than floci-oci 0.7.0', async () => {
+        const calls = stubFetch((url) => url.endsWith('/_floci/health')
+            ? new Response('', {status: 404})
+            : new Response('{"services":{"objectstorage":"running"}}', {status: 200}))
+        await expect(client().health()).resolves.toBeUndefined()
+        expect(calls).toEqual([`${ENDPOINT}/_floci/health`, `${ENDPOINT}/_floci-oci/health`])
     })
 
     test('reports a 4xx as unavailable, since the endpoint is not Floci-OCI', async () => {

@@ -1,9 +1,6 @@
 import {RuntimeUnavailableError, httpStatusToCloudError} from './cloud-spi/errors'
 import {cloudEndpoint} from './service/endpoints'
-import {probeFlociHealth} from './service/flociHealth'
-
-/** Floci-GCP's health endpoint; deliberately not the `/_floci/health` core uses. */
-const GCP_HEALTH_PATH = '/_floci-gcp/health'
+import {cloudHealthProbe, probeFlociHealth} from './service/flociHealth'
 
 export interface GcpRuntimeFetchOptions {
     emptyOnNotFound?: boolean
@@ -66,14 +63,11 @@ export class GcpRestRuntimeClient implements GcpRuntimeClient {
     }
 
     /**
-     * Liveness probe against the runtime's own health endpoint.
-     *
-     * Note the path is `/_floci-gcp/health`, not the `/_floci/health` that Floci
-     * core uses — `/` and `/_floci/health` both 404 on this runtime.
+     * Liveness probe on the control-plane `/_floci/health`, falling back to the
+     * legacy `/_floci-gcp/health` of images older than floci-gcp 0.14.0.
      */
     async health(): Promise<void> {
-        // Any non-5xx counts: an older runtime without this exact path still proves the process is up.
-        await probeFlociHealth({endpoint: this.endpoint, path: GCP_HEALTH_PATH, label: 'Floci-GCP', rejectClientErrors: false})
+        await probeFlociHealth(cloudHealthProbe('gcp', this.endpoint))
     }
 }
 

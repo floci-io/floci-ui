@@ -161,3 +161,16 @@ describe('the settings of a payment key', () => {
         expect(called).toBe(false)
     })
 })
+
+describe('runtime status', () => {
+    test('carries the upgrade hint of a runtime that answered only its legacy health path', async () => {
+        const hint = 'Floci-GCP answers only the legacy /_floci-gcp/health'
+        const service = new CloudProxyService(new CloudAdapterRegistry([]), {
+            ...stubProbes(),
+            gcp: async () => ({hint}),
+        }, null)
+
+        expect(await service.status('gcp')).toMatchObject({runtime: 'reachable', error: null, hint})
+        expect(await service.status('aws')).not.toHaveProperty('hint')
+    })
+})
