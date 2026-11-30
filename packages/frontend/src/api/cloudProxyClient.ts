@@ -59,9 +59,11 @@ const EMPTY_BUCKET_TIMEOUT_MS = 180_000;
 /**
  * The API changes the Regions of a key with one command for the Regions that
  * go and one for the Regions that come, and each of them may be retried, so a
- * request waits longer than a single call would.
+ * request waits longer than a single call would. The API holds the connection
+ * for 120 seconds, and the browser waits past it: a change that outlived the
+ * browser would be reported as a failure for a change the service holds.
  */
-const REPLICATION_TIMEOUT_MS = 60_000;
+const REPLICATION_TIMEOUT_MS = 180_000;
 
 export async function listClouds(
   signal?: AbortSignal,
