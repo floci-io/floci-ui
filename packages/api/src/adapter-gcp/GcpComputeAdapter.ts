@@ -133,10 +133,11 @@ export class GcpComputeAdapter implements CloudServiceAdapter {
             // when Cloud Storage is off, and its report only on the legacy path: the same rule as the
             // runtime health probe decides which report to read.
             const signal = AbortSignal.timeout(HEALTH_TIMEOUT_MS)
-            const health = await readFlociHealth<GcpHealth>(
-                (path) => globalThis.fetch(`${this.client.endpoint}${path}`, {method: 'GET', signal}),
-                LEGACY_HEALTH.gcp,
-            )
+            const health = await readFlociHealth<GcpHealth>(async (path) => {
+                const res = await this.client.fetch(path, {method: 'GET', signal}, {errorResponses: true})
+                if (!res) throw new Error(`No response from ${path}`)
+                return res
+            }, LEGACY_HEALTH.gcp)
             if (health?.services && typeof health.services === 'object') value = 'compute' in health.services
         } catch {
             value = true

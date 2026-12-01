@@ -4,6 +4,8 @@ import {cloudHealthProbe, probeFlociHealth} from './service/flociHealth'
 
 export interface GcpRuntimeFetchOptions {
     emptyOnNotFound?: boolean
+    /** Resolve to a non-2xx response instead of throwing, for callers that read the status themselves. */
+    errorResponses?: boolean
 }
 
 /**
@@ -45,7 +47,7 @@ export class GcpRestRuntimeClient implements GcpRuntimeClient {
         }
 
         if (options.emptyOnNotFound && res.status === 404) return null
-        if (!res.ok) {
+        if (!res.ok && !options.errorResponses) {
             const detail = await readErrorDetail(res)
             throw httpStatusToCloudError(
                 res.status,

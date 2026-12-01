@@ -51,6 +51,13 @@ describe('GcpRestRuntimeClient.fetch', () => {
         await expect(client().fetch('/x', {}, {emptyOnNotFound: true})).resolves.toBeNull()
     })
 
+    test('returns an error response unread when asked to', async () => {
+        stubFetch(() => new Response('{"error":{"code":503}}', {status: 503}))
+        const res = await client().fetch('/_floci/health', {}, {errorResponses: true})
+        expect(res?.status).toBe(503)
+        expect(await res?.text()).toBe('{"error":{"code":503}}')
+    })
+
     test('throws a typed error for a 404 otherwise', async () => {
         stubFetch(() => new Response('not found', {status: 404}))
         await expect(client().fetch('/x')).rejects.toBeInstanceOf(NotFoundError)
