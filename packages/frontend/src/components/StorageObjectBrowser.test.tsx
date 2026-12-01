@@ -408,4 +408,32 @@ describe('StorageObjectBrowser move/copy destination buckets', () => {
         await waitFor(() => expect(createCloudResource).toHaveBeenCalledWith('aws', 'storage', {bucketName: 'fresh'}))
         await waitFor(() => expect(qc.getQueryState(explorerKey)?.isInvalidated).toBe(true))
     })
+
+    test('a create that finishes after an account switch refreshes the account it was made in', async () => {
+        const user = userEvent.setup()
+        const gate = deferred()
+        vi.mocked(createCloudResource).mockReturnValue(gate.promise.then(() => ({...bucket, id: 'fresh', name: 'fresh'})))
+        const qc = new QueryClient({defaultOptions: {queries: {retry: false}}})
+        const explorerKeyA = ['cloud-resources', ACCOUNT_A, null, 'aws', 'storage', '', {}]
+        const explorerKeyB = ['cloud-resources', ACCOUNT_B, null, 'aws', 'storage', '', {}]
+        qc.setQueryData(explorerKeyA, [bucket])
+        qc.setQueryData(explorerKeyB, [bucket])
+        render(
+            <QueryClientProvider client={qc}>
+                <StorageObjectBrowser cloud="aws" resource={bucket} capabilities={ACTIONS} runtimeReachable onSelectObject={vi.fn()}/>
+            </QueryClientProvider>,
+        )
+        await user.click(await screen.findByTitle('Move / Copy a.txt'))
+        const dialog = await screen.findByRole('dialog')
+        await user.selectOptions(await within(dialog).findByLabelText('Destination bucket'), '__new__')
+        await user.type(within(dialog).getByLabelText('New bucket name'), 'fresh')
+        await user.click(within(dialog).getByRole('button', {name: 'Create'}))
+        await waitFor(() => expect(createCloudResource).toHaveBeenCalled())
+
+        act(() => setAccountId(ACCOUNT_B))
+        await act(async () => gate.resolve())
+
+        await waitFor(() => expect(qc.getQueryState(explorerKeyA)?.isInvalidated).toBe(true))
+        expect(qc.getQueryState(explorerKeyB)?.isInvalidated).toBe(false)
+    })
 })
