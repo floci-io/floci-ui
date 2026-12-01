@@ -105,7 +105,7 @@ export function useCloudConsoleHomeData(cloud: CloudProvider) {
         runtimeLabel: runtimeEndpointLabel(status),
         runtimeState: runtimeLabelFor(status, statusQuery.isLoading),
         runtimeClass: runtimeClassFor(status, statusQuery.isLoading),
-        runtimeDetail: status?.error ?? runtimeDetailFor(cloud, status),
+        runtimeDetail: status?.error ?? status?.hint ?? runtimeDetailFor(cloud, status),
         activeServices,
         // Counted rather than asserted: the old copy claimed a fixed service list.
         activeServicesDetail: servicesQuery.isSuccess

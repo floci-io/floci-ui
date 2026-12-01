@@ -74,6 +74,13 @@ import {mapAwsSdkError} from '../adapter-aws/awsErrors'
 import {endpointFor, runtimeProbes, type RuntimeProbe} from './runtimeProbe'
 import {resolveScopedCloud} from './defaultCloud'
 
+interface RuntimeProbeOutcome {
+    runtime: RuntimeReachability
+    checkedAt: string
+    error: string | null
+    hint: string | null
+}
+
 /**
  * Status probes are real network calls and the console polls them on a short
  * interval, so results are memoized briefly. Without this, asking for
@@ -82,7 +89,7 @@ import {resolveScopedCloud} from './defaultCloud'
 const STATUS_TTL_MS = 5_000
 
 export class CloudProxyService {
-    private readonly runtimeCache = new Map<CloudProvider, {at: number; value: {runtime: RuntimeReachability; checkedAt: string; error: string | null}}>()
+    private readonly runtimeCache = new Map<CloudProvider, {at: number; value: RuntimeProbeOutcome}>()
     private readonly serviceStatusCache = new Map<string, {at: number; value: CloudServiceStatus}>()
     private readonly probes: Record<CloudProvider, RuntimeProbe>
     // Empty bucket's final check proves a bucket empty only if no object write
@@ -188,6 +195,7 @@ export class CloudProxyService {
             endpoint: endpointFor(cloud),
             checkedAt: cached.checkedAt,
             error: cached.error,
+            ...(cached.hint ? {hint: cached.hint} : {}),
             ...(cloud === 'aws' && this.awsRegion ? {region: this.awsRegion} : {}),
         }
 
@@ -244,20 +252,21 @@ export class CloudProxyService {
         }
     }
 
-    private async probeRuntime(cloud: CloudProvider): Promise<{runtime: RuntimeReachability; checkedAt: string; error: string | null}> {
+    private async probeRuntime(cloud: CloudProvider): Promise<RuntimeProbeOutcome> {
         const cached = this.runtimeCache.get(cloud)
         if (cached && Date.now() - cached.at < STATUS_TTL_MS) return cached.value
 
         const checkedAt = new Date().toISOString()
-        let value: {runtime: RuntimeReachability; checkedAt: string; error: string | null}
+        let value: RuntimeProbeOutcome
         try {
-            await this.probes[cloud]()
-            value = {runtime: 'reachable', checkedAt, error: null}
+            const result = await this.probes[cloud]()
+            value = {runtime: 'reachable', checkedAt, error: null, hint: result?.hint ?? null}
         } catch (error) {
             value = {
                 runtime: 'unavailable',
                 checkedAt,
                 error: error instanceof Error ? error.message : 'Runtime check failed',
+                hint: null,
             }
         }
 
