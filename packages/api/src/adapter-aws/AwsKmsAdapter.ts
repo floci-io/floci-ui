@@ -126,11 +126,18 @@ export class AwsKmsAdapter implements CloudServiceAdapter {
         )
     }
 
-    /** KMS tags customer managed keys only, so an AWS managed key is refused before any call. */
+    /**
+     * KMS tags customer managed keys only, so an AWS managed key is refused before any call.
+     * A key pending deletion is refused too: KMS answers TagResource and UntagResource with
+     * KMSInvalidStateException in that state.
+     */
     async updateTags(id: string, tags: Record<string, string | null>): Promise<void> {
         const metadata = await this.describeForCrypto(id)
         if (metadata.KeyManager === 'AWS') {
             throw new ValidationError(`Key ${id} is an AWS managed key, which cannot be tagged`)
+        }
+        if (isPendingDeletion(metadata.KeyState)) {
+            throw new ConflictError(`Key ${id} is pending deletion, so its tags cannot be changed`)
         }
         const added = Object.entries(tags).filter((entry): entry is [string, string] => entry[1] !== null)
         const removed = Object.keys(tags).filter((key) => tags[key] === null)

@@ -686,11 +686,15 @@ export function DynamicResourceView({
   const inspectNotice =
     inspectCapability?.status === "partial" ? inspectCapability.reason : undefined;
   const updateTagsCapability = capabilityFor(resourceCapabilities, "updateTags");
-  // KMS tags customer managed keys only.
+  // KMS tags customer managed keys only, and none that is pending deletion.
   const canEditTags =
     capabilityEnabled(updateTagsCapability) &&
     capabilityAppliesToType(updateTagsCapability, inspectedResource?.type) &&
-    !(isAwsKms && inspectedResource?.metadata.keyManager === "AWS");
+    !(
+      isAwsKms &&
+      (inspectedResource?.metadata.keyManager === "AWS" ||
+        KMS_PENDING_DELETION_STATES.has(inspectedResource?.status ?? ""))
+    );
   const databaseCapabilities = withServiceAvailability(
     withRuntimeState(
       normalizeCapabilities(schema.capabilities?.databaseActions),
