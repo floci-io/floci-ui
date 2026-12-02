@@ -524,6 +524,22 @@ describe('cloud schema routes', () => {
         expect(await detail.json()).toEqual(resources[0])
     })
 
+    test('returns captured SES emails newest first through the generic API', async () => {
+        const adapter = new AwsSesAdapter('http://floci.test', async () => Response.json({
+            messages: [
+                {Id: 'old', Timestamp: '2026-02-01T00:00:00Z'},
+                {Id: 'new', Timestamp: '2026-02-02T00:00:00Z'},
+            ],
+        }))
+        const app = appWithRoutes([adapter])
+
+        const response = await app.request('/api/clouds/aws/services/email/resources')
+
+        expect(response.status).toBe(200)
+        const resources = await response.json() as CloudResource[]
+        expect(resources.map((resource) => resource.id)).toEqual(['new', 'old'])
+    })
+
     test('clears the SES mailbox through the email adapter', async () => {
         let cleared = false
         const app = appWithRoutes([mockAdapter('aws', {

@@ -185,6 +185,27 @@ describe('AwsSesAdapter', () => {
         })])
     })
 
+    test('lists emails newest first at nanosecond precision and keeps ties stable', async () => {
+        const messages = [
+            {Id: 'missing'},
+            {Id: 'old', Timestamp: '2026-02-01T00:00:00.000123456Z'},
+            {Id: 'invalid', Timestamp: 'not-a-timestamp'},
+            {Id: 'same-instant', Timestamp: '2026-02-01T09:00:00.000123456+09:00'},
+            {Id: 'newer', Timestamp: '2026-02-01T00:00:00.000123457Z'},
+            {Id: 'newest', Timestamp: '2026-02-01T00:00:00.001Z'},
+        ]
+        const adapter = new AwsSesAdapter('http://floci.test', async () => jsonResponse({messages}))
+
+        const resources = await adapter.list()
+
+        expect(resources.map((resource) => resource.id)).toEqual([
+            'newest', 'newer', 'old', 'same-instant', 'missing', 'invalid',
+        ])
+        expect(messages.map((message) => message.Id)).toEqual([
+            'missing', 'old', 'invalid', 'same-instant', 'newer', 'newest',
+        ])
+    })
+
     test('filters messages by subject, sender, and recipients', async () => {
         const adapter = new AwsSesAdapter('http://floci.test', async () => jsonResponse({
             messages: [

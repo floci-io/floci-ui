@@ -51,7 +51,7 @@ export class AwsSesAdapter implements CloudServiceAdapter {
         const messages = await this.fetchInbox()
         const resources: CloudResource[] = []
         for (const message of messages) resources.push(await messageToResource(message))
-        return filterBySearch(resources, query.search)
+        return sortNewestFirst(filterBySearch(resources, query.search))
     }
 
     async get(id: string): Promise<CloudResource | null> {
@@ -169,4 +169,34 @@ function stringValue(value: unknown): string {
 
 function stringList(value: unknown): string[] {
     return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : []
+}
+
+function sortNewestFirst(resources: CloudResource[]): CloudResource[] {
+    return resources
+        .map((resource, index) => ({resource, index, timestamp: parseTimestamp(resource.createdAt)}))
+        .sort((left, right) => {
+            if (!left.timestamp) return right.timestamp ? 1 : left.index - right.index
+            if (!right.timestamp) return -1
+            if (left.timestamp.milliseconds !== right.timestamp.milliseconds) {
+                return left.timestamp.milliseconds > right.timestamp.milliseconds ? -1 : 1
+            }
+            if (left.timestamp.subMillisecondNanoseconds !== right.timestamp.subMillisecondNanoseconds) {
+                return left.timestamp.subMillisecondNanoseconds > right.timestamp.subMillisecondNanoseconds ? -1 : 1
+            }
+            return left.index - right.index
+        })
+        .map(({resource}) => resource)
+}
+
+function parseTimestamp(timestamp: string | null): {
+    milliseconds: number
+    subMillisecondNanoseconds: number
+} | null {
+    if (!timestamp) return null
+    const milliseconds = Date.parse(timestamp)
+    if (Number.isNaN(milliseconds)) return null
+
+    const fraction = timestamp.match(/\.(\d+)(?:Z|[+-]\d{2}:?\d{2})?$/i)?.[1] ?? ''
+    const subMillisecondNanoseconds = Number(fraction.slice(3, 9).padEnd(6, '0'))
+    return {milliseconds, subMillisecondNanoseconds}
 }
