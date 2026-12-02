@@ -8,8 +8,17 @@ import {formatBytes, formatDateTime, formatRelativeTime, slugify} from '@/lib/fo
  * Formats are server-declared, so an unknown one degrades to plain text rather
  * than breaking the table.
  */
-export function renderColumnValue(value: unknown, column: TableColumnSchema): ReactNode {
+export function renderColumnValue(
+    value: unknown,
+    column: TableColumnSchema,
+    metadata?: Record<string, unknown>,
+): ReactNode {
     const empty = column.emptyText ?? '-'
+    // A value that could not be read is not an empty value, so the cell says so
+    // rather than showing the empty text of a value that is not there.
+    if (metadata && column.unknownWhen && unknownMember(metadata, column.unknownWhen)) {
+        return 'Unknown'
+    }
     if (value === null || value === undefined || value === '') return empty
 
     switch (column.format) {
@@ -33,3 +42,12 @@ export function renderColumnValue(value: unknown, column: TableColumnSchema): Re
     }
 }
 
+/**
+ * Whether the row's metadata publishes the state as its own.
+ *
+ * <p>The state comes from the service, so a name inherited from the prototype
+ * is not a state it published.
+ */
+function unknownMember(metadata: Record<string, unknown>, name: string): boolean {
+    return Object.prototype.hasOwnProperty.call(metadata, name) && metadata[name] === true
+}

@@ -445,7 +445,16 @@ const paymentCryptographyColumns: TableColumnSchema[] = [
     // no name of its own, so the alias that names it is what the operator
     // recognises, and an ARN is what they can neither remember nor read
     // aloud. The identity is in the column beside it.
-    {name: 'names', label: 'Name', path: 'metadata.names', format: 'list', emptyText: '—'},
+    {
+        name: 'names',
+        label: 'Name',
+        path: 'metadata.names',
+        format: 'list',
+        emptyText: '—',
+        // The names of a key whose aliases could not be read are unknown, not
+        // none, so the column says which of the two it is.
+        unknownWhen: 'namesUnavailable',
+    },
     {name: 'arn', label: 'ARN', path: 'metadata.arn', format: 'code', emptyText: '—'},
     {name: 'keyClass', label: 'Key Type', path: 'metadata.keyClass', format: 'badge', emptyText: '—'},
     {name: 'keyUsage', label: 'Key Usage', path: 'metadata.keyUsage', emptyText: '—'},

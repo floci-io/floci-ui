@@ -207,8 +207,9 @@ export function DynamicResourceView({
       // The account's own list is read for a service whose schema names
       // another resource, and for a service whose schema publishes the
       // pairings a panel offers the choices of: both are the schema's rules,
-      // not this view's.
-      namesAnotherResource(schemaQuery.data) || publishesPairings(schemaQuery.data),
+      // not this view's. The two are one condition, so neither of them reads
+      // the account's list while the runtime is unreachable.
+      (namesAnotherResource(schemaQuery.data) || publishesPairings(schemaQuery.data)),
   });
   // The choices of a field that names another resource come from a request of
   // their own, and a failed one leaves the field empty: an account with no keys

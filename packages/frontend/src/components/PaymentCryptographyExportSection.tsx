@@ -138,6 +138,10 @@ export function PaymentCryptographyExportSection({
   // out for itself.
   const exportable =
     typeof resource.metadata.exportable === "boolean" ? resource.metadata.exportable : null;
+  // Whether the key is enabled is the service's to say as well: a key that is
+  // disabled does no work, and one whose state was not read is not a key that
+  // may leave.
+  const enabled = typeof resource.metadata.enabled === "boolean" ? resource.metadata.enabled : null;
 
   return (
     <section className="inspector-section" aria-busy={exportMut.isPending}>
@@ -182,7 +186,10 @@ export function PaymentCryptographyExportSection({
             // The chosen key has to be one of the keys the service still
             // offers, or the request asks it to wrap under a key it refuses.
             !allowed.some((row) => row.id === wrappingKey) ||
-            exportable !== true
+            exportable !== true ||
+            // A key that is disabled does no work, and the service refuses to
+            // export it, so the export is not offered for one.
+            enabled !== true
           }
           onClick={() => {
             // A copy that was made of another material is not a copy of this
@@ -205,6 +212,18 @@ export function PaymentCryptographyExportSection({
         <p className="muted compact-text">
           The service did not say whether the key may leave, so the export is not
           offered.
+        </p>
+      )}
+      {enabled === false && (
+        <p className="muted compact-text">
+          This key is not enabled, so its material does not leave. A key that is
+          disabled does no work.
+        </p>
+      )}
+      {enabled === null && (
+        <p className="muted compact-text">
+          The service did not say whether the key is enabled, so the export is
+          not offered.
         </p>
       )}
       {allowed.length === 0 && (

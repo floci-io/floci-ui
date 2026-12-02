@@ -2330,6 +2330,33 @@ describe("DynamicResourceView the material a payment key leaves under", () => {
     vi.mocked(getCloudResource).mockResolvedValue(carried);
   });
 
+  it("does not read the account's own list while the runtime is unreachable", async () => {
+    // The panel offers the keys the account holds, but the runtime is not
+    // there to be asked, so the list is not read: the two rules that ask for
+    // it are one condition, and neither of them asks while the runtime is away.
+    vi.mocked(listCloudResources).mockResolvedValue([carried]);
+
+    const queryClient = new QueryClient({defaultOptions: {queries: {retry: false}}});
+    render(
+      <QueryClientProvider client={queryClient}>
+        <DynamicResourceView
+          cloud="aws"
+          service="paymentcryptography"
+          serviceAvailability="available"
+          cloudStatus={{...cloudStatus, runtime: "unavailable"}}
+          onOpenInfo={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+
+    // The runtime is not there, so the view says so rather than asking it.
+    await screen.findByText(/is not reachable/);
+
+    // The account's own list is the one read with no search of its own.
+    const accountReads = vi.mocked(listCloudResources).mock.calls.filter((call) => call[2] === undefined);
+    expect(accountReads).toHaveLength(0);
+  });
+
   it("offers a wrapping key under the name it was given", async () => {
     // A key has no name of its own, so an ARN is all the console could offer.
     // The alias that names it is what the operator knows it by.

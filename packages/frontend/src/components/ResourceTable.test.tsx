@@ -34,6 +34,26 @@ function resource(name: string): CloudResource {
 
 const resources = [resource("ux-assets"), resource("ux-logs")];
 
+describe("ResourceTable a value that could not be read", () => {
+  it("says the value is unknown rather than showing an empty one", () => {
+    const unknownSchema: ServiceSchema = {
+      ...schema,
+      columns: [{ name: "names", label: "Name", path: "metadata.names", format: "list", emptyText: "—", unknownWhen: "namesUnavailable" }],
+    };
+    const unread: CloudResource = {
+      ...resource("ux-assets"),
+      metadata: {namesUnavailable: true},
+    };
+
+    render(<ResourceTable schema={unknownSchema} resources={[unread]} />);
+
+    // A value that could not be read is not an empty value, so the cell says so
+    // rather than showing the empty text of a value that is not there.
+    expect(screen.getByText("Unknown")).toBeDefined();
+    expect(screen.queryByText("—")).toBeNull();
+  });
+});
+
 describe("ResourceTable selection", () => {
   it("reaches the first resource name with Tab and selects it with Enter", async () => {
     const onSelect = vi.fn();

@@ -67,7 +67,13 @@ export function namesLabel(names: string[]): string {
 export function displayNameOf(resource: CloudResource | undefined): string {
   const names = namesOf(resource);
   const identity = resource?.name || resource?.id || "";
-  if (names.length === 0) return identity;
+  if (names.length === 0) {
+    // The names could not be read, so the resource is not a resource that has
+    // none: the console says the name is unknown rather than showing the
+    // identity as if it were the name.
+    if (namesUnavailableOf(resource)) return `name unknown · ${identity}`;
+    return identity;
+  }
   const label = namesLabel(names);
   // The identity is beside the names only when it is not one of them, so an
   // identity that is already named is not named twice.
@@ -86,9 +92,14 @@ export function optionLabelOf(resource: CloudResource | undefined, columns: stri
   const names = namesOf(resource);
   const identity = resource?.name || resource?.id || "";
   const between = [...columns, identity].filter((each) => each !== "");
-  if (names.length === 0) return between.join(" \u00b7 ");
+  if (names.length === 0) {
+    // The names could not be read, so the choice says the name is unknown
+    // rather than showing the identity as if it were the name.
+    if (namesUnavailableOf(resource)) return ["name unknown", ...between].join(" · ");
+    return between.join(" · ");
+  }
   const label = namesLabel(names);
-  const rest = between.join(" \u00b7 ");
+  const rest = between.join(" · ");
   if (rest === "" || rest === label) return label;
-  return `${label} \u00b7 ${rest}`;
+  return `${label} · ${rest}`;
 }

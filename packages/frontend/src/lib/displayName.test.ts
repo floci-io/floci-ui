@@ -1,6 +1,6 @@
 import {describe, expect, it} from "vitest";
 
-import {displayNameOf, namesLabel, namesOf} from "@/lib/displayName";
+import {displayNameOf, namesLabel, namesOf, namesUnavailableOf, optionLabelOf} from "@/lib/displayName";
 import type {CloudResource} from "@/types/resource";
 
 const key: CloudResource = {
@@ -69,6 +69,20 @@ describe("the name a resource is known by", () => {
 
   it("is its own id when it has no name either", () => {
     expect(displayNameOf({...key, name: ""})).toBe(key.id);
+  });
+
+  it("says the name is unknown when the names could not be read", () => {
+    // The names are unknown rather than none, so the console says so rather
+    // than showing the identity as if it were the name.
+    const unread = {...key, metadata: {namesUnavailable: true}};
+    expect(displayNameOf(unread)).toBe(`name unknown · ${key.name}`);
+    expect(namesUnavailableOf(unread)).toBe(true);
+    expect(namesUnavailableOf(key)).toBe(false);
+  });
+
+  it("offers an unknown name in a choice as an unknown one", () => {
+    const unread = {...key, metadata: {namesUnavailable: true}};
+    expect(optionLabelOf(unread)).toBe(`name unknown · ${key.name}`);
   });
 });
 

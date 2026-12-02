@@ -127,6 +127,30 @@ describe("the material a payment key leaves under", () => {
     expect(screen.getByText(/made exportable when it is made/)).toBeDefined();
   });
 
+  it("does not offer the export for a key that is not enabled", async () => {
+    const user = userEvent.setup();
+    renderSection({...key, metadata: {...key.metadata, enabled: false}}, {resources: [wrapping]});
+
+    await user.selectOptions(screen.getByLabelText("Wrapping key"), wrapping.id);
+
+    // A key that is disabled does no work, and the service refuses to export
+    // it, so the console does not offer the export.
+    expect(screen.getByText(/not enabled/)).toBeDefined();
+    expect(screen.getByRole("button", {name: /Export key/i}).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("does not offer the export when the service did not say whether the key is enabled", async () => {
+    const user = userEvent.setup();
+    renderSection({...key, metadata: {...key.metadata, enabled: undefined}}, {resources: [wrapping]});
+
+    await user.selectOptions(screen.getByLabelText("Wrapping key"), wrapping.id);
+
+    // A state that was not read is not a permission, so the export is not
+    // offered.
+    expect(screen.getByText(/did not say whether the key is enabled/)).toBeDefined();
+    expect(screen.getByRole("button", {name: /Export key/i}).hasAttribute("disabled")).toBe(true);
+  });
+
   it("does not offer the export when the service did not say whether the key may leave", async () => {
     const user = userEvent.setup();
     renderSection({...key, metadata: {...key.metadata, exportable: undefined}}, {resources: [wrapping]});

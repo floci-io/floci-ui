@@ -115,7 +115,11 @@ export function ResourceTable({
                   </td>
                 )}
                 {schema.columns.map((column, index) => {
-                  const value = renderColumnValue(getPath(resource, column.path ?? column.name), column);
+                  const value = renderColumnValue(
+                    getPath(resource, column.path ?? column.name),
+                    column,
+                    resource.metadata,
+                  );
                   return (
                     <td key={column.name} onClick={() => onSelect(resource)}>
                       {index === 0 ? (

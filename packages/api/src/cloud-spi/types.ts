@@ -223,6 +223,15 @@ export interface TableColumnSchema {
     path?: string
     format?: ColumnFormat
     emptyText?: string
+    /**
+     * A member of the row's metadata that says the value of this column could
+     * not be read.
+     *
+     * <p>A column whose value is empty because the read failed reads the same
+     * as one whose value is empty because there is none, so the column names
+     * the member that says which of the two it is.
+     */
+    unknownWhen?: string
     width?: string
 }
 
