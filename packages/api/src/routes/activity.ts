@@ -203,15 +203,16 @@ function isCloudProvider(value: string | undefined): boolean {
 }
 
 /**
- * `POST .../sql/databases` and a POST whose last segment is `query` read state;
- * they do not change it. Only POST counts, and it must be the whole segment: a
- * DELETE of a resource whose name merely ends in `-query` is a real delete.
+ * `POST .../sql/databases` and a POST whose last segment is `query` or
+ * `key-query` read state; they do not change it. Only POST counts, and it must
+ * be the whole segment: a DELETE of a resource whose name merely ends in
+ * `-query` is a real delete.
  */
 function isReadPost(method: string, rest: string[]): boolean {
     if (method !== 'POST') return false
     const last = rest[rest.length - 1]
     if (!last) return false
-    if (last === 'query') return true
+    if (last === 'query' || last === 'key-query') return true
     return rest[rest.length - 2] === 'sql' && (last === 'databases' || last === 'tables')
 }
 

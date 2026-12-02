@@ -103,10 +103,11 @@ describe('describeRequest', () => {
         expect(describeRequest('POST', '/api/clouds/aws/services/logs/resources/g/query')).toBeNull()
         expect(describeRequest('POST', '/api/clouds/aws/services/database/resources/db1/sql/databases')).toBeNull()
         expect(describeRequest('POST', '/api/clouds/aws/services/database/resources/db1/sql/query')).toBeNull()
+        expect(describeRequest('POST', '/api/clouds/aws/services/nosql/resources/t/key-query')).toBeNull()
     })
 
     test('a resource whose name ends in query is still a mutation', () => {
-        expect(describeRequest('POST', '/api/clouds/aws/services/dynamodb/resources/t/key-query')).toMatchObject({operation: 'Create'})
+        expect(describeRequest('POST', '/api/clouds/aws/services/nosql/resources/orders-key-query/items')).toMatchObject({operation: 'Create item'})
         expect(describeRequest('DELETE', '/api/clouds/aws/services/storage/resources/orders-query')).toMatchObject({operation: 'Delete'})
     })
 
@@ -294,10 +295,12 @@ describe('activity recorder', () => {
         const {app} = appWith((routes) => {
             routes.get('/api/clouds/aws/services/storage/resources', (c) => c.json([]))
             routes.post('/api/clouds/aws/services/logs/resources/g/query', (c) => c.json({results: []}))
+            routes.post('/api/clouds/aws/services/nosql/resources/t/key-query', (c) => c.json({items: []}))
         })
 
         await app.request('/api/clouds/aws/services/storage/resources')
         await app.request('/api/clouds/aws/services/logs/resources/g/query', {method: 'POST', body: '{}'})
+        await app.request('/api/clouds/aws/services/nosql/resources/t/key-query', {method: 'POST', body: '{}'})
 
         const {items} = await feed(app)
         expect(items).toHaveLength(0)
