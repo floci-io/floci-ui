@@ -83,7 +83,7 @@ export function PaymentCryptographyExportSection({
     // The key that leaves and the key it leaves under are both named by the
     // request, so the request carries the wrapping key that is on screen and
     // not the one the last render closed over.
-    mutationFn: async (target: {resource: CloudResource; wrappingKey: string}) => {
+    mutationFn: async (target: {resource: CloudResource; wrappingKeyArn: string}) => {
       activeRequest.current?.abort();
       const controller = new AbortController();
       activeRequest.current = controller;
@@ -92,7 +92,7 @@ export function PaymentCryptographyExportSection({
           cloud,
           target.resource.service,
           target.resource.id,
-          {wrappingKeyArn: target.wrappingKey},
+          {wrappingKeyArn: target.wrappingKeyArn},
           controller.signal,
         );
       } catch (error) {
@@ -195,7 +195,10 @@ export function PaymentCryptographyExportSection({
             // A copy that was made of another material is not a copy of this
             // one, so the state goes before the new material arrives.
             resetCopy();
-            exportMut.mutate({resource, wrappingKey});
+            // The request names the wrapping key by the ARN the service takes,
+            // so the id the console knows it by is resolved to it here.
+            const chosen = allowed.find((row) => row.id === wrappingKey);
+            exportMut.mutate({resource, wrappingKeyArn: String(chosen?.metadata.arn ?? wrappingKey)});
           }}
         >
           <Download size={12} />

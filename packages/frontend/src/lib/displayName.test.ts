@@ -84,6 +84,31 @@ describe("the name a resource is known by", () => {
     const unread = {...key, metadata: {namesUnavailable: true}};
     expect(optionLabelOf(unread)).toBe(`name unknown · ${key.name}`);
   });
+
+  it("is the name a choice is offered under, with the identity beside it", () => {
+    const named = {...key, metadata: {names: ["alias/card-cvk"]}};
+    expect(optionLabelOf(named)).toBe(`alias/card-cvk · ${key.name}`);
+    expect(optionLabelOf(named, ["AES_256"])).toBe(`alias/card-cvk · AES_256 · ${key.name}`);
+  });
+
+  it("is the identity a choice is offered under when the resource has no name", () => {
+    expect(optionLabelOf(key)).toBe(key.name);
+    expect(optionLabelOf(key, ["AES_256"])).toBe(`AES_256 · ${key.name}`);
+  });
+
+  it("does not name an identity that is one of the names again", () => {
+    // The identity is beside the names only when it is not one of them, so an
+    // alias that names a key is not shown under its name twice.
+    const alias = {...key, name: "alias/card-cvk", metadata: {names: ["alias/card-cvk"]}};
+    expect(optionLabelOf(alias)).toBe("alias/card-cvk");
+    expect(displayNameOf(alias)).toBe("alias/card-cvk");
+  });
+
+  it("is a name trimmed, so the value that is checked is the value that is shown", () => {
+    expect(namesOf({...key, metadata: {names: [" alias/a ", "alias/a", "  "]}})).toEqual([
+      "alias/a",
+    ]);
+  });
 });
 
 describe("the names of a resource as one label", () => {

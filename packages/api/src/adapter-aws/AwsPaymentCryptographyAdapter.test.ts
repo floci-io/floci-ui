@@ -837,7 +837,7 @@ describe('AwsPaymentCryptographyAdapter', () => {
                     return {Key: named === OTHER_ARN ? {...key, KeyArn: OTHER_ARN} : key}
                 }
                 if (command instanceof ExportKeyCommand) {
-                    return {WrappedKey: {KeyMaterial: 'WRAPPED-BLOCK', WrappingKeyArn: OTHER_ARN, WrappedKeyMaterialFormat: 'TR31_KEY_BLOCK', KeyCheckValue: '404D63'}}
+                    return {WrappedKey: {KeyMaterial: 'D0112E0TX00E0000E3CAFD79BEF9FAB93', WrappingKeyArn: OTHER_ARN, WrappedKeyMaterialFormat: 'TR31_KEY_BLOCK', KeyCheckValue: '404D63'}}
                 }
                 return {}
             })

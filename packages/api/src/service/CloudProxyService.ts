@@ -20,6 +20,7 @@ import type {
     DeleteLambdaTriggerOptions,
     EmptyBucketOptions,
     EmptyBucketResult,
+    ExportKeyInput,
     ExportedKeyMaterial,
     AppConfigConfigurationProfile,
     AppConfigDeployment,
@@ -420,7 +421,7 @@ export class CloudProxyService {
         cloud: CloudProvider,
         service: CloudServiceType,
         id: string,
-        input: {wrappingKeyArn?: unknown},
+        input: Partial<Record<keyof ExportKeyInput, unknown>>,
     ): Promise<ExportedKeyMaterial> {
         // The route that reaches the export is registered for every cloud and
         // service, so the service is named here rather than taken from the
@@ -434,7 +435,7 @@ export class CloudProxyService {
         // The body is what the caller sent, which is not checked before it
         // reaches here, so the value is checked here: the adapter is handed the
         // string the contract says it is handed.
-        const wrappingKeyArn = typeof input?.wrappingKeyArn === 'string' ? input.wrappingKeyArn.trim() : ''
+        const wrappingKeyArn = typeof input.wrappingKeyArn === 'string' ? input.wrappingKeyArn.trim() : ''
         if (!wrappingKeyArn) throw new ValidationError('wrappingKeyArn is required')
         return exporter(id, {wrappingKeyArn})
     }
@@ -945,7 +946,7 @@ export class CloudProxyService {
      * <p>The lookup and the refusal are here, so the verbs an adapter does not
      * have say the same thing and are looked up the same way.
      */
-    private optionalVerb<K extends 'setUsage' | 'exportKey'>(
+    private optionalVerb<K extends 'exportKey'>(
         adapter: CloudServiceAdapter,
         name: K,
         reason: string,

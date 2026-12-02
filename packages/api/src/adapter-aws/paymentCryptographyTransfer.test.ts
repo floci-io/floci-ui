@@ -196,6 +196,28 @@ describe('the two halves of the exchange', () => {
         expect(sent.some((each) => each instanceof ImportKeyCommand)).toBe(false)
     })
 
+    test('a material that is not a block is refused, so the console never hands out what its own form would refuse', async () => {
+        const {client, sent} = stubClient(() => ({
+            WrappedKey: {KeyMaterial: 'not-a-block', WrappedKeyMaterialFormat: 'TR31_KEY_BLOCK'},
+        }))
+
+        // The material the console shows is one its own import form takes, so
+        // the two halves of the exchange agree on what a block is.
+        await expect(exportKeyTr31(client, ARN, KEK_ARN)).rejects.toBeInstanceOf(RuntimeError)
+        expect(sent.some((each) => each instanceof ExportKeyCommand)).toBe(true)
+    })
+
+    test('a material that is nothing but whitespace is refused', async () => {
+        const {client} = stubClient(() => ({
+            WrappedKey: {KeyMaterial: '  \n ', WrappedKeyMaterialFormat: 'TR31_KEY_BLOCK'},
+        }))
+
+        // The material is stripped before it is judged, so a material that is
+        // nothing but whitespace is caught rather than published as an empty
+        // block.
+        await expect(exportKeyTr31(client, ARN, KEK_ARN)).rejects.toBeInstanceOf(RuntimeError)
+    })
+
     test('a block that was cut short is the service to refuse', async () => {
         const {client, sent} = stubClient(() => ({Key: {KeyArn: ARN}}))
 

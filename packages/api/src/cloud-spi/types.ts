@@ -656,6 +656,12 @@ export interface KmsEncryptResult {
  * same shape.
  */
 export interface ExportKeyInput {
+    /**
+     * The key the material is wrapped under, named by its ARN.
+     *
+     * <p>The console knows a key by the id it holds it under, so it resolves
+     * that id to the ARN the service wants before it asks.
+     */
     wrappingKeyArn: string
 }
 

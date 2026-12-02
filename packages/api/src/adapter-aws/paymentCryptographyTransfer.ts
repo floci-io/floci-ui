@@ -33,7 +33,7 @@ const BLOCK_PATTERN = /^[0-9A-Fa-f]{2}[0-9A-Za-z]*$/
  * be a block, so a slip of the keyboard is refused as one.
  */
 export function canonicalBlock(block: string): string {
-    const canonical = block.replace(/[\r\n]+/g, '').trim()
+    const canonical = stripWhitespace(block)
     if (!canonical) throw new ValidationError('the wrapped key block is empty')
     if (!BLOCK_PATTERN.test(canonical)) {
         throw new ValidationError(
@@ -41,6 +41,16 @@ export function canonicalBlock(block: string): string {
         )
     }
     return canonical
+}
+
+/**
+ * The whitespace of a block, which the reference writes none of.
+ *
+ * <p>Both halves of the exchange take it off, so the material the console
+ * shows is the material its own import form takes.
+ */
+export function stripWhitespace(block: string): string {
+    return block.replace(/\s+/g, '')
 }
 
 /**
@@ -63,21 +73,27 @@ export async function exportKeyTr31(
     )
     const wrapped = res.WrappedKey
     // The service answered without the material, so the export produced
-    // nothing: an empty block would look like an export that worked.
-    if (!wrapped?.KeyMaterial) {
+    // nothing: an empty block would look like an export that worked. The
+    // material is stripped of the whitespace it may be wrapped at before it is
+    // judged, so a material that is nothing but whitespace is caught here too.
+    const material = stripWhitespace(wrapped?.KeyMaterial ?? '')
+    if (!material) {
         throw new RuntimeError('Payment Cryptography did not return the material the key left under')
+    }
+    // The material the console publishes is one its own import form takes, so
+    // the two halves of the exchange agree on what a block is.
+    if (!BLOCK_PATTERN.test(material)) {
+        throw new RuntimeError('Payment Cryptography returned material that is not a TR-31 key block')
     }
     // The service publishes the form the material is in, and the payment
     // cryptography service publishes a block and not a cryptogram, so a form
     // that is not one of the two is not published to the console.
-    const format = wrapped.WrappedKeyMaterialFormat
+    const format = wrapped?.WrappedKeyMaterialFormat
     return {
-        // The two halves of the exchange are canonicalised the same way, so the
-        // material the console shows is the material its own import form takes.
-        keyMaterial: wrapped.KeyMaterial.replace(/\s+/g, ''),
+        keyMaterial: material,
         format: format === 'TR31_KEY_BLOCK' || format === 'TR34_KEY_BLOCK' ? format : null,
-        wrappingKeyArn: wrapped.WrappingKeyArn ?? null,
-        keyCheckValue: wrapped.KeyCheckValue ?? null,
+        wrappingKeyArn: wrapped?.WrappingKeyArn ?? null,
+        keyCheckValue: wrapped?.KeyCheckValue ?? null,
     }
 }
 

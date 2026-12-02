@@ -21,15 +21,26 @@ export function namesOf(resource: CloudResource | undefined): string[] {
   // the API published.
   if (!Array.isArray(names)) return [];
   // A name that is only whitespace is not a name, and the same name twice is
-  // one name, so the label is well formed whatever the API published.
+  // one name, so the label is well formed whatever the API published. The name
+  // is shown as it was normalised, so the value that was checked is the value
+  // that is shown.
   const seen = new Set<string>();
-  return names.filter((each): each is string => {
-    if (typeof each !== "string") return false;
+  const normalised: string[] = [];
+  for (const each of names) {
+    if (typeof each !== "string") continue;
     const trimmed = each.trim();
-    if (trimmed === "" || seen.has(trimmed)) return false;
+    if (trimmed === "" || seen.has(trimmed)) continue;
     seen.add(trimmed);
-    return true;
-  });
+    normalised.push(trimmed);
+  }
+  return normalised;
+}
+
+/**
+ * The identity of a resource, the thing it is named by when it has no names.
+ */
+export function identityOf(resource: CloudResource | undefined): string {
+  return resource?.name || resource?.id || "";
 }
 
 /**
@@ -66,7 +77,7 @@ export function namesLabel(names: string[]): string {
  */
 export function displayNameOf(resource: CloudResource | undefined): string {
   const names = namesOf(resource);
-  const identity = resource?.name || resource?.id || "";
+  const identity = identityOf(resource);
   if (names.length === 0) {
     // The names could not be read, so the resource is not a resource that has
     // none: the console says the name is unknown rather than showing the
@@ -90,7 +101,7 @@ export function displayNameOf(resource: CloudResource | undefined): string {
  */
 export function optionLabelOf(resource: CloudResource | undefined, columns: string[] = []): string {
   const names = namesOf(resource);
-  const identity = resource?.name || resource?.id || "";
+  const identity = identityOf(resource);
   const between = [...columns, identity].filter((each) => each !== "");
   if (names.length === 0) {
     // The names could not be read, so the choice says the name is unknown
@@ -99,6 +110,9 @@ export function optionLabelOf(resource: CloudResource | undefined, columns: stri
     return between.join(" · ");
   }
   const label = namesLabel(names);
+  // The identity is beside the names only when it is not one of them, so an
+  // identity that is already named is not named twice.
+  if (names.includes(identity)) return [label, ...columns].join(" · ");
   const rest = between.join(" · ");
   if (rest === "" || rest === label) return label;
   return `${label} · ${rest}`;

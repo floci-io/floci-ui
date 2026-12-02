@@ -1213,8 +1213,10 @@ pre,
 }
 
 /* A row that sits inside a section rather than under a heading: the chrome
-   of the row is the section's, so the row carries none of its own. */
-.input-row.plain {
+   of the row is the section's, so the row carries none of its own. The row of
+   the inspector is a row of a section as well, so it carries the same. */
+.input-row.plain,
+.inspector-input-row {
     padding: 8px 0;
     border-bottom: none;
     background: none;
@@ -2982,24 +2984,16 @@ pre,
 }
 
 /* A row of the inspector that is not a row of a table: the frame of the table
-   is not the frame of the inspector. The reset is the one the plain row of a
-   table carries, so the two rows do not drift apart. */
-.input-row.plain,
-.inspector-input-row {
-    padding: 8px 0;
-    border-bottom: none;
-    background: none;
-}
-
-/* The column of the inspector is narrow, so the row wraps rather than running
-   out of it. */
+   is not the frame of the inspector. The column is narrow, so the row wraps
+   rather than running out of it, and the button that acts on the control goes
+   with it to the next line rather than being cut off. */
 .inspector-input-row {
     flex-wrap: wrap;
 }
 
-/* The control in the row is sized for the row and not for a table, so it may
-   shrink with the column, and it does not grow past the width the other rows
-   of the panel use: the control and the button that acts on it stay together. */
+/* The control in the row is sized for the row and not for a table: it keeps
+   the width the other rows of the panel use, and it may shrink with a column
+   that is narrower than that. */
 .inspector-input-row .input {
     flex: 0 1 260px;
     min-width: 0;
