@@ -57,6 +57,7 @@ import type {
     CloudResource,
     CloudServiceAdapter,
     CreateResourceInput,
+    ExportKeyInput,
     ResourceQuery,
     ServiceSchema,
 } from '../cloud-spi/types'
@@ -119,13 +120,26 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
         // a read that fails fails the list. When it does not, they only name
         // the keys, and a read that fails leaves the names unknown and the keys
         // standing.
-        const aliases = kinds.includes('aliases')
-            ? await this.listAliases()
+        const aliasRows = kinds.includes('aliases')
+        // When the list holds alias rows, the aliases are what the list is, so
+        // a read that fails fails the list. When it does not, they only name
+        // the keys, and a read that fails leaves the names unknown and the keys
+        // standing.
+        const read = aliasRows
+            ? {aliases: await this.listAliases(), unavailable: false}
             : await this.aliasesOfAccount()
+        const aliases = read.aliases
         const groups = await Promise.all(kinds.map((each) => this.listKind(each, aliases)))
         const resources = groups.flat()
         if (kinds.includes('keys')) {
             this.nameKeysByTheirAliases(resources, aliases)
+            // The names of the keys could not be read, so a key is not read as a
+            // key that has none: the two views of one key say the same thing.
+            if (read.unavailable) {
+                for (const resource of resources) {
+                    if (resource.type === 'key') resource.metadata.namesUnavailable = true
+                }
+            }
         }
         return filterBySearch(resources, query.search)
     }
@@ -140,18 +154,10 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
      * it under one of them.
      */
     private nameKeysByTheirAliases(resources: CloudResource[], aliases: Alias[]): void {
-        const byKey = new Map<string, string[]>()
-        for (const alias of aliases) {
-            const arn = alias.KeyArn
-            if (!arn) continue
-            const names = byKey.get(arn) ?? []
-            if (alias.AliasName) names.push(alias.AliasName)
-            byKey.set(arn, names)
-        }
         for (const resource of resources) {
             if (resource.type !== 'key') continue
-            const names = byKey.get(String(resource.metadata.arn))
-            if (names && names.length > 0) resource.metadata.names = names
+            const names = namesOfKey(aliases, String(resource.metadata.arn))
+            if (names.length > 0) resource.metadata.names = names
         }
     }
 
@@ -181,10 +187,7 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
         // aliases that name this key, so the ones that name another key are
         // left out: the list path tells an alias from its key by the ARN, and
         // the detail path does the same.
-        const names = aliases.aliases
-            .filter((alias) => alias.KeyArn === arn)
-            .map((alias) => alias.AliasName)
-            .filter((name): name is string => Boolean(name))
+        const names = namesOfKey(aliases.aliases, arn)
         if (names.length > 0) resource.metadata.names = names
         // The names that could not be read are said so, so a key whose aliases
         // could not be read is not read as a key that has none.
@@ -212,19 +215,21 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
         }
     }
 
-    /** The aliases of the account, or none when the read failed. */
-    private async aliasesOfAccount(): Promise<Alias[]> {
+    /** The aliases of the account, or the reason they could not be read. */
+    private async aliasesOfAccount(): Promise<{aliases: Alias[]; unavailable: boolean}> {
         try {
-            return await this.listAliases()
+            return {aliases: await this.listAliases(), unavailable: false}
         } catch {
-            return []
+            return {aliases: [], unavailable: true}
         }
     }
 
     async create(input: CreateResourceInput): Promise<CloudResource> {
         // The source is validated once against the sources the service names,
-        // and the branch is taken on the validated value.
-        const source = oneOf(input.values.source, PAYMENT_CRYPTOGRAPHY_SOURCES, 'source', 'keys')
+        // and the branch is taken on the validated value. A request that does
+        // not say what it makes is refused: it would otherwise make a key where
+        // the caller meant an alias.
+        const source = oneOf(requiredString(input.values.source, 'source'), PAYMENT_CRYPTOGRAPHY_SOURCES, 'source')
         if (source === 'import') {
             return this.importKey(input)
         }
@@ -262,7 +267,7 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
      * the reference's own, and it is in one place, so the panel and this agree
      * about it.
      */
-    async exportKey(id: string, input: {wrappingKeyArn: string}): Promise<ExportedKeyMaterial> {
+    async exportKey(id: string, input: ExportKeyInput): Promise<ExportedKeyMaterial> {
         const {kind, identifier} = parseId(id)
         if (kind === 'aliases') {
             throw new ValidationError('an alias is a name for a key; it is the key that leaves')
@@ -274,9 +279,24 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
         const carried = await this.describe(identifier)
         if (!carried) throw new ValidationError(`the key ${identifier} is not there`)
         // A key that may not leave does not leave, and the service refuses it,
-        // so the reason is given here rather than there.
-        if (carried.Exportable === false) {
-            throw new ValidationError(`the key ${identifier} is not exportable, so its material does not leave`)
+        // so the reason is given here rather than there. A key whose state the
+        // service did not say is a key that may not leave either: a state that
+        // is not read is not a permission.
+        if (carried.Exportable !== true) {
+            throw new ValidationError(
+                carried.Exportable === false
+                    ? `the key ${identifier} is not exportable, so its material does not leave`
+                    : `the service did not say whether the key ${identifier} may leave, so its material does not leave`,
+            )
+        }
+        // A key that is disabled does no work, and the service refuses to
+        // export it, so the reason is given here rather than there.
+        if (carried.Enabled !== true) {
+            throw new ValidationError(
+                carried.Enabled === false
+                    ? `the key ${identifier} is not enabled, so its material does not leave`
+                    : `the service did not say whether the key ${identifier} is enabled, so its material does not leave`,
+            )
         }
         const wrapping = await this.requireWrappingKey(wrappingKeyArn)
         // The service takes an ARN, and a key may have been asked for by an alias
@@ -295,8 +315,12 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
         const wrappingAlgorithm = String(wrapping.KeyAttributes?.KeyAlgorithm ?? '')
         if (!mayWrapWith(carriedAlgorithm, wrappingAlgorithm)) {
             const allowed = wrappingAlgorithmsFor(carriedAlgorithm)
+            // A state that was not read is named as such, so the refusal does
+            // not leave a hole in the sentence.
+            const carriedName = carriedAlgorithm || 'key of an unknown algorithm'
+            const wrappingName = wrappingAlgorithm || 'key of an unknown algorithm'
             throw new ValidationError(
-                `a ${carriedAlgorithm} key may not be carried by a ${wrappingAlgorithm} key: ` +
+                `a ${carriedName} may not be carried by a ${wrappingName}: ` +
                 'the wrapping key has to be at least as strong as the key it carries, ' +
                 (allowed.length > 0
                     ? `so it may be one of ${allowed.join(', ')}`
@@ -327,9 +351,17 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
         // The block comes in under a key of the account, so the key is held to
         // the rules of that direction: a key that a block comes in under
         // unwraps it, where a key that a block leaves under wraps it.
-        await this.requireUnwrappingKey(wrappingKeyArn)
+        const wrapping = await this.requireUnwrappingKey(wrappingKeyArn)
 
-        const arn = await importKeyTr31(this.client, wrappingKeyArn, wrappedKeyBlock, enabled)
+        // The service takes an ARN, and a key may have been asked for by an alias
+        // or a short id, so the key the block comes in under is addressed by the
+        // ARN it resolved to rather than by the identifier the request named.
+        const arn = await importKeyTr31(
+            this.client,
+            wrapping.KeyArn ?? wrappingKeyArn,
+            wrappedKeyBlock,
+            enabled,
+        )
         if (!arn) throw new RuntimeError('Payment Cryptography did not return the key it imported')
 
         const key = await this.describe(arn)
@@ -671,12 +703,13 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
 
         // The reference names the wrapping key by its usage: a key encryption key
         // or a key block protection key. A key with any other usage may not wrap
-        // a key, so it is refused here rather than by the service.
+        // or unwrap a key, so it is refused here rather than by the service.
         const usage = String(wrapping.KeyAttributes?.KeyUsage ?? '')
         if (!isWrappingUsage(usage)) {
+            const verb = direction === 'wrap' ? 'wrap' : 'unwrap'
             throw new ValidationError(
                 `the wrapping key ${wrappingKeyArn} has the usage ${usage || 'of an unknown usage'}, ` +
-                `which may not wrap a key: a wrapping key has to be one of ${PAYMENT_CRYPTOGRAPHY_WRAPPING_USAGES.join(', ')}`,
+                `which may not ${verb} a key: a wrapping key has to be one of ${PAYMENT_CRYPTOGRAPHY_WRAPPING_USAGES.join(', ')}`,
             )
         }
         // A key that is allowed to encrypt may not wrap a block, and a key that
@@ -781,6 +814,19 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
 
         return {tags}
     }
+}
+
+/**
+ * The names one key is given by, the aliases that name it.
+ *
+ * <p>The list and the detail of one key read the same names this way, so the
+ * two never disagree about what a key is called.
+ */
+function namesOfKey(aliases: Alias[], keyArn: string): string[] {
+    return aliases
+        .filter((alias) => alias.KeyArn === keyArn)
+        .map((alias) => alias.AliasName)
+        .filter((name): name is string => Boolean(name))
 }
 
 /**

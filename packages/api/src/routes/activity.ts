@@ -84,6 +84,7 @@ const ACTION_VERBS = new Set([
     'usage',
     'policy',
     'replication',
+    // The export reads the material out of the key, so the key is not changed.
     'export',
 ])
 

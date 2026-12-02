@@ -130,6 +130,10 @@ export interface FieldSchema {
      * of that kind by default. A field that may name only some of them says
      * which state the service published, so the choices are the ones the service
      * allows rather than the ones the console worked out for itself.
+     *
+     * <p>The value names a member of the row's metadata, and a row is an option
+     * only when that member is the boolean `true`: a state published as a word
+     * would leave the field with no options and no error.
      */
     optionsState?: string
 }
@@ -244,8 +248,12 @@ export interface PairingRule {
      * may carry a resource whose discriminator value is `X`. A value the map
      * does not name may not be carried at all, which is not the same as a
      * service that publishes no table at all.
+     *
+     * <p>The map is partial on purpose: a value the map does not name is
+     * `undefined` by type as well as by runtime, so a consumer that reads one
+     * is told by the compiler that it may be absent.
      */
-    allowed: Readonly<Record<string, readonly string[]>>
+    allowed: Readonly<Partial<Record<string, readonly string[]>>>
 }
 
 export interface ServiceSchema {
@@ -277,6 +285,10 @@ export interface ServiceSchema {
      * discriminator, or a discriminator value the table does not name all mean
      * that nothing may carry the resource. A panel that reads the absence as
      * "anything goes" offers pairings the adapter refuses.
+     *
+     * <p>At most one rule per discriminator: a consumer that asks for a
+     * discriminator takes the rule that names it, so two rules for one
+     * discriminator would leave the second of them unread.
      */
     pairings?: PairingRule[]
     /** A standing caveat shown above the list, for what the local runtime emulates but does not do. */
@@ -641,7 +653,7 @@ export interface ExportKeyInput {
 /**
  * The forms the material a key leaves under is in, as the reference names them.
  */
-export type ExportedKeyMaterialFormat = 'KEY_CRYPTOGRAM' | 'TR31_KEY_BLOCK' | 'TR34_KEY_BLOCK'
+export type ExportedKeyMaterialFormat = 'TR31_KEY_BLOCK' | 'TR34_KEY_BLOCK'
 
 /**
  * The material a key leaves under, and what the service says about it.
@@ -850,11 +862,6 @@ export interface CloudServiceAdapter {
      */
     health?(): Promise<void>
     copyObject?(srcResourceId: string, srcKey: string, destKey: string, destResourceId?: string): Promise<void>
-    /**
-     * Whether a key may be used, for the service whose keys carry a setting of
-     * their own.
-     */
-    setUsage?(id: string, input: Record<string, unknown>): Promise<void>
     /**
      * The material a key leaves under, wrapped by a key the account holds.
      *

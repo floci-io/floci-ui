@@ -2648,6 +2648,12 @@ describe('the export route', () => {
     const EXPORT_URL = '/api/clouds/aws/services/paymentcryptography/resources/key-1/export'
     const json = {'content-type': 'application/json'}
 
+    /** The route extends the request's timeout, so it needs the Bun server binding. */
+    function exportBinding() {
+        const calls: Array<{request: Request; seconds: number}> = []
+        return {calls, env: {server: {timeout: (request: Request, seconds: number) => calls.push({request, seconds})}}}
+    }
+
     function paymentCryptographyAdapter(overrides: Partial<CloudServiceAdapter>): CloudServiceAdapter {
         return mockAdapter('aws', {service: 'paymentcryptography', ...overrides})
     }
@@ -2663,11 +2669,12 @@ describe('the export route', () => {
         })])
 
         for (const body of [{}, {wrappingKeyArn: 42}, {wrappingKeyArn: '   '}]) {
+            const binding = exportBinding()
             const res = await app.request(EXPORT_URL, {
                 method: 'POST',
                 headers: json,
                 body: JSON.stringify(body),
-            })
+            }, binding.env)
 
             expect(res.status).toBe(400)
         }
@@ -2683,11 +2690,12 @@ describe('the export route', () => {
             }),
         })])
 
+        const binding = exportBinding()
         const res = await app.request(EXPORT_URL, {
             method: 'POST',
             headers: json,
             body: JSON.stringify({wrappingKeyArn: 'key/wrapping'}),
-        })
+        }, binding.env)
 
         expect(res.status).toBe(200)
         expect(res.headers.get('cache-control')).toBe('no-store')
@@ -2701,11 +2709,12 @@ describe('the export route', () => {
             },
         })])
 
+        const binding = exportBinding()
         const res = await app.request(EXPORT_URL, {
             method: 'POST',
             headers: json,
             body: JSON.stringify({wrappingKeyArn: 'key/wrapping'}),
-        })
+        }, binding.env)
 
         expect(res.status).toBe(502)
         expect(res.headers.get('cache-control')).toBe('no-store')
@@ -2721,15 +2730,41 @@ describe('the export route', () => {
             },
         })])
 
+        const binding = exportBinding()
         const res = await app.request(EXPORT_URL, {
             method: 'POST',
             headers: json,
             body: JSON.stringify({wrappingKeyArn: 'key/wrapping'}),
-        })
+        }, binding.env)
 
         expect(res.status).toBe(400)
         // The words of the service are not the console's to show.
         expect(JSON.stringify(await res.json())).not.toContain('111122223333')
+    })
+
+    test('the refusal of the API is shown without the raw text of the service', async () => {
+        const app = appWithRoutes([paymentCryptographyAdapter({
+            exportKey: async () => {
+                // A refusal the API authored, whose text names the account.
+                throw Object.assign(new Error('the account 111122223333 may not wrap a key'), {
+                    name: 'ValidationException',
+                    $metadata: {httpStatusCode: 400},
+                })
+            },
+        })])
+
+        const binding = exportBinding()
+        const res = await app.request(EXPORT_URL, {
+            method: 'POST',
+            headers: json,
+            body: JSON.stringify({wrappingKeyArn: 'key/wrapping'}),
+        }, binding.env)
+
+        // The refusal is the console's to show, and the raw text of the body is
+        // not: the material is the most secret thing this API answers with.
+        expect(res.status).toBe(400)
+        const body = await res.json()
+        expect(body.detail).toBeUndefined()
     })
 
     test('is not served to another origin', async () => {
@@ -2744,11 +2779,12 @@ describe('the export route', () => {
 
         // The material is the most secret thing the API answers with, so it is
         // served the way the KMS crypto routes are served.
+        const binding = exportBinding()
         const res = await app.request(EXPORT_URL, {
             method: 'POST',
             headers: {...json, origin: 'https://example.invalid'},
             body: JSON.stringify({wrappingKeyArn: 'key/wrapping'}),
-        })
+        }, binding.env)
 
         expect(res.headers.get('access-control-allow-origin')).toBeNull()
     })

@@ -229,6 +229,16 @@ describe('the material a key leaves under', () => {
         ).rejects.toBeInstanceOf(ValidationError)
     })
 
+    test('a service that is not the payment cryptography service does not export keys', async () => {
+        const service = serviceWith([paymentAdapter()])
+
+        // The route that reaches the export is registered for every service, so
+        // the service is named here rather than taken from the request.
+        await expect(
+            service.exportPaymentCryptographyKey('aws', 'kms', 'key/abc', {wrappingKeyArn: 'key/def'}),
+        ).rejects.toThrow('Exporting a key is not supported for aws/kms')
+    })
+
     test('a service that does not export keys says so', async () => {
         const service = serviceWith([paymentAdapter()])
 

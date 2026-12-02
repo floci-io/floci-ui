@@ -241,13 +241,13 @@ export type PaymentCryptographyCertificateState =
  * <p>The keys are the algorithms the reference names, so a mistyped one is a
  * compile error here rather than a row that never matches.
  */
-export const PAYMENT_CRYPTOGRAPHY_WRAPPING_ALGORITHMS = {
-    TDES_2KEY: ['TDES_2KEY', 'TDES_3KEY', 'AES_128', 'AES_192', 'AES_256'],
-    TDES_3KEY: ['TDES_3KEY', 'AES_128', 'AES_192', 'AES_256'],
-    AES_128: ['AES_128', 'AES_192', 'AES_256'],
-    AES_192: ['AES_192', 'AES_256'],
-    AES_256: ['AES_256'],
-} satisfies Readonly<Partial<Record<PaymentCryptographyKeyAlgorithm, readonly PaymentCryptographyKeyAlgorithm[]>>>
+export const PAYMENT_CRYPTOGRAPHY_WRAPPING_ALGORITHMS = Object.freeze({
+    TDES_2KEY: Object.freeze(['TDES_2KEY', 'TDES_3KEY', 'AES_128', 'AES_192', 'AES_256'] as const),
+    TDES_3KEY: Object.freeze(['TDES_3KEY', 'AES_128', 'AES_192', 'AES_256'] as const),
+    AES_128: Object.freeze(['AES_128', 'AES_192', 'AES_256'] as const),
+    AES_192: Object.freeze(['AES_192', 'AES_256'] as const),
+    AES_256: Object.freeze(['AES_256'] as const),
+}) satisfies Readonly<Partial<Record<PaymentCryptographyKeyAlgorithm, readonly PaymentCryptographyKeyAlgorithm[]>>>
 
 /**
  * The usages a key may have when it wraps another key.
@@ -281,16 +281,17 @@ export function isWrappingUsage(usage: string | undefined): boolean {
 }
 
 /**
- * The matrix as it is published: a frozen copy of it.
+ * The matrix as it is published: the frozen table under the key type the
+ * contract names.
  *
- * <p>The matrix is the very table the schema publishes, and a caller that
- * changed it would change what every other caller believes, so the copy is
- * frozen.
+ * <p>The matrix is the very table the schema publishes, and it is frozen, so a
+ * caller that changed it would change what every other caller believes. The
+ * copy here is only for the key type the contract names.
  */
-function frozenWrappingAlgorithms(): Readonly<Partial<Record<PaymentCryptographyKeyAlgorithm, readonly PaymentCryptographyKeyAlgorithm[]>>> {
+function frozenWrappingAlgorithms(): Readonly<Partial<Record<string, readonly PaymentCryptographyKeyAlgorithm[]>>> {
     const frozen: Record<string, readonly PaymentCryptographyKeyAlgorithm[]> = {}
     for (const [algorithm, allowed] of Object.entries(PAYMENT_CRYPTOGRAPHY_WRAPPING_ALGORITHMS)) {
-        frozen[algorithm] = Object.freeze([...allowed])
+        frozen[algorithm] = allowed
     }
     return Object.freeze(frozen)
 }
@@ -590,7 +591,7 @@ export function awsPaymentCryptographySchema(): ServiceSchema {
                 visibleWhen: {field: 'source', equals: 'import'},
                 requiredWhen: {field: 'source', equals: 'import'},
                 description:
-                    'The key the block is wrapped under. It has to be a key encryption key that may wrap, and at ' +
+                    'The key the block comes in under. It has to be a key that may unwrap a block, and at ' +
                     'least as strong as the key it carries.',
                 optionsFrom: 'key',
                 // Only the keys the service says may unwrap are offered, so the

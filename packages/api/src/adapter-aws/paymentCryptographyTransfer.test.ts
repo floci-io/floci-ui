@@ -193,7 +193,18 @@ describe('the two halves of the exchange', () => {
         // itself, so a slip of the keyboard is refused here rather than by the
         // service.
         await expect(importKeyTr31(client, KEK_ARN, 'not a block', true)).rejects.toBeInstanceOf(ValidationError)
-        await expect(importKeyTr31(client, KEK_ARN, 'D0112K1AB00E000', true)).rejects.toBeInstanceOf(ValidationError)
         expect(sent.some((each) => each instanceof ImportKeyCommand)).toBe(false)
+    })
+
+    test('a block that was cut short is the service to refuse', async () => {
+        const {client, sent} = stubClient(() => ({Key: {KeyArn: ARN}}))
+
+        // The reference publishes no rule about the length of a block, so the
+        // console does not make one: a block that was cut short is sent, and
+        // the service says it does not accept it.
+        const imported = await importKeyTr31(client, KEK_ARN, 'D0112K1AB00E000', true)
+
+        expect(imported).toBe(ARN)
+        expect(sent.some((each) => each instanceof ImportKeyCommand)).toBe(true)
     })
 })

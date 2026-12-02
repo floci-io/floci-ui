@@ -267,6 +267,7 @@ describe('the payment cryptography routes', () => {
             } as Partial<CloudServiceAdapter>),
         ])
 
+        const binding = serverBinding()
         const res = await app.request(
             '/api/clouds/aws/services/paymentcryptography/resources/key%2Fabc/export',
             {
@@ -274,15 +275,36 @@ describe('the payment cryptography routes', () => {
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({wrappingKeyArn: 'key/def'}),
             },
+            binding.env,
         )
 
         expect(res.status).toBe(200)
         expect(seen[0]).toEqual({id: 'key/abc', input: {wrappingKeyArn: 'key/def'}})
     })
 
+    test('a service that is not the payment cryptography service does not export keys', async () => {
+        const app = appWithRoutes([paymentAdapter()])
+        const binding = serverBinding()
+
+        // The route is registered for every service, and only the payment
+        // cryptography service exports a key.
+        const res = await app.request(
+            '/api/clouds/aws/services/kms/resources/key%2Fabc/export',
+            {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({wrappingKeyArn: 'key/def'}),
+            },
+            binding.env,
+        )
+
+        expect(res.status).toBe(501)
+    })
+
     test('a service that does not export keys says so', async () => {
         const app = appWithRoutes([paymentAdapter()])
 
+        const binding = serverBinding()
         const res = await app.request(
             '/api/clouds/aws/services/paymentcryptography/resources/key%2Fabc/export',
             {
@@ -290,6 +312,7 @@ describe('the payment cryptography routes', () => {
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({wrappingKeyArn: 'key/def'}),
             },
+            binding.env,
         )
 
         // The adapter does not do this, so the console is told so rather than
@@ -310,13 +333,15 @@ describe('the payment cryptography routes', () => {
         ])
 
         for (const body of ['{}', '{"wrappingKeyArn": 42}', '{"wrappingKeyArn": null}', '{"wrappingKeyArn": "  "}']) {
-            const res = await app.request(
+            const binding = serverBinding()
+        const res = await app.request(
                 '/api/clouds/aws/services/paymentcryptography/resources/key%2Fabc/export',
                 {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
                     body,
                 },
+                binding.env,
             )
 
             // The body is checked rather than cast, so a value that is not a
@@ -337,6 +362,7 @@ describe('the payment cryptography routes', () => {
             } as Partial<CloudServiceAdapter>),
         ])
 
+        const binding = serverBinding()
         const res = await app.request(
             '/api/clouds/aws/services/paymentcryptography/resources/key%2Fabc/export',
             {
@@ -344,6 +370,7 @@ describe('the payment cryptography routes', () => {
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({wrappingKeyArn: 'key/def'}),
             },
+            binding.env,
         )
 
         // An export that produced nothing is not an export, so it is not
@@ -360,6 +387,7 @@ describe('the payment cryptography routes', () => {
             } as Partial<CloudServiceAdapter>),
         ])
 
+        const binding = serverBinding()
         const res = await app.request(
             '/api/clouds/aws/services/paymentcryptography/resources/key%2Fabc/export',
             {
@@ -367,6 +395,7 @@ describe('the payment cryptography routes', () => {
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({wrappingKeyArn: 'key/def'}),
             },
+            binding.env,
         )
 
         // The material a key leaves under is the most secret thing this API
@@ -383,6 +412,7 @@ describe('the payment cryptography routes', () => {
                 }),
             } as Partial<CloudServiceAdapter>),
         ])
+        const answeredBinding = serverBinding()
         const ok = await answered.request(
             '/api/clouds/aws/services/paymentcryptography/resources/key%2Fabc/export',
             {
@@ -390,6 +420,7 @@ describe('the payment cryptography routes', () => {
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({wrappingKeyArn: 'key/def'}),
             },
+            answeredBinding.env,
         )
 
         expect(ok.headers.get('cache-control')).toBe('no-store')

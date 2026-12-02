@@ -14,7 +14,13 @@ export type {ExportedKeyMaterial}
  *
  * <p>The block is not hexadecimal throughout: its header carries the usage and
  * the algorithm as the characters the reference names them with, so the block
- * is written in digits and letters rather than in digits and A to F.
+ * is written in digits and letters rather than in digits and A to F. Only the
+ * version identifier is written in hexadecimal, and it is the first two
+ * characters of the block.
+ *
+ * <p>Nothing else is checked here: the length of a block is not a rule of the
+ * reference, so a check that refused a block the service would have accepted
+ * would blame the caller for the service's own format.
  */
 const BLOCK_PATTERN = /^[0-9A-Fa-f]{2}[0-9A-Za-z]*$/
 
@@ -27,10 +33,12 @@ const BLOCK_PATTERN = /^[0-9A-Fa-f]{2}[0-9A-Za-z]*$/
  * be a block, so a slip of the keyboard is refused as one.
  */
 export function canonicalBlock(block: string): string {
-    const canonical = block.replace(/\s+/g, '')
+    const canonical = block.replace(/[\r\n]+/g, '').trim()
     if (!canonical) throw new ValidationError('the wrapped key block is empty')
-    if (!BLOCK_PATTERN.test(canonical) || canonical.length % 2 !== 0) {
-        throw new ValidationError('the wrapped key block must be the block the service wrote')
+    if (!BLOCK_PATTERN.test(canonical)) {
+        throw new ValidationError(
+            'the wrapped key block must be a TR-31 key block: a version identifier and then the block itself',
+        )
     }
     return canonical
 }
@@ -59,9 +67,15 @@ export async function exportKeyTr31(
     if (!wrapped?.KeyMaterial) {
         throw new RuntimeError('Payment Cryptography did not return the material the key left under')
     }
+    // The service publishes the form the material is in, and the payment
+    // cryptography service publishes a block and not a cryptogram, so a form
+    // that is not one of the two is not published to the console.
+    const format = wrapped.WrappedKeyMaterialFormat
     return {
-        keyMaterial: wrapped.KeyMaterial,
-        format: wrapped.WrappedKeyMaterialFormat ?? null,
+        // The two halves of the exchange are canonicalised the same way, so the
+        // material the console shows is the material its own import form takes.
+        keyMaterial: wrapped.KeyMaterial.replace(/\s+/g, ''),
+        format: format === 'TR31_KEY_BLOCK' || format === 'TR34_KEY_BLOCK' ? format : null,
         wrappingKeyArn: wrapped.WrappingKeyArn ?? null,
         keyCheckValue: wrapped.KeyCheckValue ?? null,
     }

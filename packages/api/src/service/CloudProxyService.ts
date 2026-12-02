@@ -422,7 +422,14 @@ export class CloudProxyService {
         id: string,
         input: {wrappingKeyArn?: unknown},
     ): Promise<ExportedKeyMaterial> {
-        const adapter = this.requireAdapter(cloud, service)
+        // The route that reaches the export is registered for every cloud and
+        // service, so the service is named here rather than taken from the
+        // request: an adapter that grows a method of the same name for another
+        // purpose must not be written to with a payment setting.
+        if (service !== 'paymentcryptography') {
+            throw new NotSupportedError(`Exporting a key is not supported for ${cloud}/${service}`)
+        }
+        const adapter = this.requireAdapter(cloud, 'paymentcryptography')
         const exporter = this.optionalVerb(adapter, 'exportKey', `${cloud}/${service} does not export keys`)
         // The body is what the caller sent, which is not checked before it
         // reaches here, so the value is checked here: the adapter is handed the

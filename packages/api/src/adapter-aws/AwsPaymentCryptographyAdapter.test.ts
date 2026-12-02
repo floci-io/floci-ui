@@ -260,6 +260,9 @@ describe('AwsPaymentCryptographyAdapter', () => {
             // the names unknown and the keys standing.
             expect(rows.map((row) => row.id)).toEqual([KEY_ID])
             expect(rows[0].metadata.names).toBeUndefined()
+            // The names are unknown rather than none, so the list and the
+            // detail of one key say the same thing about it.
+            expect(rows[0].metadata.namesUnavailable).toBe(true)
         })
 
         test('a list that holds aliases fails when the aliases cannot be read', async () => {
@@ -492,7 +495,7 @@ describe('AwsPaymentCryptographyAdapter', () => {
             const {client, sent} = runtimeStub()
 
             const created = await new AwsPaymentCryptographyAdapter(client).create({
-                values: {
+                values: {source: 'keys', 
                     keyUsage: 'TR31_K0_KEY_ENCRYPTION_KEY',
                     keyAlgorithm: 'AES_256',
                     exportable: 'true',
@@ -520,7 +523,7 @@ describe('AwsPaymentCryptographyAdapter', () => {
             const {client, sent} = runtimeStub()
 
             await new AwsPaymentCryptographyAdapter(client).create({
-                values: {
+                values: {source: 'keys', 
                     keyUsage: 'TR31_K2_TR34_ASYMMETRIC_KEY',
                     keyAlgorithm: 'RSA_2048',
                     modeDeriveKey: 'true',
@@ -535,7 +538,7 @@ describe('AwsPaymentCryptographyAdapter', () => {
             const {client, sent} = runtimeStub()
 
             await new AwsPaymentCryptographyAdapter(client).create({
-                values: {keyUsage: 'TR31_P0_PIN_ENCRYPTION_KEY', keyAlgorithm: 'TDES_2KEY', ...ENCRYPT_AND_WRAP},
+                values: {source: 'keys', keyUsage: 'TR31_P0_PIN_ENCRYPTION_KEY', keyAlgorithm: 'TDES_2KEY', ...ENCRYPT_AND_WRAP},
             })
 
             const request = sent.find((command) => command instanceof CreateKeyCommand) as CreateKeyCommand
@@ -546,7 +549,7 @@ describe('AwsPaymentCryptographyAdapter', () => {
             const {client, sent} = runtimeStub()
 
             await new AwsPaymentCryptographyAdapter(client).create({
-                values: {keyUsage: 'TR31_P0_PIN_ENCRYPTION_KEY', ...ENCRYPT_AND_WRAP},
+                values: {source: 'keys', keyUsage: 'TR31_P0_PIN_ENCRYPTION_KEY', ...ENCRYPT_AND_WRAP},
             })
 
             const request = sent.find((command) => command instanceof CreateKeyCommand) as CreateKeyCommand
@@ -557,7 +560,7 @@ describe('AwsPaymentCryptographyAdapter', () => {
         test('takes the usage and the algorithm the form opens on when they are left unset', async () => {
             const {client, sent} = runtimeStub()
 
-            await new AwsPaymentCryptographyAdapter(client).create({values: {modeDeriveKey: 'true'}})
+            await new AwsPaymentCryptographyAdapter(client).create({values: {source: 'keys', modeDeriveKey: 'true'}})
 
             const request = sent.find((command) => command instanceof CreateKeyCommand) as CreateKeyCommand
             expect(request.input.KeyAttributes?.KeyUsage).toBe('TR31_B0_BASE_DERIVATION_KEY')
@@ -568,7 +571,7 @@ describe('AwsPaymentCryptographyAdapter', () => {
             const {client, sent} = runtimeStub()
 
             await new AwsPaymentCryptographyAdapter(client).create({
-                values: {keyUsage: 'TR31_K3_ASYMMETRIC_KEY_FOR_KEY_AGREEMENT', modeDeriveKey: 'true'},
+                values: {source: 'keys', keyUsage: 'TR31_K3_ASYMMETRIC_KEY_FOR_KEY_AGREEMENT', modeDeriveKey: 'true'},
             })
 
             const request = sent.find((command) => command instanceof CreateKeyCommand) as CreateKeyCommand
@@ -580,13 +583,13 @@ describe('AwsPaymentCryptographyAdapter', () => {
             const adapter = new AwsPaymentCryptographyAdapter(client)
 
             await expect(
-                adapter.create({values: {keyUsage: 'TR31_K0_KEY_ENCRYPTION_KEY', keyAlgorithm: 'RSA_2048', ...ENCRYPT_AND_WRAP}}),
+                adapter.create({values: {source: 'keys', keyUsage: 'TR31_K0_KEY_ENCRYPTION_KEY', keyAlgorithm: 'RSA_2048', ...ENCRYPT_AND_WRAP}}),
             ).rejects.toBeInstanceOf(ValidationError)
             await expect(
-                adapter.create({values: {keyUsage: 'TR31_K0_KEY_ENCRYPTION_KEY', keyAlgorithm: 'RSA_2048', ...ENCRYPT_AND_WRAP}}),
+                adapter.create({values: {source: 'keys', keyUsage: 'TR31_K0_KEY_ENCRYPTION_KEY', keyAlgorithm: 'RSA_2048', ...ENCRYPT_AND_WRAP}}),
             ).rejects.toThrow(/use one of TDES_2KEY, TDES_3KEY, AES_128, AES_192, AES_256/)
             await expect(
-                adapter.create({values: {keyUsage: 'TR31_M1_ISO_9797_1_MAC_KEY', keyAlgorithm: 'AES_256', modeGenerate: 'true'}}),
+                adapter.create({values: {source: 'keys', keyUsage: 'TR31_M1_ISO_9797_1_MAC_KEY', keyAlgorithm: 'AES_256', modeGenerate: 'true'}}),
             ).rejects.toThrow(/use one of TDES_2KEY, TDES_3KEY/)
             expect(sent).toHaveLength(0)
         })
@@ -597,7 +600,7 @@ describe('AwsPaymentCryptographyAdapter', () => {
 
             await expect(
                 adapter.create({
-                    values: {keyUsage: 'TR31_S0_ASYMMETRIC_KEY_FOR_DIGITAL_SIGNATURE', keyAlgorithm: 'ECC_NIST_P256', modeSign: 'true'},
+                    values: {source: 'keys', keyUsage: 'TR31_S0_ASYMMETRIC_KEY_FOR_DIGITAL_SIGNATURE', keyAlgorithm: 'ECC_NIST_P256', modeSign: 'true'},
                 }),
             ).rejects.toThrow(/use one of RSA_2048, RSA_3072, RSA_4096/)
             expect(sent).toHaveLength(0)
@@ -609,7 +612,7 @@ describe('AwsPaymentCryptographyAdapter', () => {
 
             await expect(
                 adapter.create({
-                    values: {keyUsage: 'TR31_K3_ASYMMETRIC_KEY_FOR_KEY_AGREEMENT', keyAlgorithm: 'RSA_2048', modeDeriveKey: 'true'},
+                    values: {source: 'keys', keyUsage: 'TR31_K3_ASYMMETRIC_KEY_FOR_KEY_AGREEMENT', keyAlgorithm: 'RSA_2048', modeDeriveKey: 'true'},
                 }),
             ).rejects.toThrow(/use one of ECC_NIST_P256, ECC_NIST_P384, ECC_NIST_P521/)
             expect(sent).toHaveLength(0)
@@ -619,7 +622,7 @@ describe('AwsPaymentCryptographyAdapter', () => {
             const {client, sent} = runtimeStub()
 
             await new AwsPaymentCryptographyAdapter(client).create({
-                values: {
+                values: {source: 'keys', 
                     keyUsage: 'TR31_M7_HMAC_KEY',
                     keyAlgorithm: 'HMAC_SHA512',
                     modeGenerate: 'true',
@@ -637,16 +640,16 @@ describe('AwsPaymentCryptographyAdapter', () => {
             const adapter = new AwsPaymentCryptographyAdapter(client)
 
             await expect(
-                adapter.create({values: {keyUsage: 'TR31_K0_KEY_ENCRYPTION_KEY', modeEncrypt: 'true'}}),
+                adapter.create({values: {source: 'keys', keyUsage: 'TR31_K0_KEY_ENCRYPTION_KEY', modeEncrypt: 'true'}}),
             ).rejects.toBeInstanceOf(ValidationError)
             await expect(
-                adapter.create({values: {keyUsage: 'TR31_K0_KEY_ENCRYPTION_KEY', modeEncrypt: 'true'}}),
+                adapter.create({values: {source: 'keys', keyUsage: 'TR31_K0_KEY_ENCRYPTION_KEY', modeEncrypt: 'true'}}),
             ).rejects.toThrow(
                 /use one of Encrypt\+Decrypt\+Wrap\+Unwrap, Encrypt\+Wrap, Decrypt\+Unwrap, NoRestrictions/,
             )
             // A MAC key may not encrypt.
             await expect(
-                adapter.create({values: {keyUsage: 'TR31_M1_ISO_9797_1_MAC_KEY', modeEncrypt: 'true'}}),
+                adapter.create({values: {source: 'keys', keyUsage: 'TR31_M1_ISO_9797_1_MAC_KEY', modeEncrypt: 'true'}}),
             ).rejects.toThrow(/use one of Generate, Verify, Generate\+Verify, NoRestrictions/)
             expect(sent).toHaveLength(0)
         })
@@ -656,7 +659,7 @@ describe('AwsPaymentCryptographyAdapter', () => {
             const adapter = new AwsPaymentCryptographyAdapter(client)
 
             await expect(
-                adapter.create({values: {keyUsage: 'TR31_K0_KEY_ENCRYPTION_KEY', modeEncrypt: 'false'}}),
+                adapter.create({values: {source: 'keys', keyUsage: 'TR31_K0_KEY_ENCRYPTION_KEY', modeEncrypt: 'false'}}),
             ).rejects.toBeInstanceOf(ValidationError)
             expect(sent).toHaveLength(0)
         })
@@ -666,7 +669,7 @@ describe('AwsPaymentCryptographyAdapter', () => {
             const adapter = new AwsPaymentCryptographyAdapter(client)
 
             await expect(
-                adapter.create({values: {keyUsage: 'TR31_K0_KEY_ENCRYPTION_KEY', modeEncrypt: 'TRUE'}}),
+                adapter.create({values: {source: 'keys', keyUsage: 'TR31_K0_KEY_ENCRYPTION_KEY', modeEncrypt: 'TRUE'}}),
             ).rejects.toBeInstanceOf(ValidationError)
             expect(sent).toHaveLength(0)
         })
@@ -675,9 +678,25 @@ describe('AwsPaymentCryptographyAdapter', () => {
             const {client, sent} = runtimeStub()
 
             await expect(
-                new AwsPaymentCryptographyAdapter(client).create({values: {keyUsage: 'TR31_Z9_MADE_UP', modeEncrypt: 'true'}}),
+                new AwsPaymentCryptographyAdapter(client).create({values: {source: 'keys', keyUsage: 'TR31_Z9_MADE_UP', modeEncrypt: 'true'}}),
             ).rejects.toBeInstanceOf(ValidationError)
             expect(sent).toHaveLength(0)
+        })
+
+        test('refuses a request that does not name a source', async () => {
+            // The form says what it makes, and a request that does not say is
+            // not answered with a key: it would make one where the caller
+            // meant an alias.
+            const {client, sent} = stubClient(() => ({}))
+            const adapter = new AwsPaymentCryptographyAdapter(client)
+
+            await expect(adapter.create({values: {keyUsage: 'TR31_K0_KEY_ENCRYPTION_KEY'}})).rejects.toBeInstanceOf(
+                ValidationError,
+            )
+            await expect(adapter.create({values: {keyUsage: 'TR31_K0_KEY_ENCRYPTION_KEY'}})).rejects.toThrow(
+                /source/,
+            )
+            expect(sent.some((command) => command instanceof CreateKeyCommand)).toBe(false)
         })
 
         test('refuses a source the service does not name', async () => {
@@ -694,7 +713,7 @@ describe('AwsPaymentCryptographyAdapter', () => {
             const {client} = runtimeStub({create: {}})
 
             await expect(
-                new AwsPaymentCryptographyAdapter(client).create({values: {keyUsage: 'TR31_K0_KEY_ENCRYPTION_KEY', ...ENCRYPT_AND_WRAP}}),
+                new AwsPaymentCryptographyAdapter(client).create({values: {source: 'keys', keyUsage: 'TR31_K0_KEY_ENCRYPTION_KEY', ...ENCRYPT_AND_WRAP}}),
             ).rejects.toBeInstanceOf(RuntimeError)
         })
     })
@@ -890,6 +909,46 @@ describe('AwsPaymentCryptographyAdapter', () => {
             await expect(adapter.exportKey(KEY_ID, {wrappingKeyArn: OTHER_KEY_ID})).rejects.toThrow(/not exportable/)
             expect(sent.some((command) => command instanceof ExportKeyCommand)).toBe(false)
         })
+
+        test('refuses a key whose export the service did not say of', async () => {
+            // A state that was not read is not a permission, so a key the
+            // service said nothing about does not leave either.
+            const {client, sent} = runtimeStub({
+                get: {Key: {...key, Exportable: undefined}},
+            })
+            const adapter = new AwsPaymentCryptographyAdapter(client)
+
+            await expect(adapter.exportKey(KEY_ID, {wrappingKeyArn: OTHER_KEY_ID})).rejects.toThrow(
+                /did not say whether the key .* may leave/,
+            )
+            expect(sent.some((command) => command instanceof ExportKeyCommand)).toBe(false)
+        })
+
+        test('refuses a key that is not enabled', async () => {
+            // A key that is disabled does no work, and the service refuses to
+            // export it, so the reason is given here rather than there.
+            const {client, sent} = runtimeStub({
+                get: {Key: {...key, Enabled: false}},
+            })
+            const adapter = new AwsPaymentCryptographyAdapter(client)
+
+            await expect(adapter.exportKey(KEY_ID, {wrappingKeyArn: OTHER_KEY_ID})).rejects.toThrow(
+                /not enabled/,
+            )
+            expect(sent.some((command) => command instanceof ExportKeyCommand)).toBe(false)
+        })
+
+        test('refuses a key whose enabled state was not read', async () => {
+            const {client, sent} = runtimeStub({
+                get: {Key: {...key, Enabled: undefined}},
+            })
+            const adapter = new AwsPaymentCryptographyAdapter(client)
+
+            await expect(adapter.exportKey(KEY_ID, {wrappingKeyArn: OTHER_KEY_ID})).rejects.toThrow(
+                /did not say whether the key .* is enabled/,
+            )
+            expect(sent.some((command) => command instanceof ExportKeyCommand)).toBe(false)
+        })
     })
 
     describe('the state of a key', () => {
@@ -947,7 +1006,7 @@ describe('AwsPaymentCryptographyAdapter', () => {
     })
 
     describe('importKey', () => {
-        test('refuses an import under a wrapping key that may not wrap a key', async () => {
+        test('refuses an import under a wrapping key that may not unwrap a key', async () => {
             // The import path wraps a block under a key of the account too, so
             // it refuses the same keys the export path refuses.
             const paymentKey = {
@@ -981,7 +1040,7 @@ describe('AwsPaymentCryptographyAdapter', () => {
                         wrappedKeyBlock: 'D0112K1AB00E0000',
                     },
                 }),
-            ).rejects.toThrow(/may not wrap/)
+            ).rejects.toThrow(/may not unwrap/)
             expect(sent.some((command) => command instanceof ImportKeyCommand)).toBe(false)
         })
 
@@ -1022,6 +1081,34 @@ describe('AwsPaymentCryptographyAdapter', () => {
 
             const command = sent.find((each) => each instanceof ImportKeyCommand) as ImportKeyCommand
             expect(command.input.Enabled).toBe(false)
+        })
+
+        test('the import is made with the ARN the wrapping key resolved to', async () => {
+            // The service takes an ARN, and a key may have been asked for by an
+            // alias or a short id, so the key the block comes in under is
+            // addressed by the ARN it resolved to.
+            const {client, sent} = stubClient((command) => {
+                if (command instanceof GetKeyCommand) {
+                    // The wrapping key is asked for by a short id, and the
+                    // service resolves it to a key of its own.
+                    const named = (command as GetKeyCommand).input.KeyIdentifier
+                    if (named === 'abcd1234') return {Key: {...key, KeyArn: OTHER_ARN}}
+                    return {Key: {KeyArn: ARN}}
+                }
+                return {Key: {KeyArn: ARN}}
+            })
+            const adapter = new AwsPaymentCryptographyAdapter(client)
+
+            await adapter.create({
+                values: {
+                    source: 'import',
+                    wrappingKeyArn: 'key/abcd1234',
+                    wrappedKeyBlock: 'D0112K1AB00E0000',
+                },
+            })
+
+            const command = sent.find((each) => each instanceof ImportKeyCommand) as ImportKeyCommand
+            expect(command.input.KeyMaterial?.Tr31KeyBlock?.WrappingKeyIdentifier).toBe(OTHER_ARN)
         })
 
         test('an imported key ignores the enabled choice of the key group', async () => {
