@@ -45,7 +45,14 @@ describe("ResourceTable a value that could not be read", () => {
       metadata: {namesUnavailable: true},
     };
 
-    render(<ResourceTable schema={unknownSchema} resources={[unread]} />);
+    render(
+      <ResourceTable
+        schema={unknownSchema}
+        resources={[unread]}
+        onSelect={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
 
     // A value that could not be read is not an empty value, so the cell says so
     // rather than showing the empty text of a value that is not there.
