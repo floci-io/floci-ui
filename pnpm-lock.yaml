@@ -11,7 +11,7 @@ importers:
   packages/api:
     dependencies:
       '@aws-sdk/client-acm':
-        specifier: 3.1177.0
+        specifier: ^3.1177.0
         version: 3.1177.0
       '@aws-sdk/client-api-gateway':
         specifier: ^3.1177.0
@@ -20,13 +20,13 @@ importers:
         specifier: ^3.1177.0
         version: 3.1177.0
       '@aws-sdk/client-athena':
-        specifier: 3.1177.0
+        specifier: ^3.1177.0
         version: 3.1177.0
       '@aws-sdk/client-cloudformation':
         specifier: ^3.1177.0
         version: 3.1177.0
       '@aws-sdk/client-cloudfront':
-        specifier: 3.1177.0
+        specifier: ^3.1177.0
         version: 3.1177.0
       '@aws-sdk/client-cloudwatch':
         specifier: ^3.1177.0
@@ -41,7 +41,7 @@ importers:
         specifier: ^3.1177.0
         version: 3.1177.0
       '@aws-sdk/client-dsql':
-        specifier: 3.1177.0
+        specifier: ^3.1177.0
         version: 3.1177.0
       '@aws-sdk/client-dynamodb':
         specifier: ^3.1177.0
@@ -68,7 +68,7 @@ importers:
         specifier: ^3.1177.0
         version: 3.1177.0
       '@aws-sdk/client-eventbridgev2':
-        specifier: 3.1177.0
+        specifier: ^3.1177.0
         version: 3.1177.0
       '@aws-sdk/client-iam':
         specifier: ^3.1177.0
@@ -86,13 +86,13 @@ importers:
         specifier: ^3.1177.0
         version: 3.1177.0
       '@aws-sdk/client-payment-cryptography':
-        specifier: 3.1177.0
+        specifier: ^3.1177.0
         version: 3.1177.0
       '@aws-sdk/client-rds':
         specifier: ^3.1177.0
         version: 3.1177.0
       '@aws-sdk/client-route-53':
-        specifier: 3.1177.0
+        specifier: ^3.1177.0
         version: 3.1177.0
       '@aws-sdk/client-s3':
         specifier: ^3.1177.0
@@ -101,7 +101,7 @@ importers:
         specifier: ^3.1177.0
         version: 3.1177.0
       '@aws-sdk/client-scheduler':
-        specifier: 3.1177.0
+        specifier: ^3.1177.0
         version: 3.1177.0
       '@aws-sdk/client-secrets-manager':
         specifier: ^3.1177.0
@@ -110,7 +110,7 @@ importers:
         specifier: ^3.1177.0
         version: 3.1177.0
       '@aws-sdk/client-sns':
-        specifier: 3.1177.0
+        specifier: ^3.1177.0
         version: 3.1177.0
       '@aws-sdk/client-sqs':
         specifier: ^3.1177.0
@@ -119,13 +119,13 @@ importers:
         specifier: ^3.1177.0
         version: 3.1177.0
       '@aws-sdk/client-sts':
-        specifier: 3.1177.0
+        specifier: ^3.1177.0
         version: 3.1177.0
       '@aws-sdk/client-xray':
         specifier: ^3.1177.0
         version: 3.1177.0
       '@aws-sdk/dsql-signer':
-        specifier: 3.1177.0
+        specifier: ^3.1177.0
         version: 3.1177.0
       '@aws-sdk/util-dynamodb':
         specifier: ^3.996.7

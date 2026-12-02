@@ -151,6 +151,9 @@ only for deep UX (models: `ComputePanel`, `NetworkingPanel`, `CosmosNoSqlPanel`)
 Rules:
 
 - Copy an existing adapter + schema before introducing a new shape.
+- Add a new `@aws-sdk/*` package with a caret range at the version the other clients use
+  (`"^3.x.y"`), like every other entry in `packages/api/package.json`, and update both
+  `pnpm-lock.yaml` and `bun.lock`.
 - Throw the typed errors in `src/cloud-spi/errors.ts`, never a bare `Error` —
   `routes/clouds.ts` maps them to HTTP and no longer matches on message text.
 - Never advertise a capability the adapter cannot perform. `src/cloudProxy.test.ts`
