@@ -1,4 +1,4 @@
-import {azure, type AzureRuntimeClient} from '../azure'
+import {azure, azureLocationIn, type AzureRuntimeClient} from '../azure'
 import {RuntimeError, ValidationError} from '../cloud-spi/errors'
 import {ACR_LOCATIONS, ACR_NAME_MESSAGE, ACR_NAME_PATTERN, ACR_SKUS, azureRegistrySchema} from '../cloud-spi/registrySchema'
 import type {
@@ -91,7 +91,7 @@ export class AzureRegistryAdapter implements CloudServiceAdapter {
             throw new ValidationError(`name is invalid. ${ACR_NAME_MESSAGE}`)
         }
         const sku = optionalOneOf(input.values.sku, ACR_SKUS, 'sku') ?? 'Basic'
-        const location = optionalOneOf(input.values.location, ACR_LOCATIONS, 'location') ?? 'eastus'
+        const location = optionalOneOf(input.values.location, ACR_LOCATIONS, 'location') ?? azureLocationIn(ACR_LOCATIONS)
         const adminUserEnabled = optionalBoolean(input.values.adminUserEnabled, 'adminUserEnabled')
         const resourceGroup = await this.resolveResourceGroup(requiredString(input.values.resourceGroup, 'resourceGroup'))
 
