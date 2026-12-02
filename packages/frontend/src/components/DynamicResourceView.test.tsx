@@ -809,10 +809,12 @@ describe("DynamicResourceView AWS KMS", () => {
     expect(within(pendingRow).queryByRole("button", { name: /delete/i })).toBeNull();
   });
 
-  it("offers the tag editor on customer managed keys only, since KMS cannot tag an AWS managed key", async () => {
+  it("offers the tag editor on customer managed keys only, and none pending deletion, since KMS refuses to tag either", async () => {
     const user = userEvent.setup();
     const customerKey: CloudResource = { ...summary, id: "customer-key", name: "customer-key", service: "kms", type: "key", metadata: { keyManager: "CUSTOMER" } };
     const awsKey: CloudResource = { ...summary, id: "aws-key", name: "aws-key", service: "kms", type: "key", metadata: { keyManager: "AWS" } };
+    const pendingKey: CloudResource = { ...summary, id: "pending-key", name: "pending-key", service: "kms", type: "key", status: "PendingDeletion", metadata: { keyManager: "CUSTOMER" } };
+    const keys = [customerKey, awsKey, pendingKey];
     vi.mocked(getServiceSchema).mockResolvedValue({
       cloud: "aws",
       service: "kms",
@@ -829,8 +831,8 @@ describe("DynamicResourceView AWS KMS", () => {
         ],
       },
     });
-    vi.mocked(listCloudResources).mockResolvedValue([customerKey, awsKey]);
-    vi.mocked(getCloudResource).mockImplementation(async (_cloud, _service, id) => (id === awsKey.id ? awsKey : customerKey));
+    vi.mocked(listCloudResources).mockResolvedValue(keys);
+    vi.mocked(getCloudResource).mockImplementation(async (_cloud, _service, id) => keys.find((key) => key.id === id) ?? customerKey);
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={queryClient}>
@@ -848,6 +850,12 @@ describe("DynamicResourceView AWS KMS", () => {
     expect(await screen.findByRole("button", { name: /Edit tags/ })).toBeDefined();
 
     await user.click(screen.getByText("aws-key"));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Edit tags/ })).toBeNull());
+
+    await user.click(screen.getByText("customer-key"));
+    expect(await screen.findByRole("button", { name: /Edit tags/ })).toBeDefined();
+
+    await user.click(screen.getByText("pending-key"));
     await waitFor(() => expect(screen.queryByRole("button", { name: /Edit tags/ })).toBeNull());
   });
 });

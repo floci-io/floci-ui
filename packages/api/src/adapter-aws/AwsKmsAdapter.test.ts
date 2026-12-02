@@ -479,6 +479,15 @@ describe('AwsKmsAdapter', () => {
         expect(sent.some((c) => c instanceof TagResourceCommand || c instanceof UntagResourceCommand)).toBe(false)
     })
 
+    test('refuses to change the tags of a key pending deletion', async () => {
+        for (const KeyState of ['PendingDeletion', 'PendingReplicaDeletion']) {
+            const {client, sent} = runtimeStub({describe: {KeyMetadata: {...keyMetadata, KeyState, Enabled: false}}})
+
+            await expect(new AwsKmsAdapter(client).updateTags(KEY_ID, {env: 'prod', stale: null})).rejects.toThrow(ConflictError)
+            expect(sent.some((c) => c instanceof TagResourceCommand || c instanceof UntagResourceCommand)).toBe(false)
+        }
+    })
+
     test('adds and removes tags in one update', async () => {
         const {client, sent} = runtimeStub()
         await new AwsKmsAdapter(client).updateTags(KEY_ID, {env: 'prod', stale: null})
