@@ -2982,20 +2982,26 @@ pre,
 }
 
 /* A row of the inspector that is not a row of a table: the frame of the table
-   is not the frame of the inspector. */
+   is not the frame of the inspector. The reset is the one the plain row of a
+   table carries, so the two rows do not drift apart. */
+.input-row.plain,
 .inspector-input-row {
     padding: 8px 0;
     border-bottom: none;
     background: none;
-    /* The column of the inspector is narrow, so the row wraps rather than
-       running out of it. */
+}
+
+/* The column of the inspector is narrow, so the row wraps rather than running
+   out of it. */
+.inspector-input-row {
     flex-wrap: wrap;
 }
 
 /* The control in the row is sized for the row and not for a table, so it may
-   shrink with the column. */
+   shrink with the column, and it does not grow past the width the other rows
+   of the panel use: the control and the button that acts on it stay together. */
 .inspector-input-row .input {
-    flex: 1 1 160px;
+    flex: 0 1 260px;
     min-width: 0;
 }
 

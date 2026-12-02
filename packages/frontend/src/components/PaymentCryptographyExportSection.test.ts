@@ -163,15 +163,18 @@ describe("the wrapping keys a key may leave under", () => {
     }
   });
 
-  it("reads a malformed matrix as an empty one", () => {
+  it("reads a malformed matrix as no matrix at all", () => {
     // The schema arrives over the network and is not checked before it is read,
-    // so a malformed one leaves the list empty rather than crashing.
+    // so a malformed one leaves the list empty rather than crashing. A matrix
+    // that is not there is a matrix that was not published, and the two
+    // readers say so alike.
     const malformed = {
       ...schema,
       pairings: [{discriminator: "keyAlgorithm", allowed: undefined}],
     } as unknown as ServiceSchema;
 
-    expect(allowedAlgorithms(malformed, "AES_256")).toEqual([]);
+    expect(allowedAlgorithms(malformed, "AES_256")).toBeUndefined();
+    expect(pairingsPublished(malformed)).toBe(false);
     expect(wrappingKeysFor(carried("AES_256"), [key("kek-aes256", "AES_256")], malformed)).toEqual([]);
   });
 });

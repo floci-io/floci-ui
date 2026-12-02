@@ -65,6 +65,12 @@ const EMPTY_BUCKET_TIMEOUT_MS = 180_000;
  */
 const REPLICATION_TIMEOUT_MS = 180_000;
 
+/**
+ * The export reads the key that leaves, the key it leaves under and the block,
+ * so it is not one call and it is given the time those calls take.
+ */
+const EXPORT_TIMEOUT_MS = 180_000;
+
 export async function listClouds(
   signal?: AbortSignal,
 ): Promise<CloudDescriptor[]> {
@@ -354,7 +360,7 @@ export async function invokeCloudResource(
 export interface ExportedPaymentCryptographyKey {
   keyMaterial: string;
   /** The form the material is in, as the reference names it. */
-  format: "KEY_CRYPTOGRAM" | "TR31_KEY_BLOCK" | "TR34_KEY_BLOCK" | null;
+  format: "TR31_KEY_BLOCK" | "TR34_KEY_BLOCK" | null;
   wrappingKeyArn: string | null;
   keyCheckValue: string | null;
 }
@@ -426,7 +432,7 @@ export async function exportPaymentCryptographyKey(
 ): Promise<ExportedPaymentCryptographyKey> {
   const res = await apiClient.call<ExportedPaymentCryptographyKey, { wrappingKeyArn: string }>(
     apiEndpointKeys.clouds.resources.exportKey,
-    requestOptions(cloud, service, { signal, body }),
+    requestOptions(cloud, service, { signal, body, timeout: EXPORT_TIMEOUT_MS }),
     { cloud, service, id },
   );
   // The answer is checked here, so an export that produced nothing is a

@@ -26,18 +26,8 @@ export function allowedAlgorithms(
   schema: ServiceSchema | undefined,
   carriedAlgorithm: string,
 ): readonly string[] | undefined {
-  // The schema arrives over the network and is not checked before it is read,
-  // so the container and the entries are guarded the same way the matrix is.
-  const pairings = schema?.pairings;
-  if (!Array.isArray(pairings)) return undefined;
-  const rule: PairingRule | undefined = pairings.find(
-    (each) => Boolean(each) && each.discriminator === "keyAlgorithm",
-  );
-  if (!rule) return undefined;
-  // The schema arrives over the network and is not checked before it is read, so
-  // a malformed one leaves the list empty rather than crashing the inspector.
-  const allowed = rule.allowed;
-  if (!allowed || typeof allowed !== "object") return [];
+  const allowed = allowedMatrix(schema);
+  if (!allowed) return undefined;
   // The algorithm comes from the service, so a name the prototype chain answers
   // for is not a row of the matrix.
   if (!Object.prototype.hasOwnProperty.call(allowed, carriedAlgorithm)) return [];
@@ -45,6 +35,30 @@ export function allowedAlgorithms(
   // The row is copied, so a caller that changes it does not change what every
   // other caller of the schema believes.
   return Array.isArray(row) ? [...row] : [];
+}
+
+/**
+ * The matrix the service published, or nothing at all when it published none.
+ *
+ * <p>The schema arrives over the network and is not checked before it is read,
+ * so the container, the entries and the matrix are guarded the same way: a
+ * malformed one leaves the list empty rather than crashing the inspector.
+ *
+ * <p>One lookup answers for every reader, so the two of them cannot disagree
+ * about what the service published.
+ */
+function allowedMatrix(
+  schema: ServiceSchema | undefined,
+): Readonly<Partial<Record<string, readonly string[]>>> | undefined {
+  const pairings = schema?.pairings;
+  if (!Array.isArray(pairings)) return undefined;
+  const rule: PairingRule | undefined = pairings.find(
+    (each) => Boolean(each) && each.discriminator === "keyAlgorithm",
+  );
+  if (!rule) return undefined;
+  const allowed = rule.allowed;
+  if (!allowed || typeof allowed !== "object" || Array.isArray(allowed)) return undefined;
+  return allowed;
 }
 
 /**
@@ -57,10 +71,7 @@ export function allowedAlgorithms(
 export function pairingsPublished(schema: ServiceSchema | undefined): boolean {
   // The two functions answer alike about a rule that is not usable: a matrix
   // that was not published is not a matrix that was published and named no key.
-  const pairings = schema?.pairings;
-  if (!Array.isArray(pairings)) return false;
-  const rule = pairings.find((each) => Boolean(each) && each.discriminator === "keyAlgorithm");
-  return Boolean(rule?.allowed && typeof rule.allowed === "object");
+  return allowedMatrix(schema) !== undefined;
 }
 
 /**
@@ -77,7 +88,7 @@ export function wrappingKeysFor(
   resources: CloudResource[] | undefined,
   schema?: ServiceSchema,
 ): CloudResource[] {
-  const carriedAlgorithm = String(carried.metadata.keyAlgorithm ?? "");
+  const carriedAlgorithm = String(carried.metadata?.keyAlgorithm ?? "");
   const allowed = allowedAlgorithms(schema, carriedAlgorithm);
   if (allowed === undefined) return [];
 
@@ -85,8 +96,8 @@ export function wrappingKeysFor(
     if (row.type !== "key") return false;
     // A key may not carry itself, and the service refuses a key that does.
     if (row.id === carried.id) return false;
-    if (row.metadata.mayWrap !== true) return false;
-    const algorithm = String(row.metadata.keyAlgorithm ?? "");
+    if (row.metadata?.mayWrap !== true) return false;
+    const algorithm = String(row.metadata?.keyAlgorithm ?? "");
     return allowed.includes(algorithm);
   });
 }

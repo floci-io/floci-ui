@@ -11,7 +11,6 @@ export function isPaymentKey(resource: CloudResource | undefined): resource is C
   return resource?.service === "paymentcryptography" && resource.type === "key";
 }
 
-
 /**
  * The state the API published for the policy of a key.
  *
@@ -76,4 +75,3 @@ function publishedName(metadata: Record<string, unknown>, name: string): boolean
 function publishedFlag(metadata: Record<string, unknown>, name: string): boolean {
   return publishedName(metadata, name) && metadata[name] === true;
 }
-

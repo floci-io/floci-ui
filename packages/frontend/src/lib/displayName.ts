@@ -20,7 +20,29 @@ export function namesOf(resource: CloudResource | undefined): string[] {
   // The member holds a list of names, so anything else is not a set of names
   // the API published.
   if (!Array.isArray(names)) return [];
-  return names.filter((each): each is string => typeof each === "string" && each !== "");
+  // A name that is only whitespace is not a name, and the same name twice is
+  // one name, so the label is well formed whatever the API published.
+  const seen = new Set<string>();
+  return names.filter((each): each is string => {
+    if (typeof each !== "string") return false;
+    const trimmed = each.trim();
+    if (trimmed === "" || seen.has(trimmed)) return false;
+    seen.add(trimmed);
+    return true;
+  });
+}
+
+/**
+ * Whether the names of a resource could not be read.
+ *
+ * <p>The API publishes this beside the names it publishes: a key whose aliases
+ * could not be read is not a key that has none, so the console says the names
+ * are unknown rather than showing the resource under its identity alone.
+ */
+export function namesUnavailableOf(resource: CloudResource | undefined): boolean {
+  const metadata = resource?.metadata;
+  if (!metadata) return false;
+  return Object.prototype.hasOwnProperty.call(metadata, "namesUnavailable") && metadata.namesUnavailable === true;
 }
 
 /**
@@ -47,6 +69,26 @@ export function displayNameOf(resource: CloudResource | undefined): string {
   const identity = resource?.name || resource?.id || "";
   if (names.length === 0) return identity;
   const label = namesLabel(names);
-  if (identity === label) return label;
+  // The identity is beside the names only when it is not one of them, so an
+  // identity that is already named is not named twice.
+  if (identity === label || names.includes(identity)) return label;
   return identity ? `${label} · ${identity}` : label;
+}
+
+/**
+ * The label of a choice that names a resource.
+ *
+ * <p>The name leads and the identity is beside it, and the columns of the
+ * choice's own are between them, so the two choices of one key read alike and
+ * the rule is written down in one place.
+ */
+export function optionLabelOf(resource: CloudResource | undefined, columns: string[] = []): string {
+  const names = namesOf(resource);
+  const identity = resource?.name || resource?.id || "";
+  const between = [...columns, identity].filter((each) => each !== "");
+  if (names.length === 0) return between.join(" \u00b7 ");
+  const label = namesLabel(names);
+  const rest = between.join(" \u00b7 ");
+  if (rest === "" || rest === label) return label;
+  return `${label} \u00b7 ${rest}`;
 }

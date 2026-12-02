@@ -16,7 +16,7 @@ import { DynamicFormRenderer } from "@/components/DynamicFormRenderer";
 import { ResourceInspector } from "@/components/ResourceInspector";
 import { ResourceTable } from "@/components/ResourceTable";
 import { StorageObjectBrowser } from "@/components/StorageObjectBrowser";
-import { displayNameOf, namesLabel, namesOf} from "@/lib/displayName";
+import { displayNameOf, optionLabelOf} from "@/lib/displayName";
 import { getPath } from "@/lib/resourcePath";
 import { deleteWaves } from "@/lib/deleteOrder";
 import {
@@ -204,11 +204,11 @@ export function DynamicResourceView({
       schemaQuery.isSuccess &&
       serviceAvailability === "available" &&
       cloudStatus?.runtime === "reachable" &&
-      // The create form needs the account's own list when a field names
-      // another resource, and the payment cryptography panel needs it to offer
-      // the keys a key may leave under. The two are apart, so neither hangs on
-      // the other.
-      (namesAnotherResource(schemaQuery.data) || service === "paymentcryptography"),
+      // The account's own list is read for a service whose schema names
+      // another resource, and for a service whose schema publishes the
+      // pairings a panel offers the choices of: both are the schema's rules,
+      // not this view's.
+      namesAnotherResource(schemaQuery.data) || publishesPairings(schemaQuery.data),
   });
   // The choices of a field that names another resource come from a request of
   // their own, and a failed one leaves the field empty: an account with no keys
@@ -1222,9 +1222,9 @@ export function DynamicResourceView({
           cloud={cloud}
           resource={inspectedDetail}
           keyUnreadable={resourceDetailQuery.isError && inspectedDetail === undefined}
-          resources={optionRowsQuery.data}
-          resourcesLoading={optionRowsQuery.isLoading}
-          resourcesError={optionRowsQuery.isError}
+          accountResources={optionRowsQuery.data}
+          accountResourcesLoading={optionRowsQuery.isFetching}
+          accountResourcesError={optionRowsQuery.isError}
           schema={schema}
           runtimeReachable={canUseRuntime}
           capabilities={resourceCapabilities}
@@ -1454,6 +1454,17 @@ function namesAnotherResource(schema: ServiceSchema | undefined): boolean {
 }
 
 /**
+ * Whether the service publishes the pairings a panel offers the choices of.
+ *
+ * <p>A panel that offers the keys a key may leave under needs the account's
+ * own list, and the service says it publishes such a panel by publishing the
+ * pairings, so the rule is the schema's and not this view's.
+ */
+function publishesPairings(schema: ServiceSchema | undefined): boolean {
+  return Boolean(schema?.pairings && schema.pairings.length > 0);
+}
+
+/**
  * The options of a field that names another resource of the same service.
  *
  * <p>The rows of the list are the resources the account holds now, so a field that
@@ -1466,7 +1477,7 @@ function optionsFromRows(field: FieldSchema, rows: CloudResource[] | undefined):
   const options = (rows ?? [])
     .filter((row) => row.type === field.optionsFrom)
     .filter((row) => !field.optionsState || row.metadata[field.optionsState] === true)
-    .map((row) => ({ label: optionLabel(row), value: row.id }));
+    .map((row) => ({ label: optionLabelOf(row), value: row.id }));
   return { ...field, options };
 }
 
@@ -1478,18 +1489,6 @@ function optionsFromRows(field: FieldSchema, rows: CloudResource[] | undefined):
  * names it, and an ARN is not something an operator remembers, so the option
  * is offered under the alias when the row has one.
  */
-function optionLabel(row: CloudResource): string {
-  const friendly = namesOf(row);
-  const identity = row.name || row.id;
-  if (friendly.length === 0) return identity;
-  // The name and the identity together, so a choice under a name that reads
-  // like another kind of resource is still the resource it is: an alias in a
-  // list of keys is the key that alias names, and the ARN beside it says so.
-  const label = namesLabel(friendly);
-  if (identity === label) return label;
-  return `${label} · ${identity}`;
-}
-
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Unknown error";
 }

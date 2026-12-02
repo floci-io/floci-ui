@@ -80,9 +80,9 @@ function renderSection(
         <PaymentCryptographyExportSection
           cloud="aws"
           resource={resource}
-          resources={resources}
-          resourcesLoading={state.resourcesLoading}
-          resourcesError={state.resourcesError}
+          accountResources={resources}
+          accountResourcesLoading={state.resourcesLoading}
+          accountResourcesError={state.resourcesError}
           schema={schema}
           runtimeReachable={true}
         />

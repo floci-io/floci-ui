@@ -1,33 +1,24 @@
+import {PaymentCryptographyCertificateSection} from "@/components/PaymentCryptographyCertificateSection";
 import {
-  PaymentCryptographyCertificateSection,
-  type PaymentCryptographyCertificateSectionProps,
-} from "@/components/PaymentCryptographyCertificateSection";
-import {PaymentCryptographyExportSection} from "@/components/PaymentCryptographyExportSection";
+  PaymentCryptographyExportSection,
+  type PaymentCryptographyExportSectionProps,
+} from "@/components/PaymentCryptographyExportSection";
 import {PaymentCryptographyLifecycleSection} from "@/components/PaymentCryptographyLifecycleSection";
 import {PaymentCryptographyPolicySection} from "@/components/PaymentCryptographyPolicySection";
 import {PaymentCryptographyReplicationSection} from "@/components/PaymentCryptographyReplicationSection";
 import {capabilityFor} from "@/lib/capabilities";
 import {isPaymentKey} from "@/lib/paymentCryptography";
 import type {CloudProvider} from "@/types/cloud";
-import type {CloudResource} from "@/types/resource";
-import type {CapabilitySchema, ResourceActionName, ServiceSchema} from "@/types/schema";
+import type {CapabilitySchema, ResourceActionName} from "@/types/schema";
 
-interface PaymentCryptographyPanelProps extends PaymentCryptographyCertificateSectionProps {
-  cloud: CloudProvider;
-  /**
-   * The rows of the service's own list, which name the keys a wrapping key may
-   * be chosen from.
-   */
-  resources?: CloudResource[];
-  /** The list of the account's keys is still being read. */
-  resourcesLoading?: boolean;
-  /** The list of the account's keys could not be read. */
-  resourcesError?: boolean;
-  /** The service's schema, which publishes the pairings the service allows. */
-  schema?: ServiceSchema;
-  runtimeReachable: boolean;
+/**
+ * The panel shows what the sections show, so it holds the contract of the
+ * section it hands the account's keys to, and the capability the key's usage
+ * is offered under.
+ */
+export type PaymentCryptographyPanelProps = PaymentCryptographyExportSectionProps & {
   capabilities: Array<CapabilitySchema<ResourceActionName>>;
-}
+};
 
 /**
  * The panels a payment key has of its own.
@@ -45,9 +36,9 @@ export function PaymentCryptographyPanel({
   cloud,
   resource,
   keyUnreadable,
-  resources,
-  resourcesLoading,
-  resourcesError,
+  accountResources,
+  accountResourcesLoading,
+  accountResourcesError,
   schema,
   runtimeReachable,
   capabilities,
@@ -85,9 +76,9 @@ export function PaymentCryptographyPanel({
         cloud={cloud}
         resource={resource}
         keyUnreadable={keyUnreadable}
-        resources={resources}
-        resourcesLoading={resourcesLoading}
-        resourcesError={resourcesError}
+        accountResources={accountResources}
+        accountResourcesLoading={accountResourcesLoading}
+        accountResourcesError={accountResourcesError}
         schema={schema}
         runtimeReachable={runtimeReachable}
       />

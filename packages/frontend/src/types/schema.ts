@@ -62,18 +62,31 @@ export interface FieldCondition {
  *
  * <p>The console reads one value, so a rule under another one is not read at
  * all and the console offers nothing rather than every pairing.
+ *
+ * <p>Mirrors packages/api/src/cloud-spi/types.ts.
  */
 export type PairingDiscriminator = 'keyAlgorithm'
 
 /**
  * A rule a service publishes about what may carry what, for a panel that has to
  * offer only the pairings the service allows.
+ *
+ * <p>Mirrors packages/api/src/cloud-spi/types.ts.
  */
 export interface PairingRule {
     /** The metadata member that says what the resource is, such as its algorithm. */
     discriminator: PairingDiscriminator
-    /** What it may carry, by that member's value. */
-    allowed: Readonly<Record<string, readonly string[]>>
+    /**
+     * The pairings, keyed by the discriminator value of the resource that is
+     * carried: `allowed[X]` holds the discriminator values of the resources that
+     * may carry a resource whose discriminator value is `X`. A value the map
+     * does not name may not be carried at all.
+     *
+     * <p>The map is partial on purpose: a value the map does not name is
+     * `undefined` by type as well as by runtime, so a consumer that reads one
+     * is told by the compiler that it may be absent.
+     */
+    allowed: Readonly<Partial<Record<string, readonly string[]>>>
 }
 
 export interface FieldSchema {
@@ -108,6 +121,9 @@ export interface FieldSchema {
     optionsFrom?: string
     /**
      * The published state of a row that makes it an option of this field.
+     *
+     * <p>The value names a member of the row's metadata, and a row is an option
+     * only when that member is the boolean `true`.
      *
      * <p>A field that names another resource of the same service offers every
      * row of that kind by default. A field that may name only some of them says
@@ -148,6 +164,12 @@ export interface ServiceSchema {
      * The pairings the service allows, for a panel that chooses one resource to
      * carry another. At most one rule per discriminator: a consumer that asks
      * for a discriminator takes the first rule that names it.
+     *
+     * <p>The absence of a rule is a rule of its own: a service that publishes
+     * no pairings, a rule for another discriminator, or a discriminator value
+     * the table does not name all mean that nothing may carry the resource. A
+     * panel that reads the absence as "anything goes" offers pairings the
+     * adapter refuses.
      */
     pairings?: PairingRule[]
     notice?: string

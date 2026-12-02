@@ -2,14 +2,14 @@ import {useEffect, useMemo, useRef, useState} from "react";
 import {useMutation} from "@tanstack/react-query";
 import {Check, Copy, Download} from "lucide-react";
 import {exportPaymentCryptographyKey} from "@/api/cloudProxyClient";
-import {namesLabel, namesOf} from "@/lib/displayName";
+import {optionLabelOf} from "@/lib/displayName";
 import {pairingsPublished, wrappingKeysFor} from "@/lib/paymentCryptographyWrapping";
 import {COPY_REFUSED_MESSAGE, useCopyToClipboard} from "@/lib/useCopyToClipboard";
 import type {CloudProvider} from "@/types/cloud";
 import type {CloudResource} from "@/types/resource";
 import type {ServiceSchema} from "@/types/schema";
 
-interface PaymentCryptographyExportSectionProps {
+export interface PaymentCryptographyExportSectionProps {
   cloud: CloudProvider;
   /** The key that was read, when it was read. */
   resource?: CloudResource;
@@ -21,11 +21,11 @@ interface PaymentCryptographyExportSectionProps {
    * and the facet narrowed, and a wrapping key is a key of the account whether
    * the table is showing it or not.
    */
-  resources?: CloudResource[];
+  accountResources?: CloudResource[];
   /** The list of the account's keys is still being read. */
-  resourcesLoading?: boolean;
+  accountResourcesLoading?: boolean;
   /** The list of the account's keys could not be read. */
-  resourcesError?: boolean;
+  accountResourcesError?: boolean;
   /** The service's schema, which publishes the pairings the service allows. */
   schema?: ServiceSchema;
   runtimeReachable: boolean;
@@ -44,9 +44,9 @@ interface PaymentCryptographyExportSectionProps {
 export function PaymentCryptographyExportSection({
   cloud,
   resource,
-  resources,
-  resourcesLoading,
-  resourcesError,
+  accountResources,
+  accountResourcesLoading,
+  accountResourcesError,
   schema,
   runtimeReachable,
   keyUnreadable,
@@ -72,8 +72,8 @@ export function PaymentCryptographyExportSection({
   }, [resourceId]);
 
   const allowed = useMemo(
-    () => (resource ? wrappingKeysFor(resource, resources, schema) : []),
-    [resource, resources, schema],
+    () => (resource ? wrappingKeysFor(resource, accountResources, schema) : []),
+    [resource, accountResources, schema],
   );
 
   const exportMut = useMutation({
@@ -108,6 +108,16 @@ export function PaymentCryptographyExportSection({
   const material =
     exportMut.variables?.resource.id === resourceId ? (exportMut.data?.keyMaterial ?? "") : "";
 
+  // The material leaves the mutation state with the key it was read for: it is
+  // the most secret thing this console holds, so it does not stay in the state
+  // of a key that is no longer on the screen. The reset is held in a ref, so
+  // the effect that calls it is not run again by the mutation's own identity.
+  const resetMaterial = useRef<() => void>(() => {});
+  resetMaterial.current = exportMut.reset;
+  useEffect(() => {
+    resetMaterial.current();
+  }, [resourceId]);
+
   if (!resource) {
     // The key was not read, so nothing is known of the material it leaves
     // under: the console says that rather than speaking about a key it has
@@ -130,7 +140,7 @@ export function PaymentCryptographyExportSection({
     typeof resource.metadata.exportable === "boolean" ? resource.metadata.exportable : null;
 
   return (
-    <section className="inspector-section">
+    <section className="inspector-section" aria-busy={exportMut.isPending}>
       <p className="metric-label">Export</p>
       <p className="muted compact-text">
         The key leaves under a TR-31 block the service wraps with a key of this account.
@@ -156,10 +166,10 @@ export function PaymentCryptographyExportSection({
             <option key={row.id} value={row.id}>
               {/* The name the operator knows the key by leads, because an ARN
                   is not something an operator remembers. */}
-              {namesOf(row).length > 0 ? `${namesLabel(namesOf(row))} · ` : ""}
-              {row.metadata.keyUsage ? `${String(row.metadata.keyUsage)} · ` : ""}
-              {row.metadata.keyAlgorithm ? `${String(row.metadata.keyAlgorithm)} · ` : ""}
-              {row.name}
+              {optionLabelOf(row, [
+                row.metadata.keyUsage ? String(row.metadata.keyUsage) : "",
+                row.metadata.keyAlgorithm ? String(row.metadata.keyAlgorithm) : "",
+              ])}
             </option>
           ))}
         </select>
@@ -182,7 +192,7 @@ export function PaymentCryptographyExportSection({
           }}
         >
           <Download size={12} />
-          Export key
+          {exportMut.isPending ? "Exporting..." : "Export key"}
         </button>
       </div>
       {exportable === false && (
@@ -199,7 +209,7 @@ export function PaymentCryptographyExportSection({
       )}
       {allowed.length === 0 && (
         <p className="muted compact-text">
-          {candidatesSentence(resources, resourcesLoading, resourcesError, schema)}
+          {candidatesSentence(accountResources, accountResourcesLoading, accountResourcesError, schema)}
         </p>
       )}
       {material && (
@@ -211,10 +221,20 @@ export function PaymentCryptographyExportSection({
             value={material}
             aria-label="Exported key material"
           />
+          {exportMut.data?.format && (
+            <p className="muted compact-text">Form: {exportMut.data.format}</p>
+          )}
+          {exportMut.data?.keyCheckValue && (
+            <p className="muted compact-text">Check value: {exportMut.data.keyCheckValue}</p>
+          )}
           <button className="button small" type="button" onClick={() => void copy(material)}>
             {copied ? <Check size={12} /> : <Copy size={12} />}
             Copy material
           </button>
+          <p className="muted compact-text">
+            The material stays in the clipboard until the clipboard is written to
+            again, and it is the most secret thing this console holds.
+          </p>
           <span className="muted compact-text" role="status">
             {copied ? "Copied" : ""}
           </span>
@@ -243,7 +263,7 @@ export function PaymentCryptographyExportSection({
  * that the account holds no key that may carry this one.
  */
 function candidatesSentence(
-  resources: CloudResource[] | undefined,
+  accountResources: CloudResource[] | undefined,
   loading: boolean | undefined,
   failed: boolean | undefined,
   schema: ServiceSchema | undefined,
@@ -251,7 +271,7 @@ function candidatesSentence(
   if (failed) {
     return "The keys of this account could not be read, so it is not known which of them may carry this one.";
   }
-  if (loading || resources === undefined) {
+  if (loading || accountResources === undefined) {
     return "The keys of this account have not been read yet, so it is not known which of them may carry this one.";
   }
   if (!pairingsPublished(schema)) {
