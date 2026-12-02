@@ -1217,6 +1217,7 @@ export function DynamicResourceView({
           resource={inspectedDetail}
           keyUnreadable={resourceDetailQuery.isError && inspectedDetail === undefined}
           runtimeReachable={canUseRuntime}
+          capabilities={resourceCapabilities}
         />
       )}
       {service === "configuration" && cloud === "aws" && (

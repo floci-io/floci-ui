@@ -7,6 +7,7 @@ import {setPaymentCryptographyKeyUsage} from "@/api/cloudProxyClient";
 import {PaymentCryptographyLifecycleSection} from "@/components/PaymentCryptographyLifecycleSection";
 import {DEFAULT_ACCOUNT_ID, setAccountId} from "@/lib/accountStore";
 import type {CloudResource} from "@/types/resource";
+import type {CapabilitySchema, ResourceActionName} from "@/types/schema";
 
 vi.mock("@/api/cloudProxyClient", () => ({
   setPaymentCryptographyKeyUsage: vi.fn(),
@@ -26,9 +27,17 @@ const key: CloudResource = {
   metadata: {enabled: true},
 };
 
+const usageCapability: CapabilitySchema<ResourceActionName> = {
+  name: "setKeyUsage",
+  label: "Enable or disable key",
+  enabled: true,
+  status: "available",
+  runtimeRequired: true,
+};
+
 function renderSection(
   resource: CloudResource | undefined,
-  options: {keyUnreadable?: boolean} = {},
+  options: {keyUnreadable?: boolean; usageCapability?: CapabilitySchema<ResourceActionName> | null} = {},
 ) {
   const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
   const invalidated: unknown[][] = [];
@@ -44,6 +53,7 @@ function renderSection(
         resource={resource}
         keyUnreadable={options.keyUnreadable}
         runtimeReachable={true}
+        usageCapability={options.usageCapability === null ? undefined : (options.usageCapability ?? usageCapability)}
       />
     </QueryClientProvider>,
   );
@@ -127,5 +137,28 @@ describe("the usage of a payment key", () => {
     expect(screen.getByText(/has not been read/)).toBeDefined();
     expect(screen.queryByRole("button", {name: /Disable key/})).toBeNull();
     expect(screen.queryByRole("button", {name: /Enable key/})).toBeNull();
+  });
+
+  it("offers no control when the schema does not advertise key usage", () => {
+    renderSection(key, {usageCapability: null});
+
+    expect(screen.getByText(/The key may be used/)).toBeDefined();
+    expect(screen.queryByRole("button", {name: /Disable key/})).toBeNull();
+    expect(screen.queryByRole("button", {name: /Enable key/})).toBeNull();
+  });
+
+  it("disables the control while the capability is blocked", () => {
+    renderSection(key, {
+      usageCapability: {
+        ...usageCapability,
+        enabled: false,
+        status: "blocked",
+        reason: "Start the selected runtime before using this action.",
+      },
+    });
+
+    const button = screen.getByRole("button", {name: /Disable key/});
+    expect(button).toHaveProperty("disabled", true);
+    expect(button.getAttribute("title")).toBe("Start the selected runtime before using this action.");
   });
 });

@@ -2025,6 +2025,13 @@ describe("DynamicResourceView the usage of a payment key", () => {
     filters: [],
     actions: ["list", "inspect"],
     columns: [{name: "name", label: "Name"}],
+    capabilities: {
+      resourceActions: [
+        "list",
+        "inspect",
+        {name: "setKeyUsage", label: "Enable or disable key", enabled: true, status: "available", runtimeRequired: true},
+      ],
+    },
   };
 
   beforeEach(() => {

@@ -2,9 +2,11 @@ import {useMutation, useQueryClient} from "@tanstack/react-query";
 import {Power, PowerOff} from "lucide-react";
 import {setPaymentCryptographyKeyUsage} from "@/api/cloudProxyClient";
 import {getAccountId} from "@/lib/accountStore";
+import {capabilityEnabled} from "@/lib/capabilities";
 import {getRegion} from "@/lib/regionStore";
 import type {CloudProvider} from "@/types/cloud";
 import type {CloudResource} from "@/types/resource";
+import type {CapabilitySchema, ResourceActionName} from "@/types/schema";
 
 interface PaymentCryptographyLifecycleSectionProps {
   cloud: CloudProvider;
@@ -13,6 +15,8 @@ interface PaymentCryptographyLifecycleSectionProps {
   /** The key itself could not be read, so nothing is known of its usage. */
   keyUnreadable?: boolean;
   runtimeReachable: boolean;
+  /** The schema's setKeyUsage capability; without it the control is not offered. */
+  usageCapability?: CapabilitySchema<ResourceActionName>;
 }
 
 /**
@@ -26,12 +30,18 @@ export function PaymentCryptographyLifecycleSection({
   resource,
   keyUnreadable,
   runtimeReachable,
+  usageCapability,
 }: PaymentCryptographyLifecycleSectionProps) {
   return (
     <section className="inspector-section">
       <p className="metric-label">Usage</p>
       {resource ? (
-        <KeyUsage cloud={cloud} resource={resource} runtimeReachable={runtimeReachable} />
+        <KeyUsage
+          cloud={cloud}
+          resource={resource}
+          runtimeReachable={runtimeReachable}
+          usageCapability={usageCapability}
+        />
       ) : (
         <p className="muted compact-text">
           {keyUnreadable
@@ -53,10 +63,12 @@ function KeyUsage({
   cloud,
   resource,
   runtimeReachable,
+  usageCapability,
 }: {
   cloud: CloudProvider;
   resource: CloudResource;
   runtimeReachable: boolean;
+  usageCapability?: CapabilitySchema<ResourceActionName>;
 }) {
   const queryClient = useQueryClient();
   // Captured now: an account or region switch while the request is in flight
@@ -91,11 +103,12 @@ function KeyUsage({
   return (
     <>
       <p className="muted compact-text">{usageSentence(enabled)}</p>
-      {enabled !== null && (
+      {enabled !== null && usageCapability && (
         <button
           className="button small"
           type="button"
-          disabled={!runtimeReachable || toggle.isPending}
+          title={usageCapability.reason}
+          disabled={!runtimeReachable || !capabilityEnabled(usageCapability) || toggle.isPending}
           onClick={() => toggle.mutate(!enabled)}
         >
           {enabled ? <PowerOff size={12} /> : <Power size={12} />}

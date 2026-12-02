@@ -17,6 +17,7 @@ export type ResourceActionName =
     | 'stop'
     | 'reboot'
     | 'updateTags'
+    | 'setKeyUsage'
     | 'sendMessage'
     | 'receiveMessages'
     | 'deleteMessage'

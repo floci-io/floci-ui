@@ -22,6 +22,7 @@ const actionLabels: Record<CapabilityActionName, string> = {
     stop: 'Stop',
     reboot: 'Reboot',
     updateTags: 'Edit tags',
+    setKeyUsage: 'Enable or disable key',
     listSnapshots: 'List DB snapshots',
     createSnapshot: 'Create DB snapshot',
     listNodegroups: 'List nodegroups',

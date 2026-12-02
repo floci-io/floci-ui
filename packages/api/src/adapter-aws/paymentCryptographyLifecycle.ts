@@ -9,11 +9,11 @@ import {StartKeyUsageCommand, StopKeyUsageCommand, type PaymentCryptographyClien
  */
 export async function setKeyUsage(
     client: PaymentCryptographyClient,
-    keyArn: string,
+    keyIdentifier: string,
     enabled: boolean,
 ): Promise<void> {
     const command = enabled
-        ? new StartKeyUsageCommand({KeyIdentifier: keyArn})
-        : new StopKeyUsageCommand({KeyIdentifier: keyArn})
+        ? new StartKeyUsageCommand({KeyIdentifier: keyIdentifier})
+        : new StopKeyUsageCommand({KeyIdentifier: keyIdentifier})
     await client.send(command)
 }

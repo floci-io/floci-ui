@@ -33,7 +33,7 @@ const key: CloudResource = {
 
 describe("the panels of a payment key", () => {
   it("shows the certificate of a payment key", () => {
-    renderPanel({resource: key, cloud: "aws", runtimeReachable: true});
+    renderPanel({resource: key, cloud: "aws", runtimeReachable: true, capabilities: []});
 
     expect(screen.getByLabelText("Public key certificate")).toBeDefined();
   });
@@ -50,6 +50,7 @@ describe("the panels of a payment key", () => {
       },
       cloud: "aws",
       runtimeReachable: true,
+      capabilities: [],
     });
 
     expect(screen.getByLabelText("Public key certificate")).toBeDefined();
@@ -60,14 +61,14 @@ describe("the panels of a payment key", () => {
   });
 
   it("shows nothing for a resource that is not a payment key", () => {
-    renderPanel({resource: {...key, type: "alias"}, cloud: "aws", runtimeReachable: true});
+    renderPanel({resource: {...key, type: "alias"}, cloud: "aws", runtimeReachable: true, capabilities: []});
 
     expect(screen.queryByLabelText("Public key certificate")).toBeNull();
     expect(screen.queryByText(/Public Key Certificate/)).toBeNull();
   });
 
   it("shows nothing of the certificate while the key has not been read", () => {
-    renderPanel({cloud: "aws", runtimeReachable: true});
+    renderPanel({cloud: "aws", runtimeReachable: true, capabilities: []});
 
     // The certificate is part of the key's detail, and the detail has not been
     // read, so the panel says nothing of it.
@@ -85,7 +86,7 @@ describe("the panels of a payment key", () => {
   });
 
   it("says so when the key could not be read", () => {
-    renderPanel({keyUnreadable: true, cloud: "aws", runtimeReachable: true});
+    renderPanel({keyUnreadable: true, cloud: "aws", runtimeReachable: true, capabilities: []});
 
     // The key could not be read, so nothing is known of its certificate, and
     // the panel says that rather than staying silent.
@@ -108,6 +109,7 @@ describe("the panels of a payment key", () => {
       keyUnreadable: true,
       cloud: "aws",
       runtimeReachable: true,
+      capabilities: [],
     });
 
     // The key was read, so the four sections speak of it: the certificate it
