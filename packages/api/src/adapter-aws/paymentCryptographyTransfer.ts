@@ -4,7 +4,7 @@ import {
     type PaymentCryptographyClient,
 } from '@aws-sdk/client-payment-cryptography'
 import {RuntimeError, ValidationError} from '../cloud-spi/errors'
-import type {ExportedKeyMaterial} from '../cloud-spi/types'
+import type {ExportedKeyMaterial, ExportedKeyMaterialFormat} from '../cloud-spi/types'
 
 export type {ExportedKeyMaterial}
 
@@ -32,7 +32,7 @@ const BLOCK_PATTERN = /^[0-9A-Fa-f]{2}[0-9A-Za-z]*$/
  * whitespace is taken off here rather than refused there. What is left has to
  * be a block, so a slip of the keyboard is refused as one.
  */
-export function canonicalBlock(block: string): string {
+function canonicalBlock(block: string): string {
     const canonical = stripWhitespace(block)
     if (!canonical) throw new ValidationError('the wrapped key block is empty')
     if (!BLOCK_PATTERN.test(canonical)) {
@@ -49,7 +49,7 @@ export function canonicalBlock(block: string): string {
  * <p>Both halves of the exchange take it off, so the material the console
  * shows is the material its own import form takes.
  */
-export function stripWhitespace(block: string): string {
+function stripWhitespace(block: string): string {
     return block.replace(/\s+/g, '')
 }
 
@@ -85,14 +85,14 @@ export async function exportKeyTr31(
     if (!BLOCK_PATTERN.test(material)) {
         throw new RuntimeError('Payment Cryptography returned material that is not a TR-31 key block')
     }
-    // The service publishes the form the material is in, and the payment
-    // cryptography service publishes a block and not a cryptogram, so a form
-    // that is not one of the two is not published to the console.
-    const format = wrapped?.WrappedKeyMaterialFormat
+    // The request asked for a TR-31 block, so the material is in that form
+    // whether or not the service says so.
+    const format: ExportedKeyMaterialFormat = 'TR31_KEY_BLOCK'
     return {
         keyMaterial: material,
-        format: format === 'TR31_KEY_BLOCK' || format === 'TR34_KEY_BLOCK' ? format : null,
-        wrappingKeyArn: wrapped?.WrappingKeyArn ?? null,
+        format,
+        // The wrapping key is known: it is the one that was asked for.
+        wrappingKeyArn: wrapped?.WrappingKeyArn ?? wrappingKeyArn,
         keyCheckValue: wrapped?.KeyCheckValue ?? null,
     }
 }

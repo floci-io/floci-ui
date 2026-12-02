@@ -16,7 +16,8 @@ import { DynamicFormRenderer } from "@/components/DynamicFormRenderer";
 import { ResourceInspector } from "@/components/ResourceInspector";
 import { ResourceTable } from "@/components/ResourceTable";
 import { StorageObjectBrowser } from "@/components/StorageObjectBrowser";
-import { displayNameOf, optionLabelOf} from "@/lib/displayName";
+import { displayNameOf, optionLabelOf } from "@/lib/displayName";
+import { pairingsPublished } from "@/lib/paymentCryptographyWrapping";
 import { getPath } from "@/lib/resourcePath";
 import { deleteWaves } from "@/lib/deleteOrder";
 import {
@@ -209,7 +210,7 @@ export function DynamicResourceView({
       // pairings a panel offers the choices of: both are the schema's rules,
       // not this view's. The two are one condition, so neither of them reads
       // the account's list while the runtime is unreachable.
-      (namesAnotherResource(schemaQuery.data) || publishesPairings(schemaQuery.data)),
+      (namesAnotherResource(schemaQuery.data) || pairingsPublished(schemaQuery.data)),
   });
   // The choices of a field that names another resource come from a request of
   // their own, and a failed one leaves the field empty: an account with no keys
@@ -1224,7 +1225,7 @@ export function DynamicResourceView({
           resource={inspectedDetail}
           keyUnreadable={resourceDetailQuery.isError && inspectedDetail === undefined}
           accountResources={optionRowsQuery.data}
-          accountResourcesLoading={optionRowsQuery.isFetching}
+          accountResourcesLoading={optionRowsQuery.isLoading}
           accountResourcesError={optionRowsQuery.isError}
           schema={schema}
           runtimeReachable={canUseRuntime}
@@ -1452,17 +1453,6 @@ const AWS_GLOBAL_SERVICES: ReadonlySet<CloudServiceType> = new Set<CloudServiceT
 
 function namesAnotherResource(schema: ServiceSchema | undefined): boolean {
   return Boolean(schema?.fields?.some((field) => field.optionsFrom));
-}
-
-/**
- * Whether the service publishes the pairings a panel offers the choices of.
- *
- * <p>A panel that offers the keys a key may leave under needs the account's
- * own list, and the service says it publishes such a panel by publishing the
- * pairings, so the rule is the schema's and not this view's.
- */
-function publishesPairings(schema: ServiceSchema | undefined): boolean {
-  return Boolean(schema?.pairings && schema.pairings.length > 0);
 }
 
 /**

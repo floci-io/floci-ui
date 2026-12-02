@@ -84,7 +84,9 @@ const ACTION_VERBS = new Set([
     'usage',
     'policy',
     'replication',
-    // The export reads the material out of the key, so the key is not changed.
+    // The export reads the material out of the key. Without it here, the
+    // segment would read as a child being created and the row would be
+    // recorded as a creation.
     'export',
 ])
 

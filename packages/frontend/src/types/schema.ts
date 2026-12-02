@@ -67,6 +67,9 @@ export interface FieldCondition {
  */
 export type PairingDiscriminator = 'keyAlgorithm'
 
+/** The discriminator the console reads its pairing rules under. */
+export const PAIRING_DISCRIMINATOR: PairingDiscriminator = 'keyAlgorithm'
+
 /**
  * A rule a service publishes about what may carry what, for a panel that has to
  * offer only the pairings the service allows.
@@ -123,7 +126,11 @@ export interface FieldSchema {
      * The published state of a row that makes it an option of this field.
      *
      * <p>The value names a member of the row's metadata, and a row is an option
-     * only when that member is the boolean `true`.
+     * only when that member is the boolean `true`: a state published as a word
+     * would leave the field with no options and no error.
+     *
+     * <p>The console resolves the options of the fields of the create form, so
+     * a filter or an update field that names this member has no effect.
      *
      * <p>A field that names another resource of the same service offers every
      * row of that kind by default. A field that may name only some of them says
@@ -174,11 +181,11 @@ export interface ServiceSchema {
      * carry another. At most one rule per discriminator: a consumer that asks
      * for a discriminator takes the first rule that names it.
      *
-     * <p>The absence of a rule is a rule of its own: a service that publishes
-     * no pairings, a rule for another discriminator, or a discriminator value
-     * the table does not name all mean that nothing may carry the resource. A
-     * panel that reads the absence as "anything goes" offers pairings the
-     * adapter refuses.
+     * <p>The absence of a rule is a rule of its own, and the three states are
+     * told apart: a service that publishes no pairings, a rule for another
+     * discriminator, and a discriminator value the table does not name are
+     * three different answers. A panel that reads the absence as "anything
+     * goes" offers pairings the adapter refuses.
      */
     pairings?: PairingRule[]
     notice?: string

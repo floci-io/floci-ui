@@ -1,4 +1,7 @@
-import {PaymentCryptographyCertificateSection} from "@/components/PaymentCryptographyCertificateSection";
+import {
+  PaymentCryptographyCertificateSection,
+  type PaymentCryptographyCertificateSectionProps,
+} from "@/components/PaymentCryptographyCertificateSection";
 import {
   PaymentCryptographyExportSection,
   type PaymentCryptographyExportSectionProps,
@@ -16,9 +19,11 @@ import type {CapabilitySchema, ResourceActionName} from "@/types/schema";
  * section it hands the account's keys to, and the capability the key's usage
  * is offered under.
  */
-export type PaymentCryptographyPanelProps = PaymentCryptographyExportSectionProps & {
+export interface PaymentCryptographyPanelProps
+  extends PaymentCryptographyCertificateSectionProps,
+    PaymentCryptographyExportSectionProps {
   capabilities: Array<CapabilitySchema<ResourceActionName>>;
-};
+}
 
 /**
  * The panels a payment key has of its own.

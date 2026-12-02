@@ -8,6 +8,7 @@
  */
 
 import type {CloudResource} from "@/types/resource";
+import {PAIRING_DISCRIMINATOR} from "@/types/schema";
 import type {PairingRule, ServiceSchema} from "@/types/schema";
 
 /**
@@ -53,7 +54,7 @@ function allowedMatrix(
   const pairings = schema?.pairings;
   if (!Array.isArray(pairings)) return undefined;
   const rule: PairingRule | undefined = pairings.find(
-    (each) => Boolean(each) && each.discriminator === "keyAlgorithm",
+    (each) => Boolean(each) && each.discriminator === PAIRING_DISCRIMINATOR,
   );
   if (!rule) return undefined;
   const allowed = rule.allowed;

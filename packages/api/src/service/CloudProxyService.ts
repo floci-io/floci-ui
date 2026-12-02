@@ -408,7 +408,6 @@ export class CloudProxyService {
             throw new NotSupportedError(refusal)
         }
         await set.call(adapter, id, input)
-
     }
 
     /**
@@ -426,7 +425,7 @@ export class CloudProxyService {
         // The route that reaches the export is registered for every cloud and
         // service, so the service is named here rather than taken from the
         // request: an adapter that grows a method of the same name for another
-        // purpose must not be written to with a payment setting.
+        // purpose must not be written to with an export.
         if (service !== 'paymentcryptography') {
             throw new NotSupportedError(`Exporting a key is not supported for ${cloud}/${service}`)
         }
@@ -435,6 +434,12 @@ export class CloudProxyService {
         // The body is what the caller sent, which is not checked before it
         // reaches here, so the value is checked here: the adapter is handed the
         // string the contract says it is handed.
+        // A value that was sent and is not a string is a wrongly typed one, and
+        // a value that is not there is a missing one: the two are told apart,
+        // so the reader is sent to the right place.
+        if (input.wrappingKeyArn !== undefined && typeof input.wrappingKeyArn !== 'string') {
+            throw new ValidationError('wrappingKeyArn must be a string')
+        }
         const wrappingKeyArn = typeof input.wrappingKeyArn === 'string' ? input.wrappingKeyArn.trim() : ''
         if (!wrappingKeyArn) throw new ValidationError('wrappingKeyArn is required')
         return exporter(id, {wrappingKeyArn})

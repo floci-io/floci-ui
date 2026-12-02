@@ -356,7 +356,11 @@ export async function invokeCloudResource(
   return res.data;
 }
 
-/** The material a payment cryptography key leaves under. */
+/**
+ * The material a payment cryptography key leaves under.
+ *
+ * <p>Mirrors packages/api/src/cloud-spi/types.ts.
+ */
 export interface ExportedPaymentCryptographyKey {
   keyMaterial: string;
   /** The form the material is in, as the reference names it. */

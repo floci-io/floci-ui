@@ -120,12 +120,7 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
         // a read that fails fails the list. When it does not, they only name
         // the keys, and a read that fails leaves the names unknown and the keys
         // standing.
-        const aliasRows = kinds.includes('aliases')
-        // When the list holds alias rows, the aliases are what the list is, so
-        // a read that fails fails the list. When it does not, they only name
-        // the keys, and a read that fails leaves the names unknown and the keys
-        // standing.
-        const read = aliasRows
+        const read = kinds.includes('aliases')
             ? {aliases: await this.listAliases(), unavailable: false}
             : await this.aliasesOfAccount()
         const aliases = read.aliases
@@ -274,7 +269,7 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
         }
         // The form names a resource, and the resource id carries its kind, so the
         // prefix is taken off before the runtime is asked about it.
-        const wrappingKeyArn = targetKeyArn(input?.wrappingKeyArn, 'wrappingKeyArn')
+        const wrappingKeyArn = targetKeyArn(input.wrappingKeyArn, 'wrappingKeyArn')
 
         const carried = await this.describe(identifier)
         if (!carried) throw new ValidationError(`the key ${identifier} is not there`)
@@ -1152,8 +1147,7 @@ function filterBySearch(resources: CloudResource[], search?: string): CloudResou
         if (resource.name.toLowerCase().includes(normalized) || usage.includes(normalized)) return true
         // A key is known by the name it was given, so the search finds it by
         // that name and not only by its ARN.
-        const names = resource.metadata.names
-        if (!Array.isArray(names)) return false
+        const names: unknown[] = Array.isArray(resource.metadata.names) ? resource.metadata.names : []
         return names.some((each) => typeof each === 'string' && each.toLowerCase().includes(normalized))
     })
 }
