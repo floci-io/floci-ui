@@ -1204,18 +1204,21 @@ export function DynamicResourceView({
       )}
       {service === "paymentcryptography" && isPaymentKey(activeSelected) && (
         // The certificate of a payment key, whether the key may be used, the
-        // policy that lets another account use it and the Regions it is
-        // replicated to are part of the key's detail, and the table's row
-        // carries none of them, so the panel shows the detail and never the
-        // row: it would speak about a key it has not read. A detail that was
-        // never read leaves them unknown, and the panel says so rather than
-        // staying silent. A later refetch that failed keeps the detail that was
-        // read, so the flag is scoped to a key that has never been read at all.
+        // policy that lets another account use it, the Regions it is
+        // replicated to and the material it leaves under are part of the key's
+        // detail, and the table's row carries none of them, so the panel shows
+        // the detail and never the row: it would speak about a key it has not
+        // read. A detail that was never read leaves them unknown, and the panel
+        // says so rather than staying silent. A later refetch that failed keeps
+        // the detail that was read, so the flag is scoped to a key that has
+        // never been read at all.
         <PaymentCryptographyPanel
           key={activeSelected.id}
           cloud={cloud}
           resource={inspectedDetail}
           keyUnreadable={resourceDetailQuery.isError && inspectedDetail === undefined}
+          resources={optionRowsQuery.data}
+          schema={schema}
           runtimeReachable={canUseRuntime}
           capabilities={resourceCapabilities}
         />

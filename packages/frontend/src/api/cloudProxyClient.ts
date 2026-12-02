@@ -350,6 +350,15 @@ export async function invokeCloudResource(
   return res.data;
 }
 
+/** The material a payment cryptography key leaves under. */
+export interface ExportedPaymentCryptographyKey {
+  keyMaterial: string;
+  format: string | null;
+  wrappingKeyArn: string | null;
+  keyCheckValue: string | null;
+}
+
+/** The usage of a payment cryptography key, set. */
 export async function setPaymentCryptographyKeyUsage(
   cloud: CloudProvider,
   service: CloudServiceType,
@@ -404,6 +413,22 @@ export async function setPaymentCryptographyKeyPolicy(
     requestOptions(cloud, service, { signal, body }),
     { cloud, service, id },
   );
+}
+
+/** The material a key leaves under, wrapped by a key the account holds. */
+export async function exportPaymentCryptographyKey(
+  cloud: CloudProvider,
+  service: CloudServiceType,
+  id: string,
+  body: { wrappingKeyArn: string },
+  signal?: AbortSignal,
+): Promise<ExportedPaymentCryptographyKey> {
+  const res = await apiClient.call<ExportedPaymentCryptographyKey, { wrappingKeyArn: string }>(
+    apiEndpointKeys.clouds.resources.exportKey,
+    requestOptions(cloud, service, { signal, body }),
+    { cloud, service, id },
+  );
+  return res.data;
 }
 
 export async function encryptKmsResource(

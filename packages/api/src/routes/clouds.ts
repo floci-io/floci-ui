@@ -1163,6 +1163,18 @@ export function createCloudRoutes(
         })
     })
 
+    app.post('/:cloud/services/:service/resources/:id/export', async (c) => {
+        const cloud = c.req.param('cloud') as CloudProvider
+        const serviceType = c.req.param('service') as CloudServiceType
+        if (!isCloudProvider(cloud) || !isServiceType(serviceType)) throw new NotFoundError('Unknown cloud or service')
+
+        return withRuntime(c, async () => {
+            const input = await jsonBody<{wrappingKeyArn: string}>(c)
+            const material = await svc(c).exportPaymentCryptographyKey(cloud, serviceType, c.req.param('id'), input)
+            return c.json(material, 200)
+        })
+    })
+
     app.post('/:cloud/services/:service/resources/:id/usage', async (c) => {
         const cloud = c.req.param('cloud') as CloudProvider
         const serviceType = c.req.param('service') as CloudServiceType

@@ -84,6 +84,7 @@ const ACTION_VERBS = new Set([
     'usage',
     'policy',
     'replication',
+    'export',
 ])
 
 const CLOUD_PROVIDERS = new Set(['aws', 'azure', 'gcp', 'oci'])

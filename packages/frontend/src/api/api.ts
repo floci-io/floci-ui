@@ -25,6 +25,7 @@ export const apiEndpointKeys = {
       usage: "clouds.services.resources.usage",
       policy: "clouds.services.resources.policy",
       replication: "clouds.services.resources.replication",
+      exportKey: "clouds.services.resources.exportKey",
       delete: "clouds.services.resources.delete",
       invoke: "clouds.services.resources.invoke",
       encrypt: "clouds.services.resources.encrypt",
