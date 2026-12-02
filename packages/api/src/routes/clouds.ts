@@ -83,8 +83,8 @@ export const EMPTY_BUCKET_IDLE_TIMEOUT_SECONDS = 150
 /**
  * The Regions of a payment key are changed with a read of the key and a
  * command for the Regions that go and one for the ones that come, so the
- * route can take three round trips. The console waits 60 seconds for it, and
- * the connection is given longer than that, so a change that outlives Bun's
+ * route can take three round trips. The connection is held for 120 seconds,
+ * and the console waits 180 seconds for it, so a change that outlives Bun's
  * idle default is not dropped after it has been applied.
  */
 export const REPLICATION_IDLE_TIMEOUT_SECONDS = 120
