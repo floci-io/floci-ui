@@ -1,4 +1,4 @@
-import {afterEach, describe, expect, test} from 'bun:test'
+import {afterEach, beforeEach, describe, expect, test} from 'bun:test'
 import {AzureRegistryAdapter} from './AzureRegistryAdapter'
 import {AzureRestRuntimeClient} from '../azure'
 import {ValidationError} from '../cloud-spi/errors'
@@ -7,8 +7,17 @@ const originalFetch = globalThis.fetch
 const ENDPOINT = 'http://localhost:4577'
 const SUB = '00000000-0000-0000-0000-000000000001'
 
+const originalLocation = process.env.FLOCI_AZURE_LOCATION
+
+// Creates default to FLOCI_AZURE_LOCATION, so a developer's own setting must not leak into the expectations.
+beforeEach(() => {
+    delete process.env.FLOCI_AZURE_LOCATION
+})
+
 afterEach(() => {
     globalThis.fetch = originalFetch
+    if (originalLocation === undefined) delete process.env.FLOCI_AZURE_LOCATION
+    else process.env.FLOCI_AZURE_LOCATION = originalLocation
 })
 
 function adapter(): AzureRegistryAdapter {
@@ -146,16 +155,10 @@ describe('AzureRegistryAdapter', () => {
         ['westus2', 'westus2'],
         ['centralindia', 'eastus'],
     ])('create defaults to the console location %s, or eastus when Container Registry does not offer it', async (configured, expected) => {
-        const original = process.env.FLOCI_AZURE_LOCATION
         process.env.FLOCI_AZURE_LOCATION = configured
-        try {
-            const calls = stub({registries: [registry()]})
-            await adapter().create({values: {name: 'demoreg', resourceGroup: 'rg-acr'}})
-            expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({location: expected})
-        } finally {
-            if (original === undefined) delete process.env.FLOCI_AZURE_LOCATION
-            else process.env.FLOCI_AZURE_LOCATION = original
-        }
+        const calls = stub({registries: [registry()]})
+        await adapter().create({values: {name: 'demoreg', resourceGroup: 'rg-acr'}})
+        expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({location: expected})
     })
 
     test('a taken name surfaces the runtime message as a validation error and creates nothing', async () => {

@@ -1,4 +1,4 @@
-import {afterEach, describe, expect, test} from 'bun:test'
+import {afterEach, beforeEach, describe, expect, test} from 'bun:test'
 import {AzureCacheAdapter} from './AzureCacheAdapter'
 import {AzureRestRuntimeClient} from '../azure'
 import {RuntimeError, ValidationError} from '../cloud-spi/errors'
@@ -9,8 +9,17 @@ const SUB = '00000000-0000-0000-0000-000000000001'
 const PRIMARY = 'primary-secret-key'
 const SECONDARY = 'secondary-secret-key'
 
+const originalLocation = process.env.FLOCI_AZURE_LOCATION
+
+// Creates default to FLOCI_AZURE_LOCATION, so a developer's own setting must not leak into the expectations.
+beforeEach(() => {
+    delete process.env.FLOCI_AZURE_LOCATION
+})
+
 afterEach(() => {
     globalThis.fetch = originalFetch
+    if (originalLocation === undefined) delete process.env.FLOCI_AZURE_LOCATION
+    else process.env.FLOCI_AZURE_LOCATION = originalLocation
 })
 
 function adapter(): AzureCacheAdapter {
@@ -183,16 +192,10 @@ describe('AzureCacheAdapter', () => {
         ['westus2', 'westus2'],
         ['centralindia', 'eastus'],
     ])('create defaults to the console location %s, or eastus when Azure Cache for Redis does not offer it', async (configured, expected) => {
-        const original = process.env.FLOCI_AZURE_LOCATION
         process.env.FLOCI_AZURE_LOCATION = configured
-        try {
-            const calls = stub({caches: [cache()]})
-            await adapter().create({values: {name: 'demo-cache', resourceGroup: 'rg-redis'}})
-            expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({location: expected})
-        } finally {
-            if (original === undefined) delete process.env.FLOCI_AZURE_LOCATION
-            else process.env.FLOCI_AZURE_LOCATION = original
-        }
+        const calls = stub({caches: [cache()]})
+        await adapter().create({values: {name: 'demo-cache', resourceGroup: 'rg-redis'}})
+        expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({location: expected})
     })
 
     test('create rejects an unknown sku and location', async () => {
