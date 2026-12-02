@@ -74,9 +74,12 @@ jobs:
           mv packages/frontend/dist public
 
       # ── Cross-compile the API binary for each arch (no QEMU needed) ────────
+      # An exact bun version, kept in step with ci.yml and integration.yml: the compiler and its
+      # embedded runtime are most of the API binary, so a floating version would make a size
+      # change between releases impossible to attribute to dependencies or to the compiler.
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: '1'
+          bun-version: '1.4.5'
 
       - name: Compile API binaries
         working-directory: packages/api
@@ -86,6 +89,19 @@ jobs:
             src/index.ts --outfile "$GITHUB_WORKSPACE/native/amd64/server"
           bun build --compile --minify --target=bun-linux-arm64-musl \
             src/index.ts --outfile "$GITHUB_WORKSPACE/native/arm64/server"
+
+      - name: Record API binary sizes
+        run: |
+          {
+            echo "### API binary sizes (bun $(bun --version))"
+            echo ""
+            echo "| Binary | Bytes | MiB |"
+            echo "| --- | ---: | ---: |"
+            for bin in native/*/server; do
+              bytes=$(stat -c %s "$bin")
+              echo "| \`$bin\` | $bytes | $(awk -v b="$bytes" 'BEGIN { printf "%.2f", b / 1048576 }') |"
+            done
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       # ── Package the prebuilt artifacts into a multi-arch image ─────────────
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0

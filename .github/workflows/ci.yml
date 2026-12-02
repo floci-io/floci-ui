@@ -67,7 +67,7 @@ jobs:
       # ── API toolchain (bun) — needed for tests and type-check ──────────────
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: '1'
+          bun-version: '1.4.5'
 
       - name: Install API dependencies
         working-directory: packages/api
