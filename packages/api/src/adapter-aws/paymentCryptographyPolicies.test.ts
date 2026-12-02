@@ -291,10 +291,10 @@ describe('the policy of a payment key', () => {
 
         await adapter.get(KEY_ID)
 
-        // The tags, the certificate and the policy depend on none of each other,
-        // so they are asked together: reading one key costs one round trip and
-        // not three.
-        expect(peak).toBe(3)
+        // The tags, the certificate, the policy and the names depend on none of
+        // each other, so they are asked together: reading one key costs one
+        // round trip and not four.
+        expect(peak).toBe(4)
     })
 
     test('a key that holds no policy is a policy that is already gone', async () => {

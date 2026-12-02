@@ -57,7 +57,6 @@ import type {
     CloudResource,
     CloudServiceAdapter,
     CreateResourceInput,
-    ExportedKeyMaterial,
     ResourceQuery,
     ServiceSchema,
 } from '../cloud-spi/types'
@@ -170,20 +169,13 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
         // to, because the service takes an ARN and a key may have been asked
         // for by an alias or a short id.
         const arn = key.KeyArn ?? identifier
-<<<<<<< HEAD
-        const [tags, certificate, policy] = await Promise.all([
+        const [tags, certificate, policy, aliases] = await Promise.all([
             this.getTags(arn),
             this.publicKeyCertificate(arn, key),
             getKeyPolicy(this.client, arn),
-        ])
-        return toResource(key, tags, certificate, policy)
-=======
-        const [tags, certificate, aliases] = await Promise.all([
-            this.getTags(arn),
-            this.publicKeyCertificate(arn, key),
             this.aliasesOf(arn),
         ])
-        const resource = toResource(key, tags, certificate)
+        const resource = toResource(key, tags, certificate, policy)
         // The key carries the names it was given here as well as in the list, so
         // the two never disagree about what a key is called. The names are the
         // aliases that name this key, so the ones that name another key are
@@ -227,7 +219,6 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
         } catch {
             return []
         }
->>>>>>> b351b1a (fix(paymentcryptography): a key is found and named by the name it was given)
     }
 
     async create(input: CreateResourceInput): Promise<CloudResource> {

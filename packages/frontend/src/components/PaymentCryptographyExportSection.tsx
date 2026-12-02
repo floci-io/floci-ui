@@ -108,10 +108,11 @@ export function PaymentCryptographyExportSection({
   const material =
     exportMut.variables?.resource.id === resourceId ? (exportMut.data?.keyMaterial ?? "") : "";
 
-  if (keyUnreadable) {
+  if (!resource) {
     // The key was not read, so nothing is known of the material it leaves
     // under: the console says that rather than speaking about a key it has
-    // not read.
+    // not read. A key that was read is spoken of, whatever else was said.
+    if (!keyUnreadable) return null;
     return (
       <section className="inspector-section">
         <p className="metric-label">Export</p>
@@ -121,7 +122,6 @@ export function PaymentCryptographyExportSection({
       </section>
     );
   }
-  if (!resource) return null;
 
   // The API publishes whether the key may leave. A key it said nothing about is
   // neither able to leave nor unable to, so the console does not work the state
