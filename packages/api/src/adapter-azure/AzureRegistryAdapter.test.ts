@@ -142,6 +142,22 @@ describe('AzureRegistryAdapter', () => {
         })
     })
 
+    test.each([
+        ['westus2', 'westus2'],
+        ['centralindia', 'eastus'],
+    ])('create defaults to the console location %s, or eastus when Container Registry does not offer it', async (configured, expected) => {
+        const original = process.env.FLOCI_AZURE_LOCATION
+        process.env.FLOCI_AZURE_LOCATION = configured
+        try {
+            const calls = stub({registries: [registry()]})
+            await adapter().create({values: {name: 'demoreg', resourceGroup: 'rg-acr'}})
+            expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({location: expected})
+        } finally {
+            if (original === undefined) delete process.env.FLOCI_AZURE_LOCATION
+            else process.env.FLOCI_AZURE_LOCATION = original
+        }
+    })
+
     test('a taken name surfaces the runtime message as a validation error and creates nothing', async () => {
         const calls = stub({taken: true})
         const attempt = adapter().create({values: {name: 'demoreg', resourceGroup: 'rg-acr'}})

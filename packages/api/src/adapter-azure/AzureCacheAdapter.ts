@@ -1,4 +1,4 @@
-import {azure, type AzureRuntimeClient} from '../azure'
+import {azure, azureLocationIn, type AzureRuntimeClient} from '../azure'
 import {
     azureCacheSchema,
     REDIS_CACHE_NAME_MESSAGE,
@@ -91,7 +91,7 @@ export class AzureCacheAdapter implements CloudServiceAdapter {
             throw new ValidationError(`name is invalid. ${REDIS_CACHE_NAME_MESSAGE}`)
         }
         const sku = optionalOneOf(input.values.sku, REDIS_SKUS, 'sku') ?? 'Basic'
-        const location = optionalOneOf(input.values.location, REDIS_LOCATIONS, 'location') ?? 'eastus'
+        const location = optionalOneOf(input.values.location, REDIS_LOCATIONS, 'location') ?? azureLocationIn(REDIS_LOCATIONS)
         const resourceGroup = await this.resolveResourceGroup(requiredString(input.values.resourceGroup, 'resourceGroup'))
 
         await this.assertNameAvailable(name)
