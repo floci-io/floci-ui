@@ -353,6 +353,28 @@ export class CloudProxyService {
     }
 
     /**
+     * The Regions a key is replicated to.
+     *
+     * <p>Only the payment cryptography service has this, so the adapter's own
+     * method answers it.
+     */
+    async setPaymentCryptographyKeyReplication(
+        cloud: CloudProvider,
+        service: CloudServiceType,
+        id: string,
+        input: Record<string, unknown>,
+    ): Promise<void> {
+        await this.setKeySetting(
+            cloud,
+            service,
+            'setReplication',
+            id,
+            input,
+            `Setting a key replication is not supported for ${cloud}/${service}`,
+        )
+    }
+
+    /**
      * A setting of a key, handed to the adapter that owns it.
      *
      * <p>Only the payment cryptography service has these settings, so the
@@ -363,11 +385,14 @@ export class CloudProxyService {
      * that reaches this is registered for every cloud and service, and an
      * adapter that grows a method of the same name for another purpose must not
      * be written to with a payment setting.
+     *
+     * <p>The verbs are declared on the adapter, so the call is checked against
+     * what the adapter says it has.
      */
     private async setKeySetting(
         cloud: CloudProvider,
         service: CloudServiceType,
-        method: 'setUsage' | 'setPolicy',
+        method: 'setUsage' | 'setReplication' | 'setPolicy',
         id: string,
         input: Record<string, unknown>,
         refusal: string,
@@ -376,15 +401,11 @@ export class CloudProxyService {
             throw new NotSupportedError(refusal)
         }
         const adapter = this.requireAdapter(cloud, 'paymentcryptography')
-        const setter = adapter as {
-            setUsage?: (id: string, input: Record<string, unknown>) => Promise<void>
-            setPolicy?: (id: string, input: Record<string, unknown>) => Promise<void>
-        }
-        const set = setter[method]
+        const set = adapter[method]
         if (typeof set !== 'function') {
             throw new NotSupportedError(refusal)
         }
-        await set.call(setter, id, input)
+        await set.call(adapter, id, input)
     }
 
     async encryptKms(cloud: CloudProvider, keyId: string, input: KmsEncryptInput): Promise<KmsEncryptResult> {

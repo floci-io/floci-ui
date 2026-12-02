@@ -92,13 +92,13 @@ describe('the settings of a payment key', () => {
         ).rejects.toThrow('Setting a key policy is not supported for aws/paymentcryptography')
     })
 
-    test('the two settings are dispatched in one place', () => {
+    test('the settings are dispatched in one place', () => {
         const source = readFileSync(new URL('./CloudProxyService.ts', import.meta.url), 'utf8')
 
-        // The adapter is cast to the shape that carries its own methods once,
-        // so the dispatch that reaches it is written once and the two settings
-        // cannot drift apart.
-        expect(source.match(/adapter as \{/g)?.length ?? 0).toBe(1)
+        // The adapter's own methods are declared on the adapter, so the
+        // dispatch that reaches them is written once and the settings cannot
+        // drift apart.
+        expect(source.match(/adapter\[method\]/g)?.length ?? 0).toBe(1)
     })
 
     test('each setting reaches the adapter method of its own', async () => {

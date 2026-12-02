@@ -55,6 +55,15 @@ function appWithRoutes(adapters: CloudServiceAdapter[]) {
     return app
 }
 
+/**
+ * The route that changes the Regions of a key raises the request's idle limit,
+ * which needs the Bun server binding. The stub records the limit it was given.
+ */
+function serverBinding() {
+    const calls: Array<{request: Request; seconds: number}> = []
+    return {calls, env: {server: {timeout: (request: Request, seconds: number) => calls.push({request, seconds})}}}
+}
+
 describe('the payment cryptography routes', () => {
     test('the usage route passes the body to the adapter', async () => {
         const seen: Array<Record<string, unknown>> = []
@@ -150,5 +159,95 @@ describe('the payment cryptography routes', () => {
             expect(res.status).toBe(400)
         }
         expect(called).toBe(false)
+    })
+
+    test('the replication route passes the body to the adapter', async () => {
+        const seen: Array<Record<string, unknown>> = []
+        const app = appWithRoutes([
+            paymentAdapter({
+                setReplication: async (_id: string, input: Record<string, unknown>) => {
+                    seen.push(input)
+                },
+            } as Partial<CloudServiceAdapter>),
+        ])
+        const binding = serverBinding()
+
+        const res = await app.request(
+            '/api/clouds/aws/services/paymentcryptography/resources/key%2Fabc/replication',
+            {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({addReplicationRegions: ['us-east-2'], removeReplicationRegions: []}),
+            },
+            binding.env,
+        )
+
+        expect(res.status).toBe(200)
+        expect(seen[0]).toEqual({addReplicationRegions: ['us-east-2'], removeReplicationRegions: []})
+    })
+
+    test('a replication body that is not an object is refused', async () => {
+        const app = appWithRoutes([
+            paymentAdapter({
+                setReplication: async () => {},
+            } as Partial<CloudServiceAdapter>),
+        ])
+        const binding = serverBinding()
+
+        for (const body of ['null', '[]', '42']) {
+            const res = await app.request(
+                '/api/clouds/aws/services/paymentcryptography/resources/key%2Fabc/replication',
+                {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body,
+                },
+                binding.env,
+            )
+
+            // A body of null is a fault of the caller, and it is refused here
+            // rather than reaching the adapter as a fault of the server.
+            expect(res.status).toBe(400)
+        }
+    })
+
+    test('the replication route raises the request timeout, so a slow change is not dropped', async () => {
+        const app = appWithRoutes([
+            paymentAdapter({
+                setReplication: async () => {},
+            } as Partial<CloudServiceAdapter>),
+        ])
+        const binding = serverBinding()
+
+        const res = await app.request(
+            '/api/clouds/aws/services/paymentcryptography/resources/key%2Fabc/replication',
+            {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({addReplicationRegions: ['us-east-2']}),
+            },
+            binding.env,
+        )
+
+        expect(res.status).toBe(200)
+        expect(binding.calls.map((call) => call.seconds)).toEqual([120])
+    })
+
+    test('a service that does not do this says so, and names what it refused', async () => {
+        const app = appWithRoutes([paymentAdapter()])
+        const binding = serverBinding()
+
+        const res = await app.request(
+            '/api/clouds/aws/services/paymentcryptography/resources/key%2Fabc/replication',
+            {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({addReplicationRegions: ['us-east-2']}),
+            },
+            binding.env,
+        )
+
+        expect(res.status).toBe(501)
+        expect(await res.json()).toMatchObject({code: 'operation_not_supported'})
     })
 })

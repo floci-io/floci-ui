@@ -56,6 +56,14 @@ const LOGS_QUERY_TIMEOUT_MS = 20_000;
 const INVOKE_TIMEOUT_MS = 120_000;
 /** The API stops emptying after 120s and keeps the connection for 150s, so wait past both. */
 const EMPTY_BUCKET_TIMEOUT_MS = 180_000;
+/**
+ * The API changes the Regions of a key with one command for the Regions that
+ * go and one for the Regions that come, and each of them may be retried, so a
+ * request waits longer than a single call would. The API holds the connection
+ * for 120 seconds, and the browser waits past it: a change that outlived the
+ * browser would be reported as a failure for a change the service holds.
+ */
+const REPLICATION_TIMEOUT_MS = 180_000;
 
 export async function listClouds(
   signal?: AbortSignal,
@@ -352,6 +360,34 @@ export async function setPaymentCryptographyKeyUsage(
   await apiClient.call<unknown, Record<string, unknown>>(
     apiEndpointKeys.clouds.resources.usage,
     requestOptions(cloud, service, { signal, body }),
+    { cloud, service, id },
+  );
+}
+
+/**
+ * The Regions a payment key is replicated to, changed.
+ *
+ * <p>The two lists are the Regions to add and the Regions to take away. A
+ * Region that is in both is refused, and a request that names no Region at
+ * all is refused too.
+ */
+export interface PaymentCryptographyReplicationRequest {
+  /** The Regions to add to the ones the key holds. */
+  addReplicationRegions?: string[];
+  /** The Regions to take away from the ones the key holds. */
+  removeReplicationRegions?: string[];
+}
+
+export async function setPaymentCryptographyKeyReplication(
+  cloud: CloudProvider,
+  service: CloudServiceType,
+  id: string,
+  body: PaymentCryptographyReplicationRequest,
+  signal?: AbortSignal,
+): Promise<void> {
+  await apiClient.call<unknown, PaymentCryptographyReplicationRequest>(
+    apiEndpointKeys.clouds.resources.replication,
+    requestOptions(cloud, service, { signal, body, timeout: REPLICATION_TIMEOUT_MS }),
     { cloud, service, id },
   );
 }

@@ -272,6 +272,60 @@ describe('AwsPaymentCryptographyAdapter', () => {
             })
         })
 
+        test('publishes the Regions the key is replicated to', async () => {
+            const {client} = runtimeStub({
+                get: {
+                    Key: {
+                        ...key,
+                        MultiRegionKeyType: 'PRIMARY',
+                        PrimaryRegion: 'us-east-1',
+                        // The status holds the Regions the key is replicated to,
+                        // and the Region the primary is in is not one of them.
+                        ReplicationStatus: {
+                            'us-east-1': {Status: 'SYNCHRONIZED'},
+                            'us-east-2': {Status: 'SYNCHRONIZED'},
+                        },
+                    },
+                },
+            })
+
+            const resource = await new AwsPaymentCryptographyAdapter(client).get(KEY_ID)
+
+            expect(resource?.metadata.replicationRegions).toEqual(['us-east-2'])
+        })
+
+        test('publishes no Regions for a replica, because the service does not say them', async () => {
+            const {client} = runtimeStub({
+                get: {
+                    Key: {
+                        ...key,
+                        MultiRegionKeyType: 'REPLICA',
+                        PrimaryRegion: 'us-east-1',
+                        // A replica is answered with the kind of the key and
+                        // its primary Region alone, so it carries no status.
+                    },
+                },
+            })
+
+            const resource = await new AwsPaymentCryptographyAdapter(client).get(KEY_ID)
+
+            // The Regions a replica is replicated to are its primary's, and the
+            // service does not say them. They are not published as none, which
+            // is not what the service said.
+            expect(resource?.metadata.replicationRegions).toBeUndefined()
+        })
+
+        test('publishes no Regions for a key that is in no replication', async () => {
+            const {client} = runtimeStub()
+
+            const resource = await new AwsPaymentCryptographyAdapter(client).get(KEY_ID)
+
+            // A key that is not part of a replication is replicated to no other
+            // Region, and that is what the service said by publishing no
+            // multi-region members at all.
+            expect(resource?.metadata.replicationRegions).toEqual([])
+        })
+
         test('returns null for a key that does not exist', async () => {
             const {client} = runtimeStub({get: notFound})
 
@@ -547,6 +601,19 @@ describe('AwsPaymentCryptographyAdapter', () => {
 
         expect(sent).toHaveLength(1)
         expect((sent[0] as ListKeysCommand).input).toEqual({MaxResults: 1})
+    })
+
+    test('the command a key is read with has one name in the file', () => {
+        const source = readFileSync(new URL('./AwsPaymentCryptographyAdapter.ts', import.meta.url), 'utf8')
+
+        // The file already imports GetKeyCommand for the detail it reads, so
+        // the same command under a second name is one command with two names,
+        // and a reader has to know which one a line means.
+        expect(source).not.toMatch(/GetKeyCommand as /)
+        // One command, one place: the file reads a key in one way only, so
+        // the rules of a key's replication are read from the same answer the
+        // detail is.
+        expect(source.match(/new GetKeyCommand\(/g)).toHaveLength(1)
     })
 
     describe('aliases', () => {

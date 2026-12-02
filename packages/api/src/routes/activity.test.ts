@@ -65,6 +65,8 @@ describe('describeRequest', () => {
         // that is created.
         expect(describeRequest('POST', '/api/clouds/aws/services/paymentcryptography/resources/k/usage')).toMatchObject({operation: 'Usage'})
         expect(describeRequest('POST', '/api/clouds/aws/services/paymentcryptography/resources/k/policy')).toMatchObject({operation: 'Policy'})
+        // The Regions a key is replicated to are an operation on the key too.
+        expect(describeRequest('POST', '/api/clouds/aws/services/paymentcryptography/resources/k/replication')).toMatchObject({operation: 'Replication'})
         expect(describeRequest('DELETE', '/api/clouds/aws/services/email/inbox')).toMatchObject({operation: 'Clear'})
     })
 

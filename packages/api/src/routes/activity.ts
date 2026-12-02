@@ -83,6 +83,7 @@ const ACTION_VERBS = new Set([
     // The payment cryptography routes: the key is changed, not created.
     'usage',
     'policy',
+    'replication',
 ])
 
 const CLOUD_PROVIDERS = new Set(['aws', 'azure', 'gcp', 'oci'])
