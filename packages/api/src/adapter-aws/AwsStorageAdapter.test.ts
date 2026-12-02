@@ -8,6 +8,8 @@ import {
     GetBucketTaggingCommand,
     GetBucketVersioningCommand,
     ListBucketsCommand,
+    type ListBucketsCommandInput,
+    type ListBucketsCommandOutput,
     ListObjectVersionsCommand,
     type ListObjectVersionsCommandInput,
     S3Client,
@@ -18,7 +20,8 @@ import {withDeadline} from '../service/deadline'
 import {AwsStorageAdapter} from './AwsStorageAdapter'
 
 function fakeS3(overrides: Partial<{
-    buckets: Array<{Name: string; CreationDate?: Date}>
+    buckets: Array<{Name: string; CreationDate?: Date; BucketRegion?: string}>
+    listBuckets: (input: ListBucketsCommandInput) => Partial<ListBucketsCommandOutput>
     tagSet: Array<{Key: string; Value: string}>
     taggingError: Error
     onGetBucketTagging: (bucketName: string) => void
@@ -41,6 +44,7 @@ function fakeS3(overrides: Partial<{
             }
             if (command instanceof CreateBucketCommand) return {}
             if (command instanceof ListBucketsCommand) {
+                if (overrides.listBuckets) return overrides.listBuckets(command.input)
                 return {
                     Buckets: overrides.buckets ?? [
                         {Name: 'my-tf-test-bucket', CreationDate: new Date('2026-01-01')},
@@ -127,16 +131,53 @@ describe('AwsStorageAdapter', () => {
         expect(requestedBuckets.sort()).toEqual(['prod-assets', 'prod-logs'])
     })
 
-    // ListBuckets names no region and Floci S3 is region-independent, so the
-    // row carries the region the S3 client is scoped to.
-    test('list and create report the region the client is scoped to', async () => {
-        const adapter = new AwsStorageAdapter(fakeS3(), 'eu-west-3')
+    test('list labels each bucket with its own region, not the console region', async () => {
+        const adapter = new AwsStorageAdapter(fakeS3({
+            buckets: [{Name: 'paris-bucket', BucketRegion: 'eu-west-3'}],
+        }), 'us-east-1')
 
         const [bucket] = await adapter.list()
-        const created = await adapter.create({values: {bucketName: 'paris-bucket'}})
 
         expect(bucket?.region).toBe('eu-west-3')
-        expect(created.region).toBe('eu-west-3')
+    })
+
+    test('list falls back to the console region when S3 names no bucket region', async () => {
+        const adapter = new AwsStorageAdapter(fakeS3({buckets: [{Name: 'old-bucket'}]}), 'eu-west-3')
+
+        const [bucket] = await adapter.list()
+
+        expect(bucket?.region).toBe('eu-west-3')
+    })
+
+    test('list sends MaxBuckets and follows the continuation token', async () => {
+        const inputs: ListBucketsCommandInput[] = []
+        const adapter = new AwsStorageAdapter(fakeS3({
+            listBuckets: (input) => {
+                inputs.push(input)
+                return input.ContinuationToken === 'page-2'
+                    ? {Buckets: [{Name: 'second', BucketRegion: 'ap-south-1'}]}
+                    : {Buckets: [{Name: 'first', BucketRegion: 'us-west-2'}], ContinuationToken: 'page-2'}
+            },
+        }), 'us-east-1')
+
+        const buckets = await adapter.list()
+
+        expect(inputs).toEqual([
+            {MaxBuckets: 10_000, ContinuationToken: undefined},
+            {MaxBuckets: 10_000, ContinuationToken: 'page-2'},
+        ])
+        expect(buckets.map((bucket) => [bucket.name, bucket.region])).toEqual([
+            ['first', 'us-west-2'],
+            ['second', 'ap-south-1'],
+        ])
+    })
+
+    test('list rejects a continuation token that does not advance', async () => {
+        const adapter = new AwsStorageAdapter(fakeS3({
+            listBuckets: () => ({Buckets: [{Name: 'loop'}], ContinuationToken: 'same'}),
+        }))
+
+        await expect(adapter.list()).rejects.toBeInstanceOf(RuntimeError)
     })
 })
 
@@ -686,10 +727,10 @@ describe('AwsStorageAdapter create bucket location', () => {
         return {client, sent}
     }
 
-    test('creates the bucket in the region the client is scoped to', async () => {
-        const {client, sent} = recordingS3('eu-west-3')
+    test('creates the bucket in the console region and reports that region', async () => {
+        const {client, sent} = recordingS3('us-east-1')
 
-        await new AwsStorageAdapter(client).create({values: {bucketName: 'paris-bucket'}})
+        const created = await new AwsStorageAdapter(client, 'eu-west-3').create({values: {bucketName: 'paris-bucket'}})
 
         expect(sent).toHaveLength(1)
         expect(sent[0]).toBeInstanceOf(CreateBucketCommand)
@@ -697,17 +738,19 @@ describe('AwsStorageAdapter create bucket location', () => {
             Bucket: 'paris-bucket',
             CreateBucketConfiguration: {LocationConstraint: 'eu-west-3'},
         })
+        expect(created.region).toBe('eu-west-3')
     })
 
     // us-east-1 is the default location and is not a valid LocationConstraint.
     test('sends no location constraint in us-east-1', async () => {
-        const {client, sent} = recordingS3('us-east-1')
+        const {client, sent} = recordingS3('eu-west-3')
 
-        await new AwsStorageAdapter(client).create({values: {bucketName: 'virginia-bucket'}})
+        const created = await new AwsStorageAdapter(client, 'us-east-1').create({values: {bucketName: 'virginia-bucket'}})
 
         const input = (sent[0] as CreateBucketCommand).input
         expect(input.Bucket).toBe('virginia-bucket')
         expect(input.CreateBucketConfiguration).toBeUndefined()
+        expect(created.region).toBe('us-east-1')
     })
 
     test('the create form offers no region of its own', () => {

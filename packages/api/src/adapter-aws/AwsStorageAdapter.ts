@@ -53,6 +53,11 @@ const MAX_REPORTED_FAILURES = 10
 const MAX_REPORTED_FIELD_LENGTH = 256
 /** The one region a CreateBucket LocationConstraint must not name. */
 const US_EAST_1 = 'us-east-1'
+/**
+ * The most buckets one ListBuckets page may return. Sending MaxBuckets also makes
+ * S3 include each bucket's BucketRegion, which it omits from a parameterless call.
+ */
+const LIST_BUCKETS_PAGE_SIZE = 10_000
 
 /** Whether any DeleteObjects request has been sent, so a failure can say if data may be gone. */
 interface EmptyProgress {
@@ -75,8 +80,7 @@ export class AwsStorageAdapter implements CloudServiceAdapter {
     }
 
     async list(query: ResourceQuery = {}): Promise<CloudResource[]> {
-        const res = await this.s3.send(new ListBucketsCommand({}))
-        const buckets = filterBucketsBySearch(res.Buckets ?? [], query.search)
+        const buckets = filterBucketsBySearch(await this.allBuckets(), query.search)
 
         return Promise.all(buckets.map(async (bucket): Promise<CloudResource> => {
             const {tags, tagsUnavailable} = await this.bucketTags(bucket.Name ?? '')
@@ -86,9 +90,7 @@ export class AwsStorageAdapter implements CloudServiceAdapter {
                 cloud: 'aws',
                 service: 'storage',
                 type: 'bucket',
-                // ListBuckets names no region and Floci S3 is region-independent,
-                // so the bucket is shown in the region the S3 client is scoped to.
-                region: this.region,
+                region: bucket.BucketRegion ?? this.region,
                 createdAt: bucket.CreationDate?.toISOString() ?? null,
                 metadata: {
                     provider: 'aws',
@@ -98,6 +100,23 @@ export class AwsStorageAdapter implements CloudServiceAdapter {
                 },
             }
         }))
+    }
+
+    private async allBuckets(): Promise<Bucket[]> {
+        const buckets: Bucket[] = []
+        let continuationToken: string | undefined
+        do {
+            const page = await this.s3.send(new ListBucketsCommand({
+                MaxBuckets: LIST_BUCKETS_PAGE_SIZE,
+                ContinuationToken: continuationToken,
+            }))
+            buckets.push(...(page.Buckets ?? []))
+            if (page.ContinuationToken && page.ContinuationToken === continuationToken) {
+                throw new RuntimeError('ListBuckets returned the same continuation token twice.')
+            }
+            continuationToken = page.ContinuationToken
+        } while (continuationToken)
+        return buckets
     }
 
     private async bucketTags(bucketName: string): Promise<{tags: Array<{key: string; value: string}>; tagsUnavailable: boolean}> {
@@ -150,7 +169,7 @@ export class AwsStorageAdapter implements CloudServiceAdapter {
 
         await this.s3.send(new CreateBucketCommand({
             Bucket: bucketName,
-            CreateBucketConfiguration: await this.locationConstraintForClientRegion(),
+            CreateBucketConfiguration: this.locationConstraint(),
         }))
         return {
             id: bucketName,
@@ -170,12 +189,11 @@ export class AwsStorageAdapter implements CloudServiceAdapter {
     /**
      * CreateBucket creates in us-east-1 unless a LocationConstraint names another
      * region, and us-east-1 itself must not be named. The bucket goes to the
-     * region the S3 client (the console's active region) is scoped to.
+     * console's active region, the same one the created resource reports.
      */
-    private async locationConstraintForClientRegion(): Promise<CreateBucketConfiguration | undefined> {
-        const region = await this.s3.config.region()
-        if (region === US_EAST_1) return undefined
-        return {LocationConstraint: region as BucketLocationConstraint}
+    private locationConstraint(): CreateBucketConfiguration | undefined {
+        if (this.region === US_EAST_1) return undefined
+        return {LocationConstraint: this.region as BucketLocationConstraint}
     }
 
     async delete(id: string): Promise<void> {
