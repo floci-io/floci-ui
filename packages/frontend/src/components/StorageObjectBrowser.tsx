@@ -17,6 +17,7 @@ import type {CapabilitySchema, ObjectActionName} from '@/types/schema'
 import {formatBytes, objectIconKind, objectPreviewKind} from '@/lib/format'
 import {useAccountId} from '@/lib/accountStore'
 import {useRegion} from '@/lib/regionStore'
+import {useCloudQueryScope} from '@/api/queries/cloudQueries'
 import {storageObjectsKey, storageObjectWriteKey, storageTargetKey, type StorageTarget} from '@/lib/storageQueryKeys'
 import {ImagePreviewModal} from '@/components/ImagePreviewModal'
 import {ObjectThumbnail} from '@/components/ObjectThumbnail'
@@ -570,8 +571,13 @@ function MoveOrCopyModal({
     const [destResourceId, setDestResourceId] = useState(resource.id)
     const [newResourceName, setNewResourceName] = useState('')
 
+    const accountId = useAccountId()
+    const region = useRegion()
+    const scope = useCloudQueryScope(cloud)
+    const resourcesKey = ['cloud-resources', ...scope, cloud, 'storage'] as const
+
     const resourcesQuery = useQuery({
-        queryKey: ['cloud-resources', cloud, 'storage'],
+        queryKey: resourcesKey,
         queryFn: ({signal}) => listCloudResources(cloud, 'storage', undefined, signal),
     })
 
@@ -580,10 +586,16 @@ function MoveOrCopyModal({
             const nameField = cloud === 'azure' ? 'containerName' : 'bucketName'
             return createCloudResource(cloud, 'storage', {[nameField]: newResourceName.trim()})
         },
-        onSuccess: (created) => {
+        onMutate: () => ({
+            pickerKey: resourcesKey,
+            // The explorer list is keyed ['cloud-resources', account, region, cloud, service, ...].
+            explorerKey: ['cloud-resources', accountId, region, cloud, 'storage'] as const,
+        }),
+        onSuccess: (created, _vars, keys) => {
             setDestResourceId(created.id)
             setNewResourceName('')
-            void qc.invalidateQueries({queryKey: ['cloud-resources', cloud, 'storage']})
+            void qc.invalidateQueries({queryKey: keys.pickerKey})
+            void qc.invalidateQueries({queryKey: keys.explorerKey})
         },
     })
 
