@@ -3,12 +3,14 @@ name: Release
 # Called by release-please.yml (the publish job) with the release tag, after release-please has
 # tagged the release and created the GitHub Release; also reached through its workflow_dispatch
 # `tag` input to re-publish an existing tag.
-# Builds the frontend bundle and the API binary from the tag, then packages them into a
-# multi-platform (amd64 + arm64) Docker image pushed to Docker Hub.
-# Nothing is compiled inside the Dockerfile; see docker/Dockerfile.package.
+# Builds the frontend bundle, the API binary and the floci-mcp binary from the tag, then packages
+# them into two multi-platform (amd64 + arm64) Docker images pushed to Docker Hub.
+# Nothing is compiled inside the Dockerfiles; see docker/Dockerfile.package and
+# docker/Dockerfile.mcp.package. The npm package @floci/mcp is published by release-please.yml.
 #
 # Published tags:
-#   floci/floci-ui:1.2.3   floci/floci-ui:latest
+#   floci/floci-ui:1.2.3    floci/floci-ui:latest
+#   floci/floci-mcp:1.2.3   floci/floci-mcp:latest
 #
 # Required secrets: DOCKERHUB_USERNAME, DOCKERHUB_TOKEN
 
@@ -83,12 +85,19 @@ jobs:
 
       - name: Compile API binaries
         working-directory: packages/api
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           bun install
           bun build --compile --minify --target=bun-linux-x64-musl-baseline \
             src/index.ts --outfile "$GITHUB_WORKSPACE/native/amd64/server"
           bun build --compile --minify --target=bun-linux-arm64-musl \
             src/index.ts --outfile "$GITHUB_WORKSPACE/native/arm64/server"
+          for target in amd64:bun-linux-x64-musl-baseline arm64:bun-linux-arm64-musl; do
+            bun build --compile --minify --target="${target#*:}" \
+              --define "FLOCI_MCP_VERSION=\"$VERSION\"" \
+              src/mcp.ts --outfile "$GITHUB_WORKSPACE/native/${target%%:*}/floci-mcp"
+          done
 
       - name: Record API binary sizes
         run: |
@@ -97,13 +106,26 @@ jobs:
             echo ""
             echo "| Binary | Bytes | MiB |"
             echo "| --- | ---: | ---: |"
-            for bin in native/*/server; do
+            for bin in native/*/server native/*/floci-mcp; do
               bytes=$(stat -c %s "$bin")
               echo "| \`$bin\` | $bytes | $(awk -v b="$bytes" 'BEGIN { printf "%.2f", b / 1048576 }') |"
             done
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
-      # ── Package the prebuilt artifacts into a multi-arch image ─────────────
+      # The image runs on musl, so the amd64 binary is checked in the same alpine base before any
+      # push: it has to answer the MCP handshake on stdio and print its version.
+      - name: Check the floci-mcp binary
+        working-directory: packages/api
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          run="docker run -i --rm -v $GITHUB_WORKSPACE/native/amd64:/bin-mcp:ro alpine:3 sh -c"
+          printed=$($run 'apk add -q --no-cache libstdc++ >&2 && /bin-mcp/floci-mcp --version')
+          test "$printed" = "$VERSION" || { echo "floci-mcp --version printed '$printed'"; exit 1; }
+          bun run scripts/mcp-smoke.ts docker run -i --rm -v "$GITHUB_WORKSPACE/native/amd64:/bin-mcp:ro" \
+            alpine:3 sh -c 'apk add -q --no-cache libstdc++ >&2 && exec /bin-mcp/floci-mcp'
+
+      # ── Package the prebuilt artifacts into multi-arch images ──────────────
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -132,5 +154,27 @@ jobs:
             version=${{ steps.version.outputs.version }}
             build-date=${{ steps.created.outputs.created }}
             vcs-ref=${{ steps.source_date.outputs.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build and push the floci-mcp image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          SOURCE_DATE_EPOCH: ${{ steps.source_date.outputs.epoch }}
+        with:
+          context: .
+          file: docker/Dockerfile.mcp.package
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            floci/floci-mcp:${{ steps.version.outputs.version }}
+            floci/floci-mcp:latest
+          labels: |
+            org.opencontainers.image.title=floci-mcp
+            org.opencontainers.image.description=MCP server for the Floci emulators (AWS, Azure, GCP, OCI)
+            org.opencontainers.image.source=https://github.com/floci-io/floci-ui
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+            org.opencontainers.image.revision=${{ steps.source_date.outputs.sha }}
+            org.opencontainers.image.created=${{ steps.created.outputs.created }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

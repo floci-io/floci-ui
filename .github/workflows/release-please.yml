@@ -5,8 +5,12 @@ name: Release Please
 # On every push to main, release-please keeps one release PR open with the next version in
 # package.json and packages/frontend/package.json and the CHANGELOG.md entry. Merging that PR
 # tags the release (plain X.Y.Z, no "v", matching the image tags) and creates the GitHub
-# Release. The jobs below then build and push the multi-arch image, credit the release's
-# contributors in its notes (.github/scripts/release-contributors.sh), and scan the tag.
+# Release. The jobs below then build and push the multi-arch images (floci/floci-ui and
+# floci/floci-mcp), publish the npm package @floci/mcp, credit the release's contributors in
+# its notes (.github/scripts/release-contributors.sh), and scan the tag.
+#
+# @floci/mcp is published with npm trusted publishing (OIDC, no token): its trusted publisher on
+# npmjs.com names this repository, this workflow file and the `npm` environment.
 #
 # GH_TOKEN must be a fine-grained PAT with contents and pull-requests write on this repo. The
 # default GITHUB_TOKEN cannot be used: PRs it opens do not run CI (GitHub's recursion guard).
@@ -66,6 +70,68 @@ jobs:
     with:
       tag: ${{ inputs.tag || needs.release-please.outputs.tag-name }}
     secrets: inherit
+
+  # Step 2b: Publish the npm package @floci/mcp (OIDC trusted publishing with provenance, no token)
+  publish-mcp-npm:
+    needs: release-please
+    if: >-
+      !cancelled() && (inputs.tag != '' ||
+      (needs.release-please.result == 'success' && needs.release-please.outputs.release-created == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/@floci/mcp
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag || needs.release-please.outputs.tag-name }}
+
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+
+      - name: Build the package
+        working-directory: packages/api
+        env:
+          VERSION: ${{ inputs.tag || needs.release-please.outputs.tag-name }}
+        run: |
+          bun install --frozen-lockfile
+          bun run scripts/build-mcp-npm.ts "$VERSION"
+          bun run scripts/mcp-smoke.ts node npm/floci-mcp.js
+          test "$(node npm/floci-mcp.js --version)" = "$VERSION"
+
+      # A re-publish run (the `tag` input) reaches this job too, and npm refuses a version it
+      # already has, so an existing version is left alone rather than failing the run.
+      - name: Check whether this version is on npm
+        id: published
+        env:
+          VERSION: ${{ inputs.tag || needs.release-please.outputs.tag-name }}
+        run: |
+          if npm view "@floci/mcp@$VERSION" version >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "@floci/mcp@$VERSION is already on npm; not publishing it again" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Trusted publishing (OIDC login) needs npm >= 11.5.1.
+      - name: Upgrade npm for trusted publishing
+        if: steps.published.outputs.exists != 'true'
+        run: npm install -g npm@11 && npm --version
+
+      - name: Publish to npm
+        if: steps.published.outputs.exists != 'true'
+        working-directory: packages/api/npm
+        run: npm publish --provenance --access public
 
   # Step 3: Credit everyone who contributed, at the end of the GitHub Release notes
   credit-contributors:
