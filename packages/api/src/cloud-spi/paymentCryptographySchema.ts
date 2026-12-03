@@ -255,10 +255,10 @@ export const PAYMENT_CRYPTOGRAPHY_WRAPPING_ALGORITHMS = Object.freeze({
  * <p>A key that wraps a block is a key encryption key or a key block protection
  * key, which are the two the reference names for the purpose.
  */
-export const PAYMENT_CRYPTOGRAPHY_WRAPPING_USAGES = [
+export const PAYMENT_CRYPTOGRAPHY_WRAPPING_USAGES = Object.freeze([
     'TR31_K0_KEY_ENCRYPTION_KEY',
     'TR31_K1_KEY_BLOCK_PROTECTION_KEY',
-] as const
+] as const satisfies readonly PaymentCryptographyKeyUsage[])
 
 /**
  * The modes of use a key is allowed, as the service sends them.
@@ -600,8 +600,8 @@ export function awsPaymentCryptographySchema(): ServiceSchema {
                 visibleWhen: {field: 'source', equals: 'import'},
                 requiredWhen: {field: 'source', equals: 'import'},
                 description:
-                    'The key the block comes in under. It has to be a key that may unwrap a block, and at ' +
-                    'least as strong as the key it carries.',
+                    'The key the block comes in under. It has to be a key that may unwrap a block, and the ' +
+                    'service refuses one that is not strong enough for the key it carries.',
                 optionsFrom: 'key',
                 // Only the keys the service says may unwrap are offered, so the
                 // form does not offer a key the service refuses: a block comes

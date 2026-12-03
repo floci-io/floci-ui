@@ -24,7 +24,7 @@ import {
     removeReplicationRegions,
 } from './paymentCryptographyReplication'
 import {exportKeyTr31, importKeyTr31, type ExportedKeyMaterial} from './paymentCryptographyTransfer'
-import {NotFoundError, RuntimeError, ValidationError} from '../cloud-spi/errors'
+import {NotFoundError, RefusalError, RuntimeError} from '../cloud-spi/errors'
 import {
     algorithmsForUsage,
     awsPaymentCryptographySchema,
@@ -229,7 +229,7 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
         // makes what it asked for. A request that names neither is refused:
         // it would otherwise make a key where the caller meant an alias.
         const named = optionalString(input.values.source, 'source') ?? optionalString(input.values.kind, 'kind')
-        if (named === undefined) throw new ValidationError('source is required')
+        if (named === undefined) throw new RefusalError('source is required')
         const source = oneOf(named, PAYMENT_CRYPTOGRAPHY_SOURCES, 'source')
         if (source === 'import') {
             return this.importKey(input)
@@ -271,20 +271,20 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
     async exportKey(id: string, input: ExportKeyInput): Promise<ExportedKeyMaterial> {
         const {kind, identifier} = parseId(id)
         if (kind === 'aliases') {
-            throw new ValidationError('an alias is a name for a key; it is the key that leaves')
+            throw new RefusalError('an alias is a name for a key; it is the key that leaves')
         }
         // The form names a resource, and the resource id carries its kind, so the
         // prefix is taken off before the runtime is asked about it.
         const wrappingKeyArn = targetKeyArn(input.wrappingKeyArn, 'wrappingKeyArn')
 
         const carried = await this.describe(identifier)
-        if (!carried) throw new ValidationError(`the key ${identifier} is not there`)
+        if (!carried) throw new RefusalError(`the key ${identifier} is not there`)
         // A key that may not leave does not leave, and the service refuses it,
         // so the reason is given here rather than there. A key whose state the
         // service did not say is a key that may not leave either: a state that
         // is not read is not a permission.
         if (carried.Exportable !== true) {
-            throw new ValidationError(
+            throw new RefusalError(
                 carried.Exportable === false
                     ? `the key ${identifier} is not exportable, so its material does not leave`
                     : `the service did not say whether the key ${identifier} may leave, so its material does not leave`,
@@ -293,7 +293,7 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
         // A key that is disabled does no work, and the service refuses to
         // export it, so the reason is given here rather than there.
         if (carried.Enabled !== true) {
-            throw new ValidationError(
+            throw new RefusalError(
                 carried.Enabled === false
                     ? `the key ${identifier} is not enabled, so its material does not leave`
                     : `the service did not say whether the key ${identifier} is enabled, so its material does not leave`,
@@ -309,7 +309,7 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
         // The two are compared by the ARN they resolved to, so a key that is
         // named two ways is caught as well.
         if (carriedArn === wrappingArn) {
-            throw new ValidationError(`the key ${identifier} may not carry itself`)
+            throw new RefusalError(`the key ${identifier} may not carry itself`)
         }
 
         const carriedAlgorithm = String(carried.KeyAttributes?.KeyAlgorithm ?? '')
@@ -320,7 +320,7 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
             // not leave a hole in the sentence.
             const carriedName = carriedAlgorithm || 'key of an unknown algorithm'
             const wrappingName = wrappingAlgorithm || 'key of an unknown algorithm'
-            throw new ValidationError(
+            throw new RefusalError(
                 `a ${carriedName} may not be carried by a ${wrappingName}: ` +
                 'the wrapping key has to be at least as strong as the key it carries, ' +
                 (allowed.length > 0
@@ -380,6 +380,9 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
         if (aliasName) {
             try {
                 await this.createAlias({values: {aliasName, aliasTargetKey: arn}})
+                // The key carries the name it was just given, so the operator
+                // sees it under the name they know it by.
+                resource.metadata.names = [aliasName]
             } catch {
                 // The key was made, so the import has happened; the name did
                 // not. The key is returned rather than the import failed, so a
@@ -416,13 +419,13 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
     async setReplication(id: string, input: Record<string, unknown>): Promise<void> {
         const {kind, identifier} = parseId(id)
         if (kind === 'aliases') {
-            throw new ValidationError('an alias has no settings of its own; the key it names does')
+            throw new RefusalError('an alias has no settings of its own; the key it names does')
         }
         // A request that says nothing at all is a fault of the caller, and it
         // is refused rather than read as a request to change nothing. A list is
         // an object too, so it is refused as well.
         if (!input || typeof input !== 'object' || Array.isArray(input)) {
-            throw new ValidationError('the request must say which Regions to add or remove')
+            throw new RefusalError('the request must say which Regions to add or remove')
         }
         // The reference's own commands add and remove Regions, and the service
         // holds the set the key has, so the request says which Region to add
@@ -436,7 +439,7 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
         // answers it with a success says a write happened when none did. It is
         // refused.
         if (added.length === 0 && removed.length === 0) {
-            throw new ValidationError('the request must say which Regions to add or remove')
+            throw new RefusalError('the request must say which Regions to add or remove')
         }
         // A Region named in both lists says two things about the same Region,
         // and the request is refused rather than resolved, because which of the
@@ -453,7 +456,7 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
         // be configured to replicate to other Regions, so the API refuses what
         // it cannot do rather than sending a request the service would refuse.
         if (key.MultiRegionKeyType === 'REPLICA') {
-            throw new ValidationError(
+            throw new RefusalError(
                 'a replica is read-only, so the Regions it is replicated to are those of its primary',
             )
         }
@@ -463,7 +466,7 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
             // refuses it. It is refused here too, before anything is changed:
             // the Regions that are gone go first, so a request that named the
             // primary would take a replica away and then fail.
-            throw new ValidationError(
+            throw new RefusalError(
                 `the key is the primary in ${primary}, so it is not replicated to it`,
             )
         }
@@ -503,9 +506,12 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
      */
     async setUsage(id: string, input: Record<string, unknown>): Promise<void> {
         const {kind, identifier} = parseId(id)
+        if (kind === 'aliases') {
+            throw new RefusalError('an alias has no settings of its own; the key it names does')
+        }
         const enabled = input?.enabled
         if (enabled !== 'true' && enabled !== 'false' && enabled !== true && enabled !== false) {
-            throw new ValidationError('the enabled member of the request must say whether the key may be used')
+            throw new RefusalError('the enabled member of the request must say whether the key may be used')
         }
         const keyIdentifier = kind === 'aliases' ? aliasNameOf(identifier) : identifier
         await setKeyUsage(this.client, keyIdentifier, enabled === true || enabled === 'true')
@@ -520,17 +526,17 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
     async setPolicy(id: string, input: Record<string, unknown>): Promise<void> {
         const {kind, identifier} = parseId(id)
         if (kind === 'aliases') {
-            throw new ValidationError('an alias has no settings of its own; the key it names does')
+            throw new RefusalError('an alias has no settings of its own; the key it names does')
         }
         const policy = input?.policy
         // A request that says nothing about the policy is a fault of the caller,
         // and it is refused: reading it as a removal would take the policy away
         // from a key that still holds one.
         if (policy === undefined) {
-            throw new ValidationError('the request must say what the policy is')
+            throw new RefusalError('the request must say what the policy is')
         }
         if (policy !== null && typeof policy !== 'string') {
-            throw new ValidationError('the policy of the request must be the policy document itself')
+            throw new RefusalError('the policy of the request must be the policy document itself')
         }
         // The policy is written against the ARN of the key, because the service's
         // ResourceArn takes the ARN of the key: a key addressed by an alias or a
@@ -561,7 +567,7 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
         const key = await this.describe(identifier)
         if (!key) throw new NotFoundError(`the key ${identifier} is not there`)
         if (!key.KeyArn) {
-            throw new ValidationError(`the key ${identifier} has no ARN, so its policy cannot be changed`)
+            throw new RefusalError(`the key ${identifier} has no ARN, so its policy cannot be changed`)
         }
         return key.KeyArn
     }
@@ -570,7 +576,7 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
         const {kind, identifier} = parseId(id)
         if (kind === 'aliases') {
             // An alias carries no tags of its own: the tags belong to the key it names.
-            throw new ValidationError('an alias carries no tags of its own; the key it names does')
+            throw new RefusalError('an alias carries no tags of its own; the key it names does')
         }
 
         const added = Object.entries(tags).filter((entry): entry is [string, string] => entry[1] !== null)
@@ -722,7 +728,7 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
         direction: 'wrap' | 'unwrap',
     ): Promise<Key> {
         const wrapping = await this.describe(wrappingKeyArn)
-        if (!wrapping) throw new ValidationError(`the wrapping key ${wrappingKeyArn} is not there`)
+        if (!wrapping) throw new RefusalError(`the wrapping key ${wrappingKeyArn} is not there`)
 
         // The reference names the wrapping key by its usage: a key encryption key
         // or a key block protection key. A key with any other usage may not wrap
@@ -730,7 +736,7 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
         const usage = String(wrapping.KeyAttributes?.KeyUsage ?? '')
         if (!isWrappingUsage(usage)) {
             const verb = direction === 'wrap' ? 'wrap' : 'unwrap'
-            throw new ValidationError(
+            throw new RefusalError(
                 `the wrapping key ${wrappingKeyArn} has the usage ${usage || 'of an unknown usage'}, ` +
                 `which may not ${verb} a key: a wrapping key has to be one of ${PAYMENT_CRYPTOGRAPHY_WRAPPING_USAGES.join(', ')}`,
             )
@@ -740,14 +746,14 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
         // read is not a key that may wrap either: a state that is not read is
         // not a permission, the same way the modes of use are not one.
         if (!allows(wrapping.KeyAttributes?.KeyModesOfUse)) {
-            throw new ValidationError(
+            throw new RefusalError(
                 direction === 'wrap'
                     ? `the wrapping key ${wrappingKeyArn} is not allowed to wrap a key`
                     : `the wrapping key ${wrappingKeyArn} is not allowed to unwrap a key`,
             )
         }
         if (wrapping.Enabled !== true) {
-            throw new ValidationError(
+            throw new RefusalError(
                 wrapping.Enabled === false
                     ? `the wrapping key ${wrappingKeyArn} is not enabled`
                     : `the wrapping key ${wrappingKeyArn} does not say whether it is enabled`,
@@ -867,7 +873,7 @@ function algorithmFor(
     const requested = oneOf(raw, PAYMENT_CRYPTOGRAPHY_KEY_ALGORITHMS, 'keyAlgorithm', allowed[0])
 
     if (!(allowed as readonly string[]).includes(requested)) {
-        throw new ValidationError(
+        throw new RefusalError(
             `keyAlgorithm ${requested} is not valid for keyUsage ${keyUsage}; use one of ${allowed.join(', ')}`,
         )
     }
@@ -897,7 +903,7 @@ function modesOfUse(values: Record<string, unknown>, keyUsage: PaymentCryptograp
     const allowed = Object.keys(modes) as PaymentCryptographyModeOfUse[]
     const combinations = PAYMENT_CRYPTOGRAPHY_USAGE_RULES[keyUsage].modes
     if (!combinations.some((combination) => sameModes(combination, allowed))) {
-        throw new ValidationError(
+        throw new RefusalError(
             `the modes of use ${labelModes(allowed)} are not valid for keyUsage ${keyUsage}; ` +
             `use one of ${combinations.map(labelModes).join(', ')}`,
         )
@@ -1093,7 +1099,7 @@ function toAliasResource(alias: Alias): CloudResource {
 function parseId(id: string): {kind: PaymentCryptographyKind; identifier: string} {
     const slash = id.indexOf('/')
     if (slash < 0) {
-        throw new ValidationError(`the resource id ${id} names no kind`)
+        throw new RefusalError(`the resource id ${id} names no kind`)
     }
     const prefix = id.slice(0, slash)
     const kind = kindForPrefix(prefix)
@@ -1104,7 +1110,7 @@ function kindForPrefix(prefix: string): PaymentCryptographyKind {
     for (const kind of PAYMENT_CRYPTOGRAPHY_KINDS) {
         if (PAYMENT_CRYPTOGRAPHY_KIND_PREFIX[kind] === prefix) return kind
     }
-    throw new ValidationError(`the resource id names the unknown kind ${prefix}`)
+    throw new RefusalError(`the resource id names the unknown kind ${prefix}`)
 }
 
 /** The kind a request asks for, or none when it asks for every kind. */
@@ -1149,7 +1155,7 @@ function aliasNameOf(identifier: string): string {
 function requiredAliasName(value: unknown): string {
     const name = requiredString(value, 'aliasName')
     if (!ALIAS_NAME_PATTERN.test(name)) {
-        throw new ValidationError(
+        throw new RefusalError(
             'aliasName must begin with "alias/" and hold only letters, digits, slashes, underscores and dashes',
         )
     }
@@ -1182,13 +1188,13 @@ function filterBySearch(resources: CloudResource[], search?: string): CloudResou
 
 function optionalString(value: unknown, field: string): string | undefined {
     if (value === undefined || value === null || value === '') return undefined
-    if (typeof value !== 'string') throw new ValidationError(`${field} must be a string`)
+    if (typeof value !== 'string') throw new RefusalError(`${field} must be a string`)
     return value
 }
 
 function requiredString(value: unknown, field: string): string {
     const raw = optionalString(value, field)?.trim()
-    if (!raw) throw new ValidationError(`${field} is required`)
+    if (!raw) throw new RefusalError(`${field} is required`)
     return raw
 }
 
@@ -1205,7 +1211,7 @@ function requiredString(value: unknown, field: string): string {
 function regionList(value: unknown, field: string): string[] {
     if (value === undefined || value === null) return []
     if (!Array.isArray(value) || value.some((region) => typeof region !== 'string')) {
-        throw new ValidationError(`the ${field} of the request must be a list of Region names`)
+        throw new RefusalError(`the ${field} of the request must be a list of Region names`)
     }
     // A Region is kept under the name the catalog knows it by, and that is its
     // lower-case name, so a name that differs only in case is the same Region
@@ -1213,7 +1219,7 @@ function regionList(value: unknown, field: string): string[] {
     // Regions the key holds is a diff of Region names.
     const names = value.map((region) => region.trim().toLowerCase())
     if (names.some((region) => region === '')) {
-        throw new ValidationError(`the ${field} of the request must not hold a blank Region name`)
+        throw new RefusalError(`the ${field} of the request must not hold a blank Region name`)
     }
     return [...new Set(names)]
 }
@@ -1227,7 +1233,7 @@ function regionList(value: unknown, field: string): string[] {
 function refuseAmbiguousRegions(added: string[], removed: string[]): void {
     const ambiguous = added.filter((region) => removed.includes(region))
     if (ambiguous.length === 0) return
-    throw new ValidationError(
+    throw new RefusalError(
         `the request names ${ambiguous.length > 1 ? 'the Regions' : 'the Region'} ${ambiguous.join(', ')} both to add and to remove`,
     )
 }
@@ -1241,7 +1247,7 @@ function booleanValue(value: unknown, field: string, fallback = false): boolean 
     if (raw === undefined) return fallback
     if (raw === 'true') return true
     if (raw === 'false') return false
-    throw new ValidationError(`${field} must be either true or false`)
+    throw new RefusalError(`${field} must be either true or false`)
 }
 
 /**
@@ -1257,7 +1263,7 @@ function oneOf<T extends readonly string[]>(
     const raw = optionalString(value, field)
     if (raw === undefined) return fallback
     if (!allowed.includes(raw)) {
-        throw new ValidationError(`${field} must be one of ${allowed.join(', ')}`)
+        throw new RefusalError(`${field} must be one of ${allowed.join(', ')}`)
     }
     return raw as T[number]
 }

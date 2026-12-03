@@ -296,7 +296,7 @@ export interface ServiceSchema {
      * "anything goes" offers pairings the adapter refuses.
      *
      * <p>At most one rule per discriminator: a consumer that asks for a
-     * discriminator takes the rule that names it, so two rules for one
+     * discriminator takes the first rule that names it, so two rules for one
      * discriminator would leave the second of them unread.
      */
     pairings?: PairingRule[]

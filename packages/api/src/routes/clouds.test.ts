@@ -2767,6 +2767,28 @@ describe('the export route', () => {
         expect(body.detail).toBeUndefined()
     })
 
+    test('a failure of the service that arrives as a refusal is masked', async () => {
+        const app = appWithRoutes([paymentCryptographyAdapter({
+            exportKey: async () => {
+                // The service's own failure, turned into a refusal by a layer
+                // that does not know it is one.
+                throw new ValidationError('the account 111122223333 may not wrap a key')
+            },
+        })])
+
+        const binding = exportBinding()
+        const res = await app.request(EXPORT_URL, {
+            method: 'POST',
+            headers: json,
+            body: JSON.stringify({wrappingKeyArn: 'key/wrapping'}),
+        }, binding.env)
+
+        // The refusals of this API are shown; the words of the service are
+        // not, whatever class they arrive with.
+        expect(res.status).toBe(400)
+        expect(JSON.stringify(await res.json())).not.toContain('111122223333')
+    })
+
     test('is not served to another origin', async () => {
         const app = appWithRoutes([paymentCryptographyAdapter({
             exportKey: async () => ({

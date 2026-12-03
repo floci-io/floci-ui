@@ -16,7 +16,7 @@ import type {
 } from '../cloud-spi/types'
 import {COMPUTE_POWER_ACTIONS} from '../cloud-spi/types'
 import {clampLimit, parseKeyQuery, type PageQuery} from '../cloud-spi/childCollections'
-import {CloudError, NotFoundError, NotSupportedError, RuntimeError, toHttpError, ValidationError} from '../cloud-spi/errors'
+import {CloudError, NotFoundError, NotSupportedError, RefusalError, RuntimeError, toHttpError, ValidationError} from '../cloud-spi/errors'
 import {isServiceType} from '../cloud-spi/serviceCatalog'
 import {mapAwsSdkError} from '../adapter-aws/awsErrors'
 import type {ApiBindings} from '../app'
@@ -88,6 +88,12 @@ export const EMPTY_BUCKET_IDLE_TIMEOUT_SECONDS = 150
  * idle default is not dropped after it has been applied.
  */
 export const REPLICATION_IDLE_TIMEOUT_SECONDS = 120
+
+/**
+ * The action the export is served under, which the rule that guards its origin
+ * follows, so a rename of the action cannot leave the rule behind.
+ */
+export const EXPORT_ACTION = 'export'
 
 /** The export reads the key that leaves, the key it leaves under and the block. */
 export const EXPORT_IDLE_TIMEOUT_SECONDS = 120
@@ -1166,7 +1172,7 @@ export function createCloudRoutes(
         })
     })
 
-    app.post('/:cloud/services/:service/resources/:id/export', async (c) => {
+    app.post(`/:cloud/services/:service/resources/:id/${EXPORT_ACTION}`, async (c) => {
         const cloud = c.req.param('cloud') as CloudProvider
         const serviceType = c.req.param('service') as CloudServiceType
         if (!isCloudProvider(cloud) || !isServiceType(serviceType)) throw new NotFoundError('Unknown cloud or service')
@@ -1516,7 +1522,7 @@ async function withPaymentCryptographyRuntime(
 ): Promise<Response> {
     // The refusals of this API are the console's to show, and a failure of the
     // service is not one: the words of the service are masked.
-    return withSensitiveRuntime(c, handler, 'Payment Cryptography', ValidationError)
+    return withSensitiveRuntime(c, handler, 'Payment Cryptography', RefusalError)
 }
 
 /**

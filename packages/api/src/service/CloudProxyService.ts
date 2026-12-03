@@ -68,7 +68,7 @@ import type {
     KeyQuery,
     PageQuery,
 } from '../cloud-spi/childCollections'
-import {ConflictError, NotFoundError, NotSupportedError, ValidationError} from '../cloud-spi/errors'
+import {ConflictError, NotFoundError, NotSupportedError, RefusalError} from '../cloud-spi/errors'
 import {CloudAdapterRegistry} from '../registry/CloudAdapterRegistry'
 import {SERVICE_CATALOG_ENTRIES, descriptionFor, displayNameFor, docsUrlFor, routeFor} from '../cloud-spi/serviceCatalog'
 import {toHttpError} from '../cloud-spi/errors'
@@ -438,10 +438,10 @@ export class CloudProxyService {
         // a value that is not there is a missing one: the two are told apart,
         // so the reader is sent to the right place.
         if (input.wrappingKeyArn !== undefined && typeof input.wrappingKeyArn !== 'string') {
-            throw new ValidationError('wrappingKeyArn must be a string')
+            throw new RefusalError('wrappingKeyArn must be a string')
         }
         const wrappingKeyArn = typeof input.wrappingKeyArn === 'string' ? input.wrappingKeyArn.trim() : ''
-        if (!wrappingKeyArn) throw new ValidationError('wrappingKeyArn is required')
+        if (!wrappingKeyArn) throw new RefusalError('wrappingKeyArn is required')
         return exporter(id, {wrappingKeyArn})
     }
 

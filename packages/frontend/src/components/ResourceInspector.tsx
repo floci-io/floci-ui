@@ -5,6 +5,7 @@ import { K8sEngineDetails } from "@/features/k8s/K8sEngineDetails";
 import { listLambdaTriggers } from "@/api/cloudProxyClient";
 import { useCloudQueryScope } from "@/api/queries/cloudQueries";
 import type { CloudProvider } from "@/types/cloud";
+import {displayNameOf} from "@/lib/displayName";
 import type { CloudResource, StorageObject } from "@/types/resource";
 import { formatBytes } from "@/lib/format";
 import { InspectorTabs, type InspectorTab } from "@/components/InspectorTabs";
@@ -103,7 +104,7 @@ export function ResourceInspector({
           >
             <div className="inspector-grid">
               <InspectorItem label="Cloud" value={resource.cloud} />
-              <InspectorItem label="Resource" value={resource.name} />
+              <InspectorItem label="Resource" value={displayNameOf(resource)} />
               <InspectorItem label="Key" value={object.key} />
               <InspectorItem
                 label="Size"
@@ -567,7 +568,7 @@ function EmailInspector({ resource }: { resource: CloudResource }) {
   return (
     <aside className="resource-inspector">
       <div className="widget-header">
-        <h2 title={resource.name}>{resource.name}</h2>
+        <h2 title={displayNameOf(resource)}>{displayNameOf(resource)}</h2>
         <span className="badge neutral">{getStringMetadata(resource.metadata.messageType) ?? 'email'}</span>
       </div>
       <div className="inspector-grid">

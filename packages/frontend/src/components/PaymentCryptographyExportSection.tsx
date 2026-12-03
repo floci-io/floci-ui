@@ -233,7 +233,13 @@ export function PaymentCryptographyExportSection({
       )}
       {allowed.length === 0 && (
         <p className="muted compact-text">
-          {candidatesSentence(accountResources, accountResourcesLoading, accountResourcesError, schema)}
+          {candidatesSentence(
+            resource,
+            accountResources,
+            accountResourcesLoading,
+            accountResourcesError,
+            schema,
+          )}
         </p>
       )}
       {material && (
@@ -287,6 +293,7 @@ export function PaymentCryptographyExportSection({
  * that the account holds no key that may carry this one.
  */
 function candidatesSentence(
+  carried: CloudResource,
   accountResources: CloudResource[] | undefined,
   loading: boolean | undefined,
   failed: boolean | undefined,
@@ -301,8 +308,12 @@ function candidatesSentence(
   if (loading || accountResources === undefined) {
     return "The keys of this account have not been read yet, so it is not known which of them may carry this one.";
   }
-  if (!pairingsPublished(schema)) {
-    return "The service has not published which keys may carry this one, so the console cannot offer one.";
+  // The key on the screen is read apart from the account's list, so the
+  // algorithm it is made of can be unknown while the list is known. The
+  // console does not say the account holds no usable key when it does not
+  // know what the key is made of.
+  if (!carried.metadata?.keyAlgorithm) {
+    return "The service did not say what algorithm this key is made of, so it is not known which keys may carry it.";
   }
   return "No key of this account may carry this one: a wrapping key has to be a key encryption key that may wrap, and at least as strong as the key it carries.";
 }

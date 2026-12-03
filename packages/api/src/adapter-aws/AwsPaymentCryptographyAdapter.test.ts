@@ -1142,7 +1142,7 @@ describe('AwsPaymentCryptographyAdapter', () => {
             })
             const adapter = new AwsPaymentCryptographyAdapter(client)
 
-            await adapter.create({
+            const imported = await adapter.create({
                 values: {
                     source: 'import',
                     wrappingKeyArn: OTHER_KEY_ID,
@@ -1156,6 +1156,9 @@ describe('AwsPaymentCryptographyAdapter', () => {
             const alias = sent.find((each) => each instanceof CreateAliasCommand) as CreateAliasCommand
             expect(alias?.input.AliasName).toBe('alias/imported-key')
             expect(alias?.input.KeyArn).toBe(ARN)
+            // The key carries the name it was just given, so the operator sees
+            // it under the name they know it by.
+            expect(imported.metadata.names).toEqual(['alias/imported-key'])
         })
 
         test('a name that is not one the reference allows is refused before the key is made', async () => {

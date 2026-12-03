@@ -2986,7 +2986,7 @@ pre,
    is not the frame of the inspector. The column is narrow, so the row wraps
    rather than running out of it, and the button that acts on the control goes
    with it to the next line rather than being cut off. */
-.input-row.plain {
+.inspector-section .input-row.plain {
     flex-wrap: wrap;
 }
 
@@ -2996,6 +2996,15 @@ pre,
 .input-row.plain .input {
     flex: 0 1 260px;
     min-width: 0;
+}
+
+/* The choice in the row is as wide as the label it carries, so the operator
+   can read which key they are about to use, and it never runs out of the
+   column it is in. */
+.inspector-section .input-row.plain select.input {
+    flex: 0 1 auto;
+    width: max-content;
+    max-width: 100%;
 }
 
 .inspector-section-header {

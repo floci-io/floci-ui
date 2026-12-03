@@ -16,7 +16,7 @@ import { DynamicFormRenderer } from "@/components/DynamicFormRenderer";
 import { ResourceInspector } from "@/components/ResourceInspector";
 import { ResourceTable } from "@/components/ResourceTable";
 import { StorageObjectBrowser } from "@/components/StorageObjectBrowser";
-import { displayNameOf, optionLabelOf } from "@/lib/displayName";
+import { displayNameOf, namesUnavailableOf, optionLabelOf } from "@/lib/displayName";
 import { getPath } from "@/lib/resourcePath";
 import { deleteWaves } from "@/lib/deleteOrder";
 import {
@@ -366,10 +366,15 @@ export function DynamicResourceView({
       // The resource was made, but the name it was to be known by could not be,
       // so the operator is told rather than left to look for a name that is
       // not there.
-      if (resource.metadata?.namesUnavailable === true) {
-        setWarningToast(
-          "The key was made, but the name it was to be known by could not be made, so it is known by its identity.",
-        );
+      if (namesUnavailableOf(resource)) {
+        setWarningToast({
+          accountId,
+          region,
+          cloud,
+          service,
+          message:
+            "The key was made, but the name it was to be known by could not be made, so it is known by its identity.",
+        });
       }
       void qc.invalidateQueries({
         queryKey: ["cloud-resources", accountId, region, cloud, service],
@@ -495,7 +500,16 @@ export function DynamicResourceView({
   const [editingResource, setEditingResource] = useState<CloudResource | null>(null);
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [successToast, setSuccessToast] = useState<string | null>(null);
-  const [warningToast, setWarningToast] = useState<string | null>(null);
+  // The warning belongs to the account, the region and the service it was
+  // raised for: the view is reused across services, so a message that was not
+  // scoped would be shown on whichever page the user navigated to next.
+  const [warningToast, setWarningToast] = useState<{
+    accountId: string;
+    region: string | null;
+    cloud: string;
+    service: string;
+    message: string;
+  } | null>(null);
 
   useEffect(() => {
     if (successToast) {
@@ -510,6 +524,17 @@ export function DynamicResourceView({
       return () => clearTimeout(timer);
     }
   }, [warningToast]);
+
+  // The warning is shown for the account, the region and the service it was
+  // raised for, and for no other.
+  const warning =
+    warningToast &&
+    warningToast.accountId === accountId &&
+    warningToast.region === region &&
+    warningToast.cloud === cloud &&
+    warningToast.service === service
+      ? warningToast.message
+      : null;
 
   const updateMut = useMutation({
     mutationFn: ({ id, values }: { id: string; values: Record<string, unknown> }) =>
@@ -1445,7 +1470,7 @@ export function DynamicResourceView({
           {successToast}
         </div>
       )}
-      {warningToast && (
+      {warning && (
         <div
           role="alert"
           style={{
@@ -1463,7 +1488,7 @@ export function DynamicResourceView({
             fontWeight: 500,
           }}
         >
-          {warningToast}
+          {warning}
         </div>
       )}
     </div>
