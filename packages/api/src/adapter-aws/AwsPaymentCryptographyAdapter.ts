@@ -361,16 +361,17 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
         // The service takes an ARN, and a key may have been asked for by an alias
         // or a short id, so the key the block comes in under is addressed by the
         // ARN it resolved to rather than by the identifier the request named.
-        const arn = await importKeyTr31(
+        // The answer carries the key the service made, so it is used as it is:
+        // a read that fails after the key was made would turn a made key into a
+        // failed import, and a retry would make a second key.
+        const key = await importKeyTr31(
             this.client,
             wrapping.KeyArn ?? wrappingKeyArn,
             wrappedKeyBlock,
             enabled,
         )
-        if (!arn) throw new RuntimeError('Payment Cryptography did not return the key it imported')
-
-        const key = await this.describe(arn)
         if (!key) throw new RuntimeError('Payment Cryptography did not return the key it imported')
+        const arn = key.KeyArn ?? ''
 
         // The key that comes in is made by the service, and the service gives
         // it an identity of its own, so the name the operator knows it by is an

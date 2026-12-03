@@ -157,13 +157,15 @@ describe('the two halves of the exchange', () => {
     test('an import sends the block under the wrapping key', async () => {
         const {client, sent} = stubClient(() => ({Key: {KeyArn: ARN}}))
 
-        const arn = await importKeyTr31(client, KEK_ARN, 'D0112K1AB00E0000', true)
+        const key = await importKeyTr31(client, KEK_ARN, 'D0112K1AB00E0000', true)
 
         const command = sent.find((each) => each instanceof ImportKeyCommand) as ImportKeyCommand
         expect(command.input.KeyMaterial?.Tr31KeyBlock?.WrappingKeyIdentifier).toBe(KEK_ARN)
         expect(command.input.KeyMaterial?.Tr31KeyBlock?.WrappedKeyBlock).toBe('D0112K1AB00E0000')
         expect(command.input.Enabled).toBe(true)
-        expect(arn).toBe(ARN)
+        // The answer carries the key the service made, so the console does not
+        // read it again.
+        expect(key?.KeyArn).toBe(ARN)
     })
 
     test('an import of a key that stays disabled says so', async () => {
@@ -226,7 +228,7 @@ describe('the two halves of the exchange', () => {
         // the service says it does not accept it.
         const imported = await importKeyTr31(client, KEK_ARN, 'D0112K1AB00E000', true)
 
-        expect(imported).toBe(ARN)
+        expect(imported?.KeyArn).toBe(ARN)
         expect(sent.some((each) => each instanceof ImportKeyCommand)).toBe(true)
     })
 })

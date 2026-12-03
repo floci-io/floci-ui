@@ -1,6 +1,7 @@
 import {
     ExportKeyCommand,
     ImportKeyCommand,
+    type Key,
     type PaymentCryptographyClient,
 } from '@aws-sdk/client-payment-cryptography'
 import {RuntimeError, ValidationError} from '../cloud-spi/errors'
@@ -88,7 +89,7 @@ export async function importKeyTr31(
     wrappingKeyArn: string,
     wrappedKeyBlock: string,
     enabled: boolean,
-): Promise<string | null> {
+): Promise<Key | null> {
     const res = await client.send(
         new ImportKeyCommand({
             KeyMaterial: {
@@ -100,5 +101,8 @@ export async function importKeyTr31(
             Enabled: enabled,
         }),
     )
-    return res.Key?.KeyArn ?? null
+    // The answer carries the key the service made, so the console does not read
+    // it again: a read that fails after the key was made would turn a made key
+    // into a failed import.
+    return res.Key ?? null
 }

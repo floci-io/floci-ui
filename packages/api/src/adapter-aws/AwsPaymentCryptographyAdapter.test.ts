@@ -1103,6 +1103,35 @@ describe('AwsPaymentCryptographyAdapter', () => {
             expect(command.input.Enabled).toBe(false)
         })
 
+        test('a key that was made is returned even when a later read fails', async () => {
+            let made = false
+            const {client} = stubClient((command) => {
+                // The import is answered with the key the service made, and a
+                // read after it fails: the import has happened.
+                if (command instanceof ImportKeyCommand) {
+                    made = true
+                    return {Key: {...key, KeyArn: ARN}}
+                }
+                if (command instanceof GetKeyCommand && made) throw new Error('the runtime is gone')
+                return {Key: key}
+            })
+            const adapter = new AwsPaymentCryptographyAdapter(client)
+
+            // The key was made, so the import has happened. A read that fails
+            // after it does not turn a made key into a failed import, or a
+            // retry would make a second key.
+            const imported = await adapter.create({
+                values: {
+                    source: 'import',
+                    wrappingKeyArn: OTHER_KEY_ID,
+                    wrappedKeyBlock: 'D0112K1AB00E0000',
+                    importAliasName: 'alias/imported-key',
+                },
+            })
+
+            expect(imported.id).toBe(`key/${ARN}`)
+        })
+
         test('the key that comes in is named by the alias the operator gave it', async () => {
             const {client, sent} = stubClient((command) => {
                 if (command instanceof GetKeyCommand) return {Key: key}
