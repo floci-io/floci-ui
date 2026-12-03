@@ -1,6 +1,6 @@
 import dotenv from "dotenv";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { handleMcpRequest, mcpOriginAllowed } from "./mcp/http";
+import { handleMcpRequest, MCP_REQUEST_TIMEOUT_SECONDS, mcpOriginAllowed } from "./mcp/http";
 import { createMcpServer } from "./mcp/server";
 import { loadEmulatorManifest } from "./service/emulatorManifest";
 
@@ -36,10 +36,11 @@ if (http) {
     .filter(Boolean);
   Bun.serve({
     port,
-    fetch(request) {
+    fetch(request, server) {
       const { pathname } = new URL(request.url);
       if (pathname !== "/mcp") return new Response("Not Found", { status: 404 });
       if (!mcpOriginAllowed(request, trustedOrigins)) return new Response("Forbidden", { status: 403 });
+      server.timeout(request, MCP_REQUEST_TIMEOUT_SECONDS);
       return handleMcpRequest(request);
     },
   });

@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {MAX_PAGE_LIMIT, parseKeyQuery, type CollectionActionName, type ItemActionName} from '../cloud-spi/childCollections'
+import {KEY_CONDITION_OPERATORS, MAX_PAGE_LIMIT, parseKeyQuery, type CollectionActionName, type ItemActionName} from '../cloud-spi/childCollections'
 import {NotSupportedError, ValidationError} from '../cloud-spi/errors'
 import type {
     CapabilitySchema,
@@ -32,6 +32,12 @@ export interface McpAction {
     description: string
     input: z.ZodObject<z.ZodRawShape>
     run(target: ActionTarget, input: Record<string, unknown>): Promise<unknown>
+    /**
+     * For a read action whose input can still write (a query language with
+     * INSERT or DELETE): whether this call only reads. A read-only server
+     * refuses the call when it answers false.
+     */
+    readsOnly?(target: ActionTarget, input: Record<string, unknown>): boolean
 }
 
 /** Above this an object download returns its metadata only, so one call cannot flood an agent's context. */
@@ -322,9 +328,9 @@ const OBJECT_ACTIONS: Record<ObjectActionName, McpAction | null> = {
 const COLLECTION_ACTIONS: Record<CollectionActionName, McpAction | null> = {
     list: action('collectionActions', 'list', 'read', 'List the collections inside a resource.', page,
         (t, i) => t.service.listChildCollections(t.cloud, t.serviceType, t.id, i)),
-    create: action('collectionActions', 'create', 'write', 'Create a collection; describe_service lists its fields under the collection level.', {
-        values: z.record(z.string(), z.unknown()),
-    }, (t, i) => t.service.createChildCollection(t.cloud, t.serviceType, t.id, {values: i.values})),
+    create: action('collectionActions', 'create', 'write', 'Create a collection inside the resource, such as a log stream in a CloudWatch Logs group.', {
+        name: z.string().min(1).describe('The new collection\'s name.'),
+    }, (t, i) => t.service.createChildCollection(t.cloud, t.serviceType, t.id, {values: {name: i.name}})),
     delete: action('collectionActions', 'delete', 'destructive', 'Delete a collection and its items.', {
         collectionId: z.string().min(1),
     }, async (t, i) => {
@@ -364,24 +370,28 @@ const ITEM_ACTIONS: Record<ItemActionName, McpAction | null> = {
         return {ok: true}
     }),
 
-    query: action('itemActions', 'query', 'read', 'Run the store\'s own query language (SQL-like for documents, a filter pattern for logs).', {
-        collectionId,
-        query: z.string().min(1),
-        ...page,
-    }, (t, i) => {
-        const pageQuery = {cursor: i.cursor, limit: i.limit}
-        return i.collectionId
-            ? t.service.queryCollectionItems(t.cloud, t.serviceType, t.id, i.collectionId, i.query, pageQuery)
-            : t.service.queryFlatItems(t.cloud, t.serviceType, t.id, i.query, pageQuery)
-    }),
+    query: {
+        ...action('itemActions', 'query', 'read', 'Run the store\'s own query language (PartiQL or SQL for documents, a filter pattern for logs). A read-only server runs only SELECT statements on a document store.', {
+            collectionId,
+            query: z.string().min(1),
+            ...page,
+        }, (t, i) => {
+            const pageQuery = {cursor: i.cursor, limit: i.limit}
+            return i.collectionId
+                ? t.service.queryCollectionItems(t.cloud, t.serviceType, t.id, i.collectionId, i.query, pageQuery)
+                : t.service.queryFlatItems(t.cloud, t.serviceType, t.id, i.query, pageQuery)
+        }),
+        // DynamoDB's ExecuteStatement takes INSERT, UPDATE and DELETE as well as SELECT.
+        readsOnly: (t, i) => t.serviceType !== 'nosql' || /^\s*SELECT\b/i.test(String(i.query)),
+    },
 
     keyQuery: action('itemActions', 'keyQuery', 'read', 'Read items by partition key, with an optional sort key condition.', {
         index: z.string().optional(),
         partitionKey: z.string().min(1),
         sortKey: z.object({
-            operator: z.string(),
+            operator: z.enum(KEY_CONDITION_OPERATORS),
             value: z.string(),
-            to: z.string().optional(),
+            to: z.string().optional().describe('The upper bound; required with between, refused otherwise.'),
         }).optional(),
         descending: z.boolean().optional(),
         ...page,

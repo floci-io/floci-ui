@@ -15,7 +15,7 @@ import { createHealthRoutes } from "./routes/health";
 import { NotFoundError, toHttpError } from "./cloud-spi/errors";
 import type { CloudProvider } from "./cloud-spi/types";
 import { resolveScopedCloud } from "./service/defaultCloud";
-import { handleMcpRequest, MCP_PATH, mcpEnabledFromEnv, mcpOriginAllowed } from "./mcp/http";
+import { handleMcpRequest, MCP_PATH, MCP_REQUEST_TIMEOUT_SECONDS, mcpEnabledFromEnv, mcpOriginAllowed } from "./mcp/http";
 import type { McpServerOptions } from "./mcp/server";
 
 /** The part of Bun's `Server` a route may use to extend its own request's idle timeout. */
@@ -115,6 +115,7 @@ export function createApiApp(
   if (mcpEnabledFromEnv()) {
     app.on(["GET", "POST", "DELETE"], MCP_PATH, (c) => {
       if (!mcpOriginAllowed(c.req.raw, trustedOrigins)) return c.json({ error: "Forbidden" }, 403);
+      c.env?.server?.timeout(c.req.raw, MCP_REQUEST_TIMEOUT_SECONDS);
       return handleMcpRequest(c.req.raw, { scope, ...mcpOptions });
     });
   }

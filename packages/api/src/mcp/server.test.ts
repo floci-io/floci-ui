@@ -10,7 +10,7 @@ import {CloudAdapterRegistry} from '../registry/CloudAdapterRegistry'
 import {CloudProxyService} from '../service/CloudProxyService'
 import type {RuntimeProbe} from '../service/runtimeProbe'
 import {actionsFor, MCP_ACTIONS} from './actions'
-import {mcpOriginAllowed} from './http'
+import {MCP_REQUEST_TIMEOUT_SECONDS, mcpOriginAllowed} from './http'
 import {createMcpServer, mcpReadOnlyFromEnv, type McpServerOptions} from './server'
 
 function stubProbes(): Record<CloudProvider, RuntimeProbe> {
@@ -105,10 +105,12 @@ describe('Floci MCP server', () => {
         expect(tools.every((tool) => tool.annotations?.readOnlyHint === true)).toBe(true)
     })
 
-    test('marks a delete as destructive', async () => {
+    test('marks a delete, and run_action in full mode, as destructive', async () => {
         const {client} = await connect()
-        const remove = (await client.listTools()).tools.find((tool) => tool.name === 'delete_resource')
-        expect(remove?.annotations?.destructiveHint).toBe(true)
+        const tools = (await client.listTools()).tools
+        expect(tools.find((tool) => tool.name === 'delete_resource')?.annotations?.destructiveHint).toBe(true)
+        // run_action can empty a bucket or purge a queue, and the client sees only the tool's hint.
+        expect(tools.find((tool) => tool.name === 'run_action')?.annotations?.destructiveHint).toBe(true)
     })
 
     test('describe_service gives the create fields and the actions usable now', async () => {
@@ -214,6 +216,33 @@ describe('run_action table', () => {
     })
 })
 
+describe('run_action inputs', () => {
+    const target = (serviceType: string) => ({service: null as never, cloud: 'aws' as const, serviceType: serviceType as never, id: 't'})
+
+    test('a document-store query that can write is not a read', () => {
+        const query = MCP_ACTIONS.get('item.query')!
+        expect(query.readsOnly!(target('nosql'), {query: 'SELECT * FROM "orders"'})).toBe(true)
+        expect(query.readsOnly!(target('nosql'), {query: '  select * from "orders"'})).toBe(true)
+        expect(query.readsOnly!(target('nosql'), {query: 'DELETE FROM "orders" WHERE pk = \'1\''})).toBe(false)
+        expect(query.readsOnly!(target('nosql'), {query: 'INSERT INTO "orders" VALUE {\'pk\': \'1\'}'})).toBe(false)
+        // A log filter pattern only reads.
+        expect(query.readsOnly!(target('logs'), {query: 'ERROR'})).toBe(true)
+    })
+
+    test('a key query offers only the operators the parser takes', () => {
+        const keyQuery = MCP_ACTIONS.get('item.keyQuery')!.input
+        expect(keyQuery.safeParse({partitionKey: 'p', sortKey: {operator: 'eq', value: '1'}}).success).toBe(true)
+        expect(keyQuery.safeParse({partitionKey: 'p', sortKey: {operator: 'EQ', value: '1'}}).success).toBe(false)
+        expect(keyQuery.safeParse({partitionKey: 'p', sortKey: {operator: '=', value: '1'}}).success).toBe(false)
+    })
+
+    test('creating a collection names it', () => {
+        const create = MCP_ACTIONS.get('collection.create')!.input
+        expect(create.safeParse({name: 'app-2026-12-03'}).success).toBe(true)
+        expect(create.safeParse({}).success).toBe(false)
+    })
+})
+
 describe('the console API\'s /api/mcp route', () => {
     const service = new CloudProxyService(new CloudAdapterRegistry([queueAdapter([])]), stubProbes(), null)
     const app = createApiApp(new Hono(), null, new Hono(), {serviceFor: () => service, readOnly: false})
@@ -238,6 +267,18 @@ describe('the console API\'s /api/mcp route', () => {
         expect(tools).toContain('describe_service')
     })
 
+    test('raises the request timeout, so a long emptyBucket still answers', async () => {
+        const raised: number[] = []
+        const server = {timeout: (_request: Request, seconds: number) => raised.push(seconds)}
+        const response = await app.request('http://localhost:4501/api/mcp', {
+            method: 'POST',
+            headers: {'content-type': 'application/json', accept: 'application/json, text/event-stream'},
+            body: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'tools/list'}),
+        }, {server})
+        expect(response.status).toBe(200)
+        expect(raised).toEqual([MCP_REQUEST_TIMEOUT_SECONDS])
+    })
+
     test('refuses a page on another origin', async () => {
         const response = await rpc({jsonrpc: '2.0', id: 1, method: 'tools/list'}, {origin: 'https://evil.example'})
         expect(response.status).toBe(403)
@@ -249,5 +290,9 @@ describe('the console API\'s /api/mcp route', () => {
         expect(mcpOriginAllowed(request('http://localhost:4502'), [])).toBe(true)
         expect(mcpOriginAllowed(request('http://localhost:4500'), ['http://localhost:4500'])).toBe(true)
         expect(mcpOriginAllowed(request('http://evil.example'), [])).toBe(false)
+        // DNS rebinding: the attacker's name resolves here, so its origin matches the request URL.
+        const rebound = new Request('http://evil.example:4502/mcp', {headers: {origin: 'http://evil.example:4502'}})
+        expect(mcpOriginAllowed(rebound, [])).toBe(false)
+        expect(mcpOriginAllowed(rebound, ['http://evil.example:4502'])).toBe(true)
     })
 })

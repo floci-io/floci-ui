@@ -9,14 +9,28 @@ export function mcpEnabledFromEnv(env: Record<string, string | undefined> = proc
 }
 
 /**
- * Whether a request may reach the MCP server. A browser sends `Origin` on every
- * cross-site request, so a page on another site (or a DNS-rebound name) is
- * refused unless it is one of the trusted origins; agents and CLIs send none.
+ * How long one MCP request may run. emptyBucket waits up to 120 seconds, and
+ * Bun drops a connection that has sent nothing for its idle timeout (10 seconds
+ * by default), so each MCP request raises it, as the REST route does.
+ */
+export const MCP_REQUEST_TIMEOUT_SECONDS = 150
+
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+
+/**
+ * Whether a request may reach the MCP server. Agents and CLIs send no `Origin`.
+ * A browser page is let in when its origin is one of the trusted origins, or
+ * when it is this server's own origin on a loopback name. Matching the request
+ * URL alone is not enough: after DNS rebinding an attacker's hostname resolves
+ * to this server, and the page's origin and the Host header then name the same
+ * attacker hostname.
  */
 export function mcpOriginAllowed(request: Request, trustedOrigins: string[]): boolean {
     const origin = request.headers.get('origin')
     if (!origin) return true
-    return origin === new URL(request.url).origin || trustedOrigins.includes(origin)
+    if (trustedOrigins.includes(origin)) return true
+    const own = new URL(request.url)
+    return origin === own.origin && LOOPBACK_HOSTS.has(own.hostname)
 }
 
 /**

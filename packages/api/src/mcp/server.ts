@@ -233,7 +233,8 @@ export function createMcpServer(options: McpServerOptions = {}): McpServer {
         })
 
     // In a read-only server run_action is itself a read tool, and refuses any action that writes.
-    tool('run_action', readOnly ? 'read' : 'write', 'Run an action',
+    // In full mode some actions empty a bucket or purge a queue, so the shared tool is marked destructive.
+    tool('run_action', readOnly ? 'read' : 'destructive', 'Run an action',
         readOnly
             ? 'Run one of a service\'s read actions on a resource: read objects, list or query items, read a stream. describe_service lists the names and the input each takes.'
             : 'Run one of a service\'s actions on a resource: invoke a function, send or receive messages, read or write objects and items, encrypt, start an instance. describe_service lists the names and the input each takes.',
@@ -256,7 +257,11 @@ export function createMcpServer(options: McpServerOptions = {}): McpServer {
             }
             const parsed = entry.input.safeParse(args.input ?? {})
             if (!parsed.success) throw new ValidationError(z.prettifyError(parsed.error))
-            return entry.run({service: proxy, cloud: c, serviceType, id: args.id}, parsed.data)
+            const actionTarget = {service: proxy, cloud: c, serviceType, id: args.id}
+            if (readOnly && entry.readsOnly && !entry.readsOnly(actionTarget, parsed.data)) {
+                throw new NotSupportedError(`This ${args.action} can change the emulator, and this server is read-only`)
+            }
+            return entry.run(actionTarget, parsed.data)
         })
 
     return server
