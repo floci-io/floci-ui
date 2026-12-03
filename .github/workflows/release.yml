@@ -58,6 +58,18 @@ jobs:
           echo "epoch=$(git log -1 --pretty=%ct)" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+      # A re-publish of a tag cut before floci-mcp shipped (the `tag` input) still publishes
+      # floci/floci-ui: every floci-mcp step below is skipped when the tag has no npm template.
+      - name: Check whether this tag ships floci-mcp
+        id: mcp
+        run: |
+          if [ -f packages/api/npm/package.json ]; then
+            echo "ships=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ships=false" >> "$GITHUB_OUTPUT"
+            echo "This tag predates floci-mcp; publishing floci/floci-ui only" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
       # ── Build the frontend bundle (arch-independent) ───────────────────────
       - uses: pnpm/action-setup@v6
         with:
@@ -87,12 +99,14 @@ jobs:
         working-directory: packages/api
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          SHIPS_MCP: ${{ steps.mcp.outputs.ships }}
         run: |
           bun install
           bun build --compile --minify --target=bun-linux-x64-musl-baseline \
             src/index.ts --outfile "$GITHUB_WORKSPACE/native/amd64/server"
           bun build --compile --minify --target=bun-linux-arm64-musl \
             src/index.ts --outfile "$GITHUB_WORKSPACE/native/arm64/server"
+          [ "$SHIPS_MCP" = true ] || exit 0
           for target in amd64:bun-linux-x64-musl-baseline arm64:bun-linux-arm64-musl; do
             bun build --compile --minify --target="${target#*:}" \
               --define "FLOCI_MCP_VERSION=\"$VERSION\"" \
@@ -107,6 +121,7 @@ jobs:
             echo "| Binary | Bytes | MiB |"
             echo "| --- | ---: | ---: |"
             for bin in native/*/server native/*/floci-mcp; do
+              [ -e "$bin" ] || continue
               bytes=$(stat -c %s "$bin")
               echo "| \`$bin\` | $bytes | $(awk -v b="$bytes" 'BEGIN { printf "%.2f", b / 1048576 }') |"
             done
@@ -115,6 +130,7 @@ jobs:
       # The image runs on musl, so the amd64 binary is checked in the same alpine base before any
       # push: it has to answer the MCP handshake on stdio and print its version.
       - name: Check the floci-mcp binary
+        if: steps.mcp.outputs.ships == 'true'
         working-directory: packages/api
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -158,6 +174,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Build and push the floci-mcp image
+        if: steps.mcp.outputs.ships == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         env:
           SOURCE_DATE_EPOCH: ${{ steps.source_date.outputs.epoch }}

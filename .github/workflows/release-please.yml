@@ -90,16 +90,30 @@ jobs:
         with:
           ref: refs/tags/${{ inputs.tag || needs.release-please.outputs.tag-name }}
 
+      # A tag cut before floci-mcp shipped has no npm template: nothing to publish.
+      - name: Check whether this tag ships floci-mcp
+        id: mcp
+        run: |
+          if [ -f packages/api/npm/package.json ]; then
+            echo "ships=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ships=false" >> "$GITHUB_OUTPUT"
+            echo "This tag predates floci-mcp; nothing to publish to npm" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
       - uses: actions/setup-node@v7.1.0
+        if: steps.mcp.outputs.ships == 'true'
         with:
           node-version: '24'
           registry-url: https://registry.npmjs.org
 
       - uses: oven-sh/setup-bun@v2
+        if: steps.mcp.outputs.ships == 'true'
         with:
           bun-version: '1.4.5'
 
       - name: Build the package
+        if: steps.mcp.outputs.ships == 'true'
         working-directory: packages/api
         env:
           VERSION: ${{ inputs.tag || needs.release-please.outputs.tag-name }}
@@ -112,6 +126,7 @@ jobs:
       # A re-publish run (the `tag` input) reaches this job too, and npm refuses a version it
       # already has, so an existing version is left alone rather than failing the run.
       - name: Check whether this version is on npm
+        if: steps.mcp.outputs.ships == 'true'
         id: published
         env:
           VERSION: ${{ inputs.tag || needs.release-please.outputs.tag-name }}
@@ -125,11 +140,11 @@ jobs:
 
       # Trusted publishing (OIDC login) needs npm >= 11.5.1.
       - name: Upgrade npm for trusted publishing
-        if: steps.published.outputs.exists != 'true'
+        if: steps.mcp.outputs.ships == 'true' && steps.published.outputs.exists != 'true'
         run: npm install -g npm@11 && npm --version
 
       - name: Publish to npm
-        if: steps.published.outputs.exists != 'true'
+        if: steps.mcp.outputs.ships == 'true' && steps.published.outputs.exists != 'true'
         working-directory: packages/api/npm
         run: npm publish --provenance --access public
 
