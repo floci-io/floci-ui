@@ -36,6 +36,9 @@ services:
       FLOCI_GCP_ENDPOINT: http://floci-gcp:4588
       FLOCI_GCP_PROJECT: floci-local
       FLOCI_OCI_ENDPOINT: http://floci-oci:4599
+      # The emulators are published on the host's localhost, which is where an agent's
+      # code reaches them; the MCP connection_info tool reports that host.
+      FLOCI_CLIENT_HOST: localhost
       PORT: "4501"
     depends_on:
       - floci

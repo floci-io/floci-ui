@@ -2,7 +2,7 @@ import {afterEach, beforeEach, describe, expect, test} from 'bun:test'
 import {connectionInfo} from './connectionInfo'
 
 const VARIABLES = [
-    'FLOCI_CLOUD', 'FLOCI_ENDPOINT', 'AWS_ENDPOINT_URL', 'AWS_ACCESS_KEY_ID', 'AWS_REGION',
+    'FLOCI_CLOUD', 'FLOCI_CLIENT_HOST', 'FLOCI_ENDPOINT', 'AWS_ENDPOINT_URL', 'AWS_ACCESS_KEY_ID', 'AWS_REGION',
     'FLOCI_AZURE_ENDPOINT', 'FLOCI_AZ_ENDPOINT', 'FLOCI_AZURE_ACCOUNT_NAME', 'FLOCI_AZURE_SUBSCRIPTION_ID',
     'FLOCI_GCP_ENDPOINT', 'FLOCI_GP_ENDPOINT', 'FLOCI_GCP_PROJECT',
     'FLOCI_OCI_ENDPOINT', 'FLOCI_OCI_REGION', 'FLOCI_OCI_NAMESPACE',
@@ -43,6 +43,20 @@ describe('connectionInfo', () => {
         expect(info.env.AWS_REGION).toBe('ap-south-1')
     })
 
+    test('aws: a real access key on the server is never returned', () => {
+        process.env.AWS_ACCESS_KEY_ID = 'AKIAIOSFODNN7EXAMPLE'
+        const info = connectionInfo('aws')
+        expect(info.env.AWS_ACCESS_KEY_ID).toBe('000000000000')
+        expect(info.env.AWS_SECRET_ACCESS_KEY).toBe('test')
+        expect(JSON.stringify(info)).not.toContain('AKIAIOSFODNN7EXAMPLE')
+        expect(info.notes.join(' ')).toContain('not returned')
+    })
+
+    test('aws: the emulator key test is returned as it is', () => {
+        process.env.AWS_ACCESS_KEY_ID = 'test'
+        expect(connectionInfo('aws').env.AWS_ACCESS_KEY_ID).toBe('test')
+    })
+
     test('azure: a storage connection string for the configured account on the configured endpoint', () => {
         process.env.FLOCI_AZURE_ENDPOINT = 'http://localhost:14577'
         process.env.FLOCI_AZURE_ACCOUNT_NAME = 'teststore'
@@ -67,6 +81,13 @@ describe('connectionInfo', () => {
         expect(info.env.CLOUDSDK_API_ENDPOINT_OVERRIDES_STORAGE).toBe('http://localhost:14588/storage/v1/')
         expect(info.env.CLOUDSDK_API_ENDPOINT_OVERRIDES_CONTAINER).toBe('http://localhost:14588/container/')
         expect(info.env.CLOUDSDK_API_ENDPOINT_OVERRIDES_SECRETMANAGER).toBe('http://localhost:14588/')
+    })
+
+    test('gcp: an https endpoint keeps its scheme for the storage emulator', () => {
+        process.env.FLOCI_GCP_ENDPOINT = 'https://emulator.example:8443'
+        const info = connectionInfo('gcp')
+        expect(info.env.STORAGE_EMULATOR_HOST).toBe('https://emulator.example:8443')
+        expect(info.env.PUBSUB_EMULATOR_HOST).toBe('emulator.example:8443')
     })
 
     test('oci: one endpoint for the CLI and SDKs, with the tenancy and region', () => {
@@ -95,10 +116,24 @@ describe('connectionInfo', () => {
         expect(info.notes.at(-1)).toContain('host.docker.internal')
     })
 
-    test('an endpoint on another host is reported as it is', () => {
+    test('an endpoint on another host is reported as it is, with a note on container names', () => {
         process.env.AWS_ENDPOINT_URL = 'http://floci:4566'
         const info = connectionInfo('aws')
         expect(info.endpoint).toBe('http://floci:4566')
         expect(info.serverEndpoint).toBeUndefined()
+        expect(info.notes.at(-1)).toContain('FLOCI_CLIENT_HOST')
+    })
+
+    test('FLOCI_CLIENT_HOST names the host clients use, such as localhost for a Compose service', () => {
+        process.env.FLOCI_CLIENT_HOST = 'localhost'
+        process.env.FLOCI_AZURE_ENDPOINT = 'http://floci-az:4577'
+        const info = connectionInfo('azure')
+        expect(info.endpoint).toBe('http://localhost:4577')
+        expect(info.serverEndpoint).toBe('http://floci-az:4577')
+        expect(info.env.AZURE_STORAGE_CONNECTION_STRING).toContain('BlobEndpoint=http://localhost:4577/')
+    })
+
+    test('a localhost endpoint carries no note on container names', () => {
+        expect(connectionInfo('aws').notes.join(' ')).not.toContain('FLOCI_CLIENT_HOST')
     })
 })

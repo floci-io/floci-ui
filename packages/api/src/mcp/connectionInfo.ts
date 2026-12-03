@@ -33,19 +33,36 @@ export interface ConnectionInfo {
     notes: string[]
 }
 
+/** Access keys the emulators hand out themselves: `test`, or a 12-digit account id. */
+const EMULATOR_ACCESS_KEY = /^(test|\d{12})$/
+/** The shape of a real AWS secret access key. */
+const AWS_SECRET_SHAPE = /^[A-Za-z0-9/+]{40}$/
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+
 /**
- * Inside a container the emulators are on the Docker host, so this server may reach them at
- * host.docker.internal. The agent and the code it writes run on that host, where the same
- * emulator answers on localhost.
+ * The host clients on the user's machine use for an endpoint. FLOCI_CLIENT_HOST names it
+ * when the server reaches the emulators by another name, such as a Docker Compose service
+ * name. Without it, host.docker.internal (this server in a container, the emulators on the
+ * Docker host) becomes localhost, where the same emulator answers.
  */
 function forClients(endpoint: string): string {
+    const clientHost = process.env.FLOCI_CLIENT_HOST?.trim()
     try {
         const url = new URL(endpoint)
-        if (url.hostname !== 'host.docker.internal') return endpoint
-        url.hostname = 'localhost'
+        const host = clientHost || (url.hostname === 'host.docker.internal' ? 'localhost' : undefined)
+        if (!host || url.hostname === host) return endpoint
+        url.hostname = host
         return url.toString().replace(/\/$/, endpoint.endsWith('/') ? '/' : '')
     } catch {
         return endpoint
+    }
+}
+
+function hostOf(endpoint: string): string | undefined {
+    try {
+        return new URL(endpoint).hostname
+    } catch {
+        return undefined
     }
 }
 
@@ -54,10 +71,24 @@ function hostPort(endpoint: string): string {
     return url.port ? `${url.hostname}:${url.port}` : url.host
 }
 
+/**
+ * The credentials to hand a client. The console signs the default account with the server's
+ * own AWS_ACCESS_KEY_ID, which may be a real key exported in the user's shell; that pair is
+ * never returned, and the client gets the account id as its key instead, which the emulator
+ * accepts for the same account.
+ */
+function emulatorCredentials(accountId: string): {accessKeyId: string; secretAccessKey: string; withheld: boolean} {
+    const {accessKeyId, secretAccessKey} = credentialsForAccount(accountId)
+    if (EMULATOR_ACCESS_KEY.test(accessKeyId) && !AWS_SECRET_SHAPE.test(secretAccessKey)) {
+        return {accessKeyId, secretAccessKey, withheld: false}
+    }
+    return {accessKeyId: accountId, secretAccessKey: 'test', withheld: true}
+}
+
 function aws(endpoint: string, account?: string, region?: string): Omit<ConnectionInfo, 'cloud' | 'endpoint'> {
     const accountId = resolveAccountId(account)
     const awsRegion = resolveRegion(region)
-    const {accessKeyId, secretAccessKey} = credentialsForAccount(accountId)
+    const {accessKeyId, secretAccessKey, withheld} = emulatorCredentials(accountId)
     return {
         identity: {accountId, region: awsRegion},
         env: {
@@ -71,6 +102,9 @@ function aws(endpoint: string, account?: string, region?: string): Omit<Connecti
             'The AWS CLI v2 and current SDKs read AWS_ENDPOINT_URL. Older ones need it on the client or `aws --endpoint-url`.',
             'A 12-digit access key is used as the account id, so the access key selects the account.',
             'S3 clients may need path-style addressing (forcePathStyle) for bucket names that are not valid host names.',
+            ...(withheld
+                ? ['The server\'s own AWS credentials do not look like emulator credentials, so they are not returned; the account id is the access key here. If the emulator enforces IAM, use a key registered in it.']
+                : []),
         ],
     }
 }
@@ -109,7 +143,7 @@ function gcp(endpoint: string): Omit<ConnectionInfo, 'cloud' | 'endpoint'> {
     return {
         identity: {project, location: gcpLocation()},
         env: {
-            STORAGE_EMULATOR_HOST: `http://${host}`,
+            STORAGE_EMULATOR_HOST: `${new URL(endpoint).protocol}//${host}`,
             PUBSUB_EMULATOR_HOST: host,
             FIRESTORE_EMULATOR_HOST: host,
             DATASTORE_EMULATOR_HOST: host,
@@ -154,13 +188,17 @@ export function connectionInfo(cloud: CloudProvider, scope: {account?: string; r
         : cloud === 'azure' ? azure(endpoint)
             : cloud === 'gcp' ? gcp(endpoint)
                 : oci(endpoint)
+    const host = hostOf(endpoint)
+    const notes = serverEndpoint !== endpoint
+        ? [...parts.notes, `This server reaches the emulator at ${serverEndpoint}; from the user's machine it is ${endpoint}.`]
+        : host && !LOOPBACK_HOSTS.has(host)
+            ? [...parts.notes, `This is the address this server uses. If ${host} resolves only inside a container network (a Docker Compose service name, for example), code on the user's machine reaches the emulator on its published port on localhost instead; setting FLOCI_CLIENT_HOST=localhost on the server reports that.`]
+            : parts.notes
     return {
         cloud,
         endpoint,
         ...(serverEndpoint !== endpoint ? {serverEndpoint} : {}),
         ...parts,
-        notes: serverEndpoint !== endpoint
-            ? [...parts.notes, `This server runs in a container and reaches the emulator at ${serverEndpoint}; from the user's machine it is ${endpoint}.`]
-            : parts.notes,
+        notes,
     }
 }

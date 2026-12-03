@@ -257,6 +257,7 @@ console also serves it at `/api/mcp`. Both refuse browser requests from origins 
 | Variable | Default |
 |---|---|
 | `FLOCI_MCP_READ_ONLY` | unset. `true` offers only the tools and actions that change nothing |
+| `FLOCI_CLIENT_HOST` | unset. The host `connection_info` tells clients to use when the server reaches the emulators by another name, such as `localhost` when the endpoints name Docker Compose services. `host.docker.internal` is reported as `localhost` without it |
 | `FLOCI_MCP` | unset. `false` turns off the console's `/api/mcp` route |
 
 ### Remote hosts and reverse proxies
