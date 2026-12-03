@@ -10,6 +10,7 @@ import {
     type SSMClient,
 } from '@aws-sdk/client-ssm'
 import {resolveRegion} from '../aws'
+import {regionFromArn} from './arnRegion'
 import {RuntimeError, ValidationError} from '../cloud-spi/errors'
 import {awsParametersSchema, PARAMETER_NAME_MAX_LENGTH, PARAMETER_TYPES} from '../cloud-spi/parametersSchema'
 import type {
@@ -184,12 +185,11 @@ function toResource(parameter: ParameterMetadata, tagLookup: TagLookup, region: 
         cloud: 'aws',
         service: 'parameters',
         type: 'parameter',
-        // DescribeParameters returns no ARN, so the region is the one the
-        // SSM client is scoped to, which is where the parameter lives.
-        region,
+        region: regionFromArn(parameter.ARN) ?? region,
         createdAt: parameter.LastModifiedDate ? parameter.LastModifiedDate.toISOString() : null,
         status: null,
         metadata: {
+            arn: parameter.ARN,
             parameterType: parameter.Type,
             version: parameter.Version,
             description: parameter.Description,
