@@ -363,6 +363,14 @@ export function DynamicResourceView({
     onSuccess: (resource) => {
       selectResource(resource);
       setCreateOpen(false);
+      // The resource was made, but the name it was to be known by could not be,
+      // so the operator is told rather than left to look for a name that is
+      // not there.
+      if (resource.metadata?.namesUnavailable === true) {
+        setWarningToast(
+          "The key was made, but the name it was to be known by could not be made, so it is known by its identity.",
+        );
+      }
       void qc.invalidateQueries({
         queryKey: ["cloud-resources", accountId, region, cloud, service],
       });
@@ -487,6 +495,7 @@ export function DynamicResourceView({
   const [editingResource, setEditingResource] = useState<CloudResource | null>(null);
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [successToast, setSuccessToast] = useState<string | null>(null);
+  const [warningToast, setWarningToast] = useState<string | null>(null);
 
   useEffect(() => {
     if (successToast) {
@@ -494,6 +503,13 @@ export function DynamicResourceView({
       return () => clearTimeout(timer);
     }
   }, [successToast]);
+
+  useEffect(() => {
+    if (warningToast) {
+      const timer = setTimeout(() => setWarningToast(null), 8000);
+      return () => clearTimeout(timer);
+    }
+  }, [warningToast]);
 
   const updateMut = useMutation({
     mutationFn: ({ id, values }: { id: string; values: Record<string, unknown> }) =>
@@ -1427,6 +1443,27 @@ export function DynamicResourceView({
           }}
         >
           {successToast}
+        </div>
+      )}
+      {warningToast && (
+        <div
+          role="alert"
+          style={{
+            position: "fixed",
+            bottom: successToast ? 84 : 24,
+            right: 24,
+            background: "var(--status-warn-tint)",
+            color: "var(--status-warn)",
+            border: "1px solid var(--status-warn)",
+            padding: "10px 18px",
+            borderRadius: 6,
+            boxShadow: "0 4px 16px rgba(0,0,0,0.3)",
+            zIndex: 1000,
+            fontSize: 13,
+            fontWeight: 500,
+          }}
+        >
+          {warningToast}
         </div>
       )}
     </div>

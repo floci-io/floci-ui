@@ -1522,6 +1522,40 @@ describe("DynamicResourceView a field that names another resource", () => {
     );
   });
 
+  it("says so when a key was made but the name it was to be known by could not be", async () => {
+    vi.mocked(listCloudResources).mockResolvedValue([keyA]);
+    vi.mocked(createCloudResource).mockResolvedValue({
+      ...keyB,
+      metadata: {...keyB.metadata, namesUnavailable: true},
+    });
+
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({defaultOptions: {queries: {retry: false}}});
+    const {container} = render(
+      <QueryClientProvider client={queryClient}>
+        <DynamicResourceView
+          cloud="aws"
+          service="paymentcryptography"
+          serviceAvailability="available"
+          cloudStatus={cloudStatus}
+          onOpenInfo={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+
+    await screen.findByText("key-a");
+    await user.click(screen.getByRole("button", {name: "Create"}));
+    const form = container.querySelector("form.dynamic-form");
+    if (!form) throw new Error("the create form did not open");
+    await user.click(within(form as HTMLElement).getByRole("button", {name: "Create"}));
+
+    // The key was made, so the operator is told the name is not there rather
+    // than left to look for a name that was never made.
+    await waitFor(() =>
+      expect(screen.getByText(/the name it was to be known by could not be made/)).toBeDefined(),
+    );
+  });
+
   it("offers a key created while the page was open", async () => {
     let created = false;
     vi.mocked(listCloudResources).mockImplementation(async () => (created ? [keyA, keyB] : [keyA]));
