@@ -56,6 +56,7 @@ export function StorageObjectBrowser({cloud, resource, capabilities = [], runtim
     const [folderName, setFolderName] = useState('')
     const [createFolderOpen, setCreateFolderOpen] = useState(false)
     const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null)
+    const returnFocusToKey = useRef<string | null>(null)
     const [copyObject, setCopyObject] = useState<StorageObject | null>(null)
     const [search, setSearch] = useState('')
     const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set())
@@ -485,13 +486,27 @@ export function StorageObjectBrowser({cloud, resource, capabilities = [], runtim
                                                 }}>
                                                     Confirm
                                                 </button>
-                                                <button className="button compact" type="button" onClick={() => setDeleteConfirm(null)}>
+                                                <button className="button compact" type="button" autoFocus onClick={() => {
+                                                    returnFocusToKey.current = object.key
+                                                    setDeleteConfirm(null)
+                                                }}>
                                                     Cancel
                                                 </button>
                                             </div>
                                         ) : (
                                             deleteCapability && (
-                                                <button className="icon-btn danger" disabled={!canDelete} title={deleteCapability.reason ?? `Delete ${object.name}`} onClick={() => setDeleteConfirm(object.key)}>
+                                                <button
+                                                    ref={(el) => {
+                                                        if (el && returnFocusToKey.current === object.key) {
+                                                            returnFocusToKey.current = null
+                                                            el.focus()
+                                                        }
+                                                    }}
+                                                    className="icon-btn danger"
+                                                    disabled={!canDelete}
+                                                    title={deleteCapability.reason ?? `Delete ${object.name}`}
+                                                    onClick={() => setDeleteConfirm(object.key)}
+                                                >
                                                     <Trash2 size={13}/>
                                                 </button>
                                             )
