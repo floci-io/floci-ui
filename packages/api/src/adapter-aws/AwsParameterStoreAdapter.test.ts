@@ -65,11 +65,20 @@ describe('AwsParameterStoreAdapter', () => {
         expect(adapter.schema().displayName).toBe('SSM Parameter Store')
     })
 
-    // DescribeParameters returns no ARN, so the region is the client's.
-    test('reports the region the SSM client is scoped to', async () => {
+    test('reads the ARN and takes the region from it', async () => {
+        const arn = 'arn:aws:ssm:eu-west-3:000000000000:parameter/floci/app/region'
+        const {client} = runtimeStub({describe: {Parameters: [{...plain, ARN: arn}]}})
+        const [resource] = await new AwsParameterStoreAdapter(client, 'ap-south-1').list()
+
+        expect(resource?.region).toBe('eu-west-3')
+        expect(resource?.metadata.arn).toBe(arn)
+    })
+
+    test('falls back to the client region when a parameter has no ARN', async () => {
         const resources = await new AwsParameterStoreAdapter(runtimeStub().client, 'eu-west-3').list()
 
         expect(resources.map((r) => r.region)).toEqual(['eu-west-3', 'eu-west-3'])
+        expect(resources[0]?.metadata.arn).toBeUndefined()
     })
 
     test('lists parameters with their metadata', async () => {
