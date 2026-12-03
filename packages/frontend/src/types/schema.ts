@@ -181,11 +181,11 @@ export interface ServiceSchema {
      * carry another. At most one rule per discriminator: a consumer that asks
      * for a discriminator takes the first rule that names it.
      *
-     * <p>The absence of a rule is a rule of its own, and the three states are
-     * told apart: a service that publishes no pairings, a rule for another
-     * discriminator, and a discriminator value the table does not name are
-     * three different answers. A panel that reads the absence as "anything
-     * goes" offers pairings the adapter refuses.
+     * <p>The absence of a rule is a rule of its own and both sides must read it
+     * the same way: a service that publishes no pairings, a rule for another
+     * discriminator, and a discriminator value the table does not name all mean
+     * that nothing may carry the resource. A panel that reads the absence as
+     * "anything goes" offers pairings the adapter refuses.
      */
     pairings?: PairingRule[]
     notice?: string

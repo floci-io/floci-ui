@@ -224,7 +224,13 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
         // and the branch is taken on the validated value. A request that does
         // not say what it makes is refused: it would otherwise make a key where
         // the caller meant an alias.
-        const source = oneOf(requiredString(input.values.source, 'source'), PAYMENT_CRYPTOGRAPHY_SOURCES, 'source')
+        // The form names the source, and the kind the form used to name is
+        // still read, so a client written against the older contract still
+        // makes what it asked for. A request that names neither is refused:
+        // it would otherwise make a key where the caller meant an alias.
+        const named = optionalString(input.values.source, 'source') ?? optionalString(input.values.kind, 'kind')
+        if (named === undefined) throw new ValidationError('source is required')
+        const source = oneOf(named, PAYMENT_CRYPTOGRAPHY_SOURCES, 'source')
         if (source === 'import') {
             return this.importKey(input)
         }
@@ -361,6 +367,13 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
 
         const key = await this.describe(arn)
         if (!key) throw new RuntimeError('Payment Cryptography did not return the key it imported')
+
+        // The key that comes in is made by the service, and the service gives
+        // it an identity of its own, so the name the operator knows it by is an
+        // alias the console makes for it.
+        const aliasName = optionalString(input.values.importAliasName, 'importAliasName')
+        if (aliasName) await this.createAlias({values: {aliasName, aliasTargetKey: arn}})
+
         return toResource(key, {tags: []})
     }
 

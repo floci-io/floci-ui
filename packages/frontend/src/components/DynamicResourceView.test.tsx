@@ -2257,6 +2257,7 @@ describe("DynamicResourceView the material a payment key leaves under", () => {
       keyAlgorithm: "AES_256",
       keyUsage: "TR31_P1_PIN_GENERATION_KEY",
       keyModesOfUse: {Generate: true},
+      arn: CARRIED_ARN,
     },
   };
 
@@ -2276,6 +2277,9 @@ describe("DynamicResourceView the material a payment key leaves under", () => {
       keyAlgorithm: "AES_256",
       keyUsage: "TR31_K0_KEY_ENCRYPTION_KEY",
       keyModesOfUse: {Wrap: true, Unwrap: true},
+      // The request names the wrapping key by its ARN, so a key the console can
+      // offer carries one.
+      arn: WRAPPING_ARN,
     },
   };
 

@@ -41,7 +41,12 @@ const key: CloudResource = {
   region: "us-east-1",
   createdAt: null,
   status: "CREATE_COMPLETE",
-  metadata: {enabled: true, exportable: true, keyAlgorithm: "AES_256"},
+  metadata: {
+    enabled: true,
+    exportable: true,
+    keyAlgorithm: "AES_256",
+    arn: "arn:aws:payment-cryptography:us-east-1:000000000000:key/abc",
+  },
 };
 
 const wrapping: CloudResource = {
@@ -55,6 +60,7 @@ const wrapping: CloudResource = {
     keyAlgorithm: "AES_256",
     keyUsage: "TR31_K0_KEY_ENCRYPTION_KEY",
     keyModesOfUse: {Wrap: true, Unwrap: true},
+    arn: "arn:aws:payment-cryptography:us-east-1:000000000000:key/kek",
   },
 };
 
@@ -292,8 +298,8 @@ describe("the material a payment key leaves under", () => {
     // The rule that overrides the frame of the table belongs beside the other
     // rules rather than in the markup.
     expect(source).not.toContain("style={{");
-    expect(source).toContain("inspector-input-row");
-    expect(stylesheet).toContain(".inspector-input-row");
+    expect(source).toContain("input-row plain");
+    expect(stylesheet).toContain(".input-row.plain");
   });
 
   it("says so when the clipboard refuses", async () => {

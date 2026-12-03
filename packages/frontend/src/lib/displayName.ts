@@ -76,20 +76,9 @@ export function namesLabel(names: string[]): string {
  * the alias itself are not shown under the same label.
  */
 export function displayNameOf(resource: CloudResource | undefined): string {
-  const names = namesOf(resource);
-  const identity = identityOf(resource);
-  if (names.length === 0) {
-    // The names could not be read, so the resource is not a resource that has
-    // none: the console says the name is unknown rather than showing the
-    // identity as if it were the name.
-    if (namesUnavailableOf(resource)) return `name unknown · ${identity}`;
-    return identity;
-  }
-  const label = namesLabel(names);
-  // The identity is beside the names only when it is not one of them, so an
-  // identity that is already named is not named twice.
-  if (identity === label || names.includes(identity)) return label;
-  return identity ? `${label} · ${identity}` : label;
+  // The rule is written once: a choice is offered under the name and the
+  // identity beside it, and a name is the same in both.
+  return optionLabelOf(resource);
 }
 
 /**

@@ -149,7 +149,7 @@ export function PaymentCryptographyExportSection({
       <p className="muted compact-text">
         The key leaves under a TR-31 block the service wraps with a key of this account.
       </p>
-      <div className="input-row inspector-input-row">
+      <div className="input-row plain">
         <select
           className="input"
           aria-label="Wrapping key"
@@ -196,9 +196,11 @@ export function PaymentCryptographyExportSection({
             // one, so the state goes before the new material arrives.
             resetCopy();
             // The request names the wrapping key by the ARN the service takes,
-            // so the id the console knows it by is resolved to it here.
+            // so the id the console knows it by is resolved to it here. A key
+            // that has no ARN is not offered, so there is always one.
             const chosen = allowed.find((row) => row.id === wrappingKey);
-            exportMut.mutate({resource, wrappingKeyArn: String(chosen?.metadata.arn ?? wrappingKey)});
+            if (!chosen) return;
+            exportMut.mutate({resource, wrappingKeyArn: String(chosen.metadata.arn)});
           }}
         >
           <Download size={12} />
@@ -267,7 +269,7 @@ export function PaymentCryptographyExportSection({
           )}
         </>
       )}
-      {exportMut.error instanceof Error && (
+      {exportMut.error instanceof Error && exportMut.variables?.resource.id === resourceId && (
         <p className="form-error" role="alert">
           {exportMut.error.message}
         </p>
@@ -292,6 +294,9 @@ function candidatesSentence(
 ): string {
   if (failed) {
     return "The keys of this account could not be read, so it is not known which of them may carry this one.";
+  }
+  if (!pairingsPublished(schema)) {
+    return "The service has not published which keys may carry this one, so the console cannot offer one.";
   }
   if (loading || accountResources === undefined) {
     return "The keys of this account have not been read yet, so it is not known which of them may carry this one.";

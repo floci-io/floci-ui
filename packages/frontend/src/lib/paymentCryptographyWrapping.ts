@@ -92,12 +92,18 @@ export function wrappingKeysFor(
   const carriedAlgorithm = String(carried.metadata?.keyAlgorithm ?? "");
   const allowed = allowedAlgorithms(schema, carriedAlgorithm);
   if (allowed === undefined) return [];
+  // A key whose algorithm was not read is a key the console knows nothing
+  // about, which is not a key that may not be carried.
+  if (!carriedAlgorithm) return [];
 
   return (resources ?? []).filter((row) => {
     if (row.type !== "key") return false;
     // A key may not carry itself, and the service refuses a key that does.
     if (row.id === carried.id) return false;
     if (row.metadata?.mayWrap !== true) return false;
+    // The request names the wrapping key by its ARN, so a key that has none is
+    // not one the console can ask for.
+    if (typeof row.metadata?.arn !== "string" || row.metadata.arn === "") return false;
     const algorithm = String(row.metadata?.keyAlgorithm ?? "");
     return allowed.includes(algorithm);
   });

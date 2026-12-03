@@ -699,6 +699,26 @@ describe('AwsPaymentCryptographyAdapter', () => {
             expect(sent.some((command) => command instanceof CreateKeyCommand)).toBe(false)
         })
 
+        test('a source named the way the form used to name it is still read', async () => {
+            const {client, sent} = stubClient((command) => {
+                if (command instanceof CreateKeyCommand) return {Key: key}
+                return {}
+            })
+            const adapter = new AwsPaymentCryptographyAdapter(client)
+
+            // A client written against the older contract still makes what it
+            // asked for.
+            await adapter.create({
+                values: {
+                    kind: 'keys',
+                    keyUsage: 'TR31_K0_KEY_ENCRYPTION_KEY',
+                    keyAlgorithm: 'AES_256',
+                    ...ENCRYPT_AND_WRAP,
+                },
+            })
+            expect(sent.some((command) => command instanceof CreateKeyCommand)).toBe(true)
+        })
+
         test('refuses a source the service does not name', async () => {
             const {client, sent} = runtimeStub()
             const adapter = new AwsPaymentCryptographyAdapter(client)
@@ -1081,6 +1101,32 @@ describe('AwsPaymentCryptographyAdapter', () => {
 
             const command = sent.find((each) => each instanceof ImportKeyCommand) as ImportKeyCommand
             expect(command.input.Enabled).toBe(false)
+        })
+
+        test('the key that comes in is named by the alias the operator gave it', async () => {
+            const {client, sent} = stubClient((command) => {
+                if (command instanceof GetKeyCommand) return {Key: key}
+                if (command instanceof CreateAliasCommand) {
+                    return {Alias: {AliasName: 'alias/imported-key', KeyArn: ARN}}
+                }
+                return {Key: {KeyArn: ARN}}
+            })
+            const adapter = new AwsPaymentCryptographyAdapter(client)
+
+            await adapter.create({
+                values: {
+                    source: 'import',
+                    wrappingKeyArn: OTHER_KEY_ID,
+                    wrappedKeyBlock: 'D0112K1AB00E0000',
+                    importAliasName: 'alias/imported-key',
+                },
+            })
+
+            // The key that comes in is made by the service, so the name it is
+            // known by is an alias the console makes for it.
+            const alias = sent.find((each) => each instanceof CreateAliasCommand) as CreateAliasCommand
+            expect(alias?.input.AliasName).toBe('alias/imported-key')
+            expect(alias?.input.KeyArn).toBe(ARN)
         })
 
         test('the import is made with the ARN the wrapping key resolved to', async () => {

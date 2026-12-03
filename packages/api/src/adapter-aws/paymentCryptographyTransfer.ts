@@ -9,37 +9,20 @@ import type {ExportedKeyMaterial, ExportedKeyMaterialFormat} from '../cloud-spi/
 export type {ExportedKeyMaterial}
 
 /**
- * The form a TR-31 block is written in: a version identifier and then the
- * block itself, one character per byte.
- *
- * <p>The block is not hexadecimal throughout: its header carries the usage and
- * the algorithm as the characters the reference names them with, so the block
- * is written in digits and letters rather than in digits and A to F. Only the
- * version identifier is written in hexadecimal, and it is the first two
- * characters of the block.
- *
- * <p>Nothing else is checked here: the length of a block is not a rule of the
- * reference, so a check that refused a block the service would have accepted
- * would blame the caller for the service's own format.
- */
-const BLOCK_PATTERN = /^[0-9A-Fa-f]{2}[0-9A-Za-z]*$/
-
-/**
  * The block a key comes in under, in the form the reference writes it in.
  *
  * <p>A block that came out of a tool or out of a textarea carries the line
  * breaks it was wrapped at, and the reference has no room for them, so the
- * whitespace is taken off here rather than refused there. What is left has to
- * be a block, so a slip of the keyboard is refused as one.
+ * whitespace is taken off here rather than refused there.
+ *
+ * <p>The form of a block is the service's own rule: a block travels in the
+ * characters the reference names it with, and a rule written here would refuse
+ * blocks the service takes. Only the emptiness of the block is told apart here,
+ * and the service says whether it accepts the rest.
  */
 function canonicalBlock(block: string): string {
     const canonical = stripWhitespace(block)
     if (!canonical) throw new ValidationError('the wrapped key block is empty')
-    if (!BLOCK_PATTERN.test(canonical)) {
-        throw new ValidationError(
-            'the wrapped key block must be a TR-31 key block: a version identifier and then the block itself',
-        )
-    }
     return canonical
 }
 
@@ -82,9 +65,6 @@ export async function exportKeyTr31(
     }
     // The material the console publishes is one its own import form takes, so
     // the two halves of the exchange agree on what a block is.
-    if (!BLOCK_PATTERN.test(material)) {
-        throw new RuntimeError('Payment Cryptography returned material that is not a TR-31 key block')
-    }
     // The request asked for a TR-31 block, so the material is in that form
     // whether or not the service says so.
     const format: ExportedKeyMaterialFormat = 'TR31_KEY_BLOCK'

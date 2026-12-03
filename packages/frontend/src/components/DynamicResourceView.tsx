@@ -17,7 +17,6 @@ import { ResourceInspector } from "@/components/ResourceInspector";
 import { ResourceTable } from "@/components/ResourceTable";
 import { StorageObjectBrowser } from "@/components/StorageObjectBrowser";
 import { displayNameOf, optionLabelOf } from "@/lib/displayName";
-import { pairingsPublished } from "@/lib/paymentCryptographyWrapping";
 import { getPath } from "@/lib/resourcePath";
 import { deleteWaves } from "@/lib/deleteOrder";
 import {
@@ -210,7 +209,7 @@ export function DynamicResourceView({
       // pairings a panel offers the choices of: both are the schema's rules,
       // not this view's. The two are one condition, so neither of them reads
       // the account's list while the runtime is unreachable.
-      (namesAnotherResource(schemaQuery.data) || pairingsPublished(schemaQuery.data)),
+      (namesAnotherResource(schemaQuery.data) || schemaPublishesPairings(schemaQuery.data)),
   });
   // The choices of a field that names another resource come from a request of
   // their own, and a failed one leaves the field empty: an account with no keys
@@ -1453,6 +1452,17 @@ const AWS_GLOBAL_SERVICES: ReadonlySet<CloudServiceType> = new Set<CloudServiceT
 
 function namesAnotherResource(schema: ServiceSchema | undefined): boolean {
   return Boolean(schema?.fields?.some((field) => field.optionsFrom));
+}
+
+/**
+ * Whether the schema publishes the pairings a panel offers the choices of.
+ *
+ * <p>This is the schema's own rule, and it is not the same as the panel's:
+ * the panel asks whether the service published a rule it can read, and this
+ * asks whether there is anything there at all.
+ */
+function schemaPublishesPairings(schema: ServiceSchema | undefined): boolean {
+  return Boolean(schema?.pairings && schema.pairings.length > 0);
 }
 
 /**

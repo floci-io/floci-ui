@@ -620,6 +620,21 @@ export function awsPaymentCryptographySchema(): ServiceSchema {
                 description: 'The TR-31 block the key comes in under, as the service wrote it.',
             },
             {
+                // The key that comes in is made by the service, and the service
+                // gives it an identity of its own, so the name it is known by
+                // is an alias the console makes for it.
+                name: 'importAliasName',
+                label: 'Alias Name',
+                type: 'text',
+                required: false,
+                group: 'Import',
+                visibleWhen: {field: 'source', equals: 'import'},
+                requiredWhen: {field: 'source', equals: 'import'},
+                description:
+                    'The name the imported key is known by, as an alias: alias/imported-key. ' +
+                    'A key that comes in is a resource the operator can recognise rather than a bare ARN.',
+            },
+            {
                 // The choice in the Key group belongs to a key the console makes,
                 // and a field hidden by another answer keeps its value, so an
                 // imported key is offered a choice of its own.

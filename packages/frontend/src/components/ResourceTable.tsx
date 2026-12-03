@@ -5,6 +5,7 @@ import type {CloudResource} from '@/types/resource';
 import type {ServiceSchema} from '@/types/schema';
 import {getPath} from '@/lib/resourcePath';
 import {renderColumnValue} from '@/lib/columnFormat';
+import {displayNameOf} from '@/lib/displayName';
 
 interface ResourceTableProps {
   schema: ServiceSchema;
@@ -104,10 +105,10 @@ export function ResourceTable({
                   <td style={{ width: '1%' }} onClick={(e) => e.stopPropagation()}>
                     <input
                       type="checkbox"
-                      aria-label={`Select ${resource.name || resource.id}`}
+                      aria-label={`Select ${displayNameOf(resource)}`}
                       checked={canDeleteRow && (selectedItems?.some((item) => item.id === resource.id) ?? false)}
                       disabled={!canDeleteRow}
-                      title={canDeleteRow ? undefined : `${resource.name} cannot be deleted`}
+                      title={canDeleteRow ? undefined : `${displayNameOf(resource)} cannot be deleted`}
                       onChange={() => {
                         onToggleSelect?.(resource);
                       }}

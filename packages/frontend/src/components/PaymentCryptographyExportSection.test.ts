@@ -50,7 +50,16 @@ const key = (
   region: "us-east-1",
   createdAt: null,
   status: "CREATE_COMPLETE",
-  metadata: {keyAlgorithm: algorithm, keyUsage: usage, keyModesOfUse: modes, enabled, mayWrap},
+  metadata: {
+    keyAlgorithm: algorithm,
+    keyUsage: usage,
+    keyModesOfUse: modes,
+    enabled,
+    mayWrap,
+    // The request names the wrapping key by its ARN, so a key the console can
+    // offer carries one.
+    arn: `arn:aws:payment-cryptography:us-east-1:000000000000:key/${id}`,
+  },
 });
 
 const carried = (algorithm: string): CloudResource =>

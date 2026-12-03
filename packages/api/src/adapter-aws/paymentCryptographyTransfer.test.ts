@@ -186,24 +186,24 @@ describe('the two halves of the exchange', () => {
         expect(command.input.KeyMaterial?.Tr31KeyBlock?.WrappedKeyBlock).toBe('D0112K1AB00E0000')
     })
 
-    test('a block that is not a block is refused', async () => {
+    test('a block that is empty is refused', async () => {
         const {client, sent} = stubClient(() => ({Key: {KeyArn: ARN}}))
 
-        // The reference writes the block as a version identifier and the block
-        // itself, so a slip of the keyboard is refused here rather than by the
-        // service.
-        await expect(importKeyTr31(client, KEK_ARN, 'not a block', true)).rejects.toBeInstanceOf(ValidationError)
+        // A block that is nothing at all is not a block, and the console says so
+        // rather than asking the service about nothing.
+        await expect(importKeyTr31(client, KEK_ARN, '   ', true)).rejects.toBeInstanceOf(ValidationError)
         expect(sent.some((each) => each instanceof ImportKeyCommand)).toBe(false)
     })
 
-    test('a material that is not a block is refused, so the console never hands out what its own form would refuse', async () => {
+    test('a material that is not a block is the service to judge', async () => {
         const {client, sent} = stubClient(() => ({
             WrappedKey: {KeyMaterial: 'not-a-block', WrappedKeyMaterialFormat: 'TR31_KEY_BLOCK'},
         }))
 
-        // The material the console shows is one its own import form takes, so
-        // the two halves of the exchange agree on what a block is.
-        await expect(exportKeyTr31(client, ARN, KEK_ARN)).rejects.toBeInstanceOf(RuntimeError)
+        // The form of a block is the service's rule, so the console publishes
+        // what the service wrote and does not refuse it on a rule of its own.
+        const exported = await exportKeyTr31(client, ARN, KEK_ARN)
+        expect(exported.keyMaterial).toBe('not-a-block')
         expect(sent.some((each) => each instanceof ExportKeyCommand)).toBe(true)
     })
 

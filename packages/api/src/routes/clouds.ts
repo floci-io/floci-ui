@@ -1194,9 +1194,12 @@ export function createCloudRoutes(
                 body,
             )
             // An export that produced no material is not an export, so it is
-            // not answered with an empty block and a success.
+            // not answered with an empty block and a success. The reason is
+            // this route's own, so it answers with it rather than throwing it
+            // away with the rest of the refusals.
             if (!material?.keyMaterial) {
-                throw new RuntimeError('Payment Cryptography did not return the key material it exported')
+                const message = 'Payment Cryptography did not return the key material it exported'
+                return c.json({error: message, code: 'runtime_error', message}, 502)
             }
             return c.json(material, 200)
         })
@@ -1510,7 +1513,9 @@ async function withPaymentCryptographyRuntime(
     c: Context,
     handler: () => Promise<Response>,
 ): Promise<Response> {
-    return withSensitiveRuntime(c, handler, 'Payment Cryptography', CloudError)
+    // The refusals of this API are the console's to show, and a failure of the
+    // service is not one: the words of the service are masked.
+    return withSensitiveRuntime(c, handler, 'Payment Cryptography', ValidationError)
 }
 
 /**
