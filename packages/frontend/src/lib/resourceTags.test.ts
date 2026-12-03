@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changesBetween, duplicateKey, resourceTags } from "./resourceTags";
+import { changesBetween, duplicateKey, hasKeylessValue, resourceTags } from "./resourceTags";
 
 describe("resource tags", () => {
   it("reads the tags a resource carries in its metadata", () => {
@@ -48,6 +48,13 @@ describe("resource tags", () => {
     expect(duplicateKey([{ key: "env", value: "prod" }, { key: "env", value: "staging" }])).toBe("env");
     expect(duplicateKey([{ key: "env", value: "prod" }, { key: "owner", value: "pay" }])).toBeNull();
     expect(duplicateKey([{ key: "", value: "" }, { key: "", value: "" }])).toBeNull();
+  });
+
+  it("tells a row with a value and no key from an empty one", () => {
+    expect(hasKeylessValue([{ key: "", value: "prod" }])).toBe(true);
+    expect(hasKeylessValue([{ key: "env", value: "prod" }, { key: "", value: "" }])).toBe(false);
+    expect(hasKeylessValue([{ key: "env", value: "" }])).toBe(false);
+    expect(hasKeylessValue([])).toBe(false);
   });
 
   it("keeps a tag named __proto__ as a tag of its own", () => {

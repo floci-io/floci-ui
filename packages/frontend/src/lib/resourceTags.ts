@@ -42,6 +42,17 @@ export function duplicateKey(rows: ResourceTag[]): string | null {
 }
 
 /**
+ * Whether a row of the editor has a value but no key.
+ *
+ * <p>A row with no key is not a tag, so the changes between the tags leave it out.
+ * A row that is wholly empty is one the user added and left, and dropping it loses
+ * nothing; a row with a value would lose that value, so the form refuses to save it.
+ */
+export function hasKeylessValue(rows: ResourceTag[]): boolean {
+  return rows.some((row) => row.key === '' && row.value !== '');
+}
+
+/**
  * The changes between the tags a resource has and the ones the editor holds.
  *
  * <p>A key that is gone is one whose tag is removed, and a key whose value changed
