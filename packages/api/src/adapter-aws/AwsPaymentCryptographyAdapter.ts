@@ -323,7 +323,7 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
      */
     private async resolvedArnOf(identifier: string): Promise<string> {
         const key = await this.describe(identifier)
-        if (!key) throw new ValidationError(`the key ${identifier} is not there`)
+        if (!key) throw new NotFoundError(`the key ${identifier} is not there`)
         if (!key.KeyArn) {
             throw new ValidationError(`the key ${identifier} has no ARN, so its policy cannot be changed`)
         }

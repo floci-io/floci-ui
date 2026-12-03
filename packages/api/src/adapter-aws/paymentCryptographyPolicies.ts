@@ -1,10 +1,11 @@
 import {
     DeleteResourcePolicyCommand,
+    GetKeyCommand,
     GetResourcePolicyCommand,
     PutResourcePolicyCommand,
     type PaymentCryptographyClient,
 } from '@aws-sdk/client-payment-cryptography'
-import {ValidationError} from '../cloud-spi/errors'
+import {NotFoundError, ValidationError} from '../cloud-spi/errors'
 import {isNotFound, isNotImplemented, namesMissingResource} from './paymentCryptographyErrors'
 
 /** The prefix the ARN of a payment cryptography key carries. */
@@ -129,6 +130,10 @@ export async function putKeyPolicy(
  * <p>A key that holds no policy is a key whose policy is already gone, so the
  * removal has happened and the removal does not fail, the way the read path
  * takes a missing policy for none rather than for a policy it could not read.
+ *
+ * <p>The service answers a missing key with the same ResourceNotFoundException,
+ * so the key is asked for when the removal is refused that way: a key that is
+ * not there is reported as missing, not as a removal that happened.
  */
 export async function deleteKeyPolicy(
     client: PaymentCryptographyClient,
@@ -146,7 +151,21 @@ export async function deleteKeyPolicy(
         // A key that holds no policy is a key whose policy is already gone, and
         // the refusal that says so names the resource that is missing. A status
         // on its own says the request failed, not that the policy was gone.
-        if (namesMissingResource(error)) return
+        if (namesMissingResource(error)) {
+            await requireKeyExists(client, arn)
+            return
+        }
         throw error
     }
+}
+
+/** Throws NotFoundError when the key the ARN names is not there. */
+async function requireKeyExists(client: PaymentCryptographyClient, keyArn: string): Promise<void> {
+    try {
+        const res = await client.send(new GetKeyCommand({KeyIdentifier: keyArn}))
+        if (res.Key) return
+    } catch (error) {
+        if (!isNotFound(error)) throw error
+    }
+    throw new NotFoundError(`the key ${keyArn} is not there`)
 }
