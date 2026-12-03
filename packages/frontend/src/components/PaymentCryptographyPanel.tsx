@@ -5,12 +5,15 @@ import {
 import {PaymentCryptographyLifecycleSection} from "@/components/PaymentCryptographyLifecycleSection";
 import {PaymentCryptographyPolicySection} from "@/components/PaymentCryptographyPolicySection";
 import {PaymentCryptographyReplicationSection} from "@/components/PaymentCryptographyReplicationSection";
+import {capabilityFor} from "@/lib/capabilities";
 import {isPaymentKey} from "@/lib/paymentCryptography";
 import type {CloudProvider} from "@/types/cloud";
+import type {CapabilitySchema, ResourceActionName} from "@/types/schema";
 
 interface PaymentCryptographyPanelProps extends PaymentCryptographyCertificateSectionProps {
   cloud: CloudProvider;
   runtimeReachable: boolean;
+  capabilities: Array<CapabilitySchema<ResourceActionName>>;
 }
 
 /**
@@ -29,6 +32,7 @@ export function PaymentCryptographyPanel({
   resource,
   keyUnreadable,
   runtimeReachable,
+  capabilities,
 }: PaymentCryptographyPanelProps) {
   if (resource && !isPaymentKey(resource)) return null;
 
@@ -45,6 +49,7 @@ export function PaymentCryptographyPanel({
         resource={resource}
         keyUnreadable={keyUnreadable}
         runtimeReachable={runtimeReachable}
+        usageCapability={capabilityFor(capabilities, "setKeyUsage")}
       />
       <PaymentCryptographyPolicySection
         cloud={cloud}

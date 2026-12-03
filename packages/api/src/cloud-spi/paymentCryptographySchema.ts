@@ -332,6 +332,7 @@ const paymentCryptographyResourceActions: CapabilitySchema<ResourceActionName>[]
     // and the reference's own tagging takes a key ARN. The tag editor is the
     // key's, so the alias row does not offer it.
     {name: 'updateTags', label: 'Edit tags', enabled: true, status: 'available', runtimeRequired: true, excludedTypes: ['alias']},
+    {name: 'setKeyUsage', label: 'Enable or disable key', enabled: true, status: 'available', runtimeRequired: true},
 ]
 
 export function awsPaymentCryptographySchema(): ServiceSchema {

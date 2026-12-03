@@ -95,10 +95,16 @@ describe('the usage of a payment key', () => {
         expect(sent.some((command) => command instanceof StopKeyUsageCommand)).toBe(false)
     })
 
-    test('an alias has no usage of its own; the key it names does', async () => {
-        const {client} = runtimeStub()
+    test('an alias is passed through, since StartKeyUsage and StopKeyUsage take one', async () => {
+        const {client, sent} = runtimeStub()
         const adapter = new AwsPaymentCryptographyAdapter(client)
 
-        await expect(adapter.setUsage(ALIAS_ID, {enabled: 'true'})).rejects.toBeInstanceOf(ValidationError)
+        await adapter.setUsage(ALIAS_ID, {enabled: 'true'})
+        await adapter.setUsage(ALIAS_ID, {enabled: 'false'})
+
+        const start = sent.find((each) => each instanceof StartKeyUsageCommand) as StartKeyUsageCommand
+        const stop = sent.find((each) => each instanceof StopKeyUsageCommand) as StopKeyUsageCommand
+        expect(start.input.KeyIdentifier).toBe('alias/ExampleAlias')
+        expect(stop.input.KeyIdentifier).toBe('alias/ExampleAlias')
     })
 })

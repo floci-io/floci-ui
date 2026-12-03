@@ -38,6 +38,7 @@ const METHOD_FOR_ACTION: Record<ResourceActionName, keyof CloudServiceAdapter> =
     stop: 'stop',
     reboot: 'reboot',
     updateTags: 'updateTags',
+    setKeyUsage: 'setUsage',
     sendMessage: 'sendMessage',
     receiveMessages: 'receiveMessages',
     deleteMessage: 'deleteMessage',
@@ -259,5 +260,23 @@ describe('adapter capability advertisements match the runtime reality', () => {
 
     test('Azure serverless is available now that Floci-AZ serves Functions', () => {
         expect(adapterFor('azure', 'serverless').descriptorOverride?.()).toBeUndefined()
+    })
+})
+
+describe('key usage is reached through the adapter interface', () => {
+    test('a payment key advertises setKeyUsage and its adapter implements it', () => {
+        const adapter = adapterFor('aws', 'paymentcryptography')
+        const capability = adapter.schema().capabilities?.resourceActions?.find((each) => each.name === 'setKeyUsage')
+        expect(capability).toMatchObject({status: 'available', enabled: true, runtimeRequired: true})
+        expect(typeof adapter.setUsage).toBe('function')
+    })
+
+    test('every adapter that can set key usage advertises it, so the console offers the control', () => {
+        for (const {cloud, adapter} of registeredAdapters()) {
+            if (typeof adapter.setUsage !== 'function') continue
+            const service = `${cloud}/${adapter.service}`
+            const names = (adapter.schema().capabilities?.resourceActions ?? []).map((each) => each.name)
+            expect({service, advertised: names.includes('setKeyUsage')}).toEqual({service, advertised: true})
+        }
     })
 })
