@@ -15,6 +15,8 @@ import { createHealthRoutes } from "./routes/health";
 import { NotFoundError, toHttpError } from "./cloud-spi/errors";
 import type { CloudProvider } from "./cloud-spi/types";
 import { resolveScopedCloud } from "./service/defaultCloud";
+import { handleMcpRequest, MCP_PATH, mcpEnabledFromEnv, mcpOriginAllowed } from "./mcp/http";
+import type { McpServerOptions } from "./mcp/server";
 
 /** The part of Bun's `Server` a route may use to extend its own request's idle timeout. */
 export interface RequestTimeoutServer {
@@ -29,6 +31,7 @@ export function createApiApp(
   cloudRoutes: Hono = clouds,
   scope: CloudProvider | null = resolveScopedCloud(),
   healthRoutes: Hono = createHealthRoutes(undefined, scope),
+  mcpOptions: McpServerOptions = {},
 ) {
   const app = new Hono<{ Bindings: ApiBindings }>();
 
@@ -108,6 +111,13 @@ export function createApiApp(
   app.route("/api/health", healthRoutes);
   // What this console changed, across every cloud it serves (issue #446).
   app.route("/api/activity", createActivityRoutes(activityLog));
+  // The same adapters as MCP tools, for AI agents (Streamable HTTP, stateless).
+  if (mcpEnabledFromEnv()) {
+    app.on(["GET", "POST", "DELETE"], MCP_PATH, (c) => {
+      if (!mcpOriginAllowed(c.req.raw, trustedOrigins)) return c.json({ error: "Forbidden" }, 403);
+      return handleMcpRequest(c.req.raw, { scope, ...mcpOptions });
+    });
+  }
 
   // Serve static frontend files when public/ directory is present (production)
   app.use("*", serveStatic({ root: "./public" }));
@@ -132,6 +142,7 @@ function isAwsOnlyRoute(path: string): boolean {
 function isSensitiveCredentialRoute(path: string): boolean {
   return (
     path.startsWith("/api/secretsmanager") ||
+    path === MCP_PATH ||
     /^\/api\/clouds\/[^/]+\/services\/kms\/resources\/[^/]+\/(?:encrypt|decrypt|sign|verify|rotate|cancel-deletion)$/.test(path) ||
     isKeyMutationRoute(path)
   );

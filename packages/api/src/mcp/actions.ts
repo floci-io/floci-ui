@@ -1,0 +1,432 @@
+import {z} from 'zod'
+import {MAX_PAGE_LIMIT, parseKeyQuery, type CollectionActionName, type ItemActionName} from '../cloud-spi/childCollections'
+import {NotSupportedError, ValidationError} from '../cloud-spi/errors'
+import type {
+    CapabilitySchema,
+    CloudProvider,
+    CloudServiceType,
+    ObjectActionName,
+    ResourceActionName,
+    ServiceSchema,
+} from '../cloud-spi/types'
+import type {CloudProxyService} from '../service/CloudProxyService'
+
+/** How an action changes the emulator: read-only tools are the only ones a read-only server offers. */
+export type McpActionKind = 'read' | 'write' | 'destructive'
+
+/** The capability list of a schema an action is advertised in. */
+export type CapabilityLevel = 'resourceActions' | 'objectActions' | 'collectionActions' | 'itemActions'
+
+export interface ActionTarget {
+    service: CloudProxyService
+    cloud: CloudProvider
+    serviceType: CloudServiceType
+    id: string
+}
+
+export interface McpAction {
+    level: CapabilityLevel
+    /** The capability's name in the schema's list. */
+    capability: string
+    kind: McpActionKind
+    description: string
+    input: z.ZodObject<z.ZodRawShape>
+    run(target: ActionTarget, input: Record<string, unknown>): Promise<unknown>
+}
+
+/** Above this an object download returns its metadata only, so one call cannot flood an agent's context. */
+export const MAX_OBJECT_DOWNLOAD_BYTES = 1024 * 1024
+/** The same cap for an upload, decoded. */
+export const MAX_OBJECT_UPLOAD_BYTES = 5 * 1024 * 1024
+const MAX_KMS_PAYLOAD_BYTES = 4096
+const EMPTY_BUCKET_DEADLINE_MS = 120_000
+
+const page = {
+    cursor: z.string().optional().describe('The nextCursor of a previous page.'),
+    limit: z.number().int().min(1).max(MAX_PAGE_LIMIT).optional(),
+}
+const collectionId = z.string().min(1).optional()
+    .describe('The collection (table, container, log stream) inside the resource. Omit for a store with no collections.')
+const encryptionAlgorithm = z.enum(['SYMMETRIC_DEFAULT', 'RSAES_OAEP_SHA_1', 'RSAES_OAEP_SHA_256']).default('SYMMETRIC_DEFAULT')
+const signingAlgorithm = z.enum([
+    'SHA_256_RSA_PKCS1_V1_5',
+    'SHA_384_RSA_PKCS1_V1_5',
+    'SHA_512_RSA_PKCS1_V1_5',
+    'ECDSA_SHA_256',
+    'ECDSA_SHA_384',
+    'ECDSA_SHA_512',
+])
+const encryptionContext = z.record(z.string(), z.string()).optional()
+
+function action<S extends z.ZodRawShape>(
+    level: CapabilityLevel,
+    capability: string,
+    kind: McpActionKind,
+    description: string,
+    shape: S,
+    run: (target: ActionTarget, input: z.infer<z.ZodObject<S>>) => Promise<unknown>,
+): McpAction {
+    return {
+        level,
+        capability,
+        kind,
+        description,
+        input: z.object(shape) as unknown as z.ZodObject<z.ZodRawShape>,
+        run: run as McpAction['run'],
+    }
+}
+
+function base64Bytes(value: string, field: string, maxBytes: number): Uint8Array {
+    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(value) || value.length % 4 !== 0) {
+        throw new ValidationError(`${field} must be base64`)
+    }
+    const bytes = new Uint8Array(Buffer.from(value, 'base64'))
+    if (bytes.length > maxBytes) throw new ValidationError(`${field} is larger than ${maxBytes} bytes`)
+    return bytes
+}
+
+const toBase64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64')
+
+function requireService(target: ActionTarget, services: CloudServiceType[], verb: string): void {
+    if (!services.includes(target.serviceType)) {
+        throw new NotSupportedError(`${verb} is not supported for ${target.cloud}/${target.serviceType}`)
+    }
+}
+
+const TEXT_CONTENT_TYPE = /^(text\/|application\/(json|xml|yaml|x-yaml|javascript)|[^;]*\+(json|xml))/i
+
+/**
+ * The run_action entries for resource-level capabilities. Typed by the capability
+ * name, so a new verb in `ResourceActionName` fails the build until it is mapped
+ * here or given a tool of its own (null).
+ */
+const RESOURCE_ACTIONS: Record<ResourceActionName, McpAction | null> = {
+    // These have tools of their own.
+    list: null,
+    create: null,
+    update: null,
+    delete: null,
+    inspect: null,
+    updateTags: null,
+
+    invoke: action('resourceActions', 'invoke', 'write', 'Invoke a function with a JSON payload.', {
+        payload: z.string().optional().describe('The JSON payload as a string; {} when omitted.'),
+    }, (t, i) => t.service.invokeResource(t.cloud, t.serviceType, t.id, i.payload ?? '{}')),
+
+    sendMessage: action('resourceActions', 'sendMessage', 'write', 'Send a message to a queue or topic.', {
+        body: z.string().min(1),
+        attributes: z.record(z.string(), z.string()).optional(),
+    }, (t, i) => t.service.sendQueueMessage(t.cloud, t.serviceType, t.id, i.body, i.attributes)),
+
+    receiveMessages: action('resourceActions', 'receiveMessages', 'write',
+        'Receive messages from a queue. Receiving hides them for the visibility timeout; delete one to acknowledge it.', {
+            maxMessages: z.number().int().min(1).max(10).optional(),
+        }, async (t, i) => ({messages: await t.service.receiveQueueMessages(t.cloud, t.serviceType, t.id, i.maxMessages)})),
+
+    deleteMessage: action('resourceActions', 'deleteMessage', 'destructive', 'Delete (acknowledge) a received message.', {
+        receiptHandle: z.string().min(1),
+    }, async (t, i) => {
+        await t.service.deleteQueueMessage(t.cloud, t.serviceType, t.id, i.receiptHandle)
+        return {ok: true}
+    }),
+
+    purgeQueue: action('resourceActions', 'purgeQueue', 'destructive', 'Delete every message in a queue.', {}, async (t) => {
+        await t.service.purgeQueue(t.cloud, t.serviceType, t.id)
+        return {ok: true}
+    }),
+
+    putMessages: action('resourceActions', 'putMessages', 'write', 'Put records on a stream.', {
+        messages: z.array(z.object({key: z.string().optional(), value: z.string()})).min(1).max(500),
+    }, (t, i) => t.service.putStreamMessages(t.cloud, t.serviceType, t.id, i.messages)),
+
+    readMessages: action('resourceActions', 'readMessages', 'read', 'Read records from one partition (shard) of a stream.', {
+        partition: z.string().min(1),
+        cursorType: z.enum(['TRIM_HORIZON', 'LATEST', 'AT_OFFSET', 'AFTER_OFFSET', 'AT_TIME']).default('TRIM_HORIZON'),
+        offset: z.number().int().min(0).optional().describe('Required for AT_OFFSET and AFTER_OFFSET.'),
+        time: z.string().optional().describe('Required for AT_TIME, an RFC 3339 timestamp.'),
+        limit: z.number().int().min(1).max(10_000).optional(),
+        cursor: z.string().optional().describe('The cursor of a previous read; takes the place of cursorType.'),
+    }, (t, i) => t.service.readStreamMessages(t.cloud, t.serviceType, t.id, i)),
+
+    emptyBucket: action('resourceActions', 'emptyBucket', 'destructive', 'Delete every object (and version) in a bucket.', {}, (t) =>
+        t.service.emptyBucket(t.cloud, t.id, {signal: AbortSignal.timeout(EMPTY_BUCKET_DEADLINE_MS)})),
+
+    encrypt: action('resourceActions', 'encrypt', 'read', 'Encrypt up to 4 KiB with a key.', {
+        plaintextBase64: z.string(),
+        encryptionAlgorithm,
+        encryptionContext,
+    }, async (t, i) => {
+        requireService(t, ['kms'], 'Encrypt')
+        const result = await t.service.encryptKms(t.cloud, t.id, {
+            plaintext: base64Bytes(i.plaintextBase64, 'plaintextBase64', MAX_KMS_PAYLOAD_BYTES),
+            encryptionAlgorithm: i.encryptionAlgorithm,
+            encryptionContext: i.encryptionContext,
+        })
+        return {ciphertextBlobBase64: toBase64(result.ciphertextBlob), keyId: result.keyId, encryptionAlgorithm: result.encryptionAlgorithm}
+    }),
+
+    decrypt: action('resourceActions', 'decrypt', 'read', 'Decrypt a ciphertext blob.', {
+        ciphertextBlobBase64: z.string(),
+        encryptionAlgorithm,
+        encryptionContext,
+    }, async (t, i) => {
+        requireService(t, ['kms'], 'Decrypt')
+        const result = await t.service.decryptKms(t.cloud, t.id, {
+            ciphertextBlob: base64Bytes(i.ciphertextBlobBase64, 'ciphertextBlobBase64', 6144),
+            encryptionAlgorithm: i.encryptionAlgorithm,
+            encryptionContext: i.encryptionContext,
+        })
+        return {plaintextBase64: toBase64(result.plaintext), keyId: result.keyId, encryptionAlgorithm: result.encryptionAlgorithm}
+    }),
+
+    sign: action('resourceActions', 'sign', 'read', 'Sign a message with an asymmetric key.', {
+        messageBase64: z.string(),
+        signingAlgorithm,
+    }, async (t, i) => {
+        requireService(t, ['kms'], 'Sign')
+        const result = await t.service.signKms(t.cloud, t.id, {
+            message: base64Bytes(i.messageBase64, 'messageBase64', MAX_KMS_PAYLOAD_BYTES),
+            signingAlgorithm: i.signingAlgorithm,
+        })
+        return {
+            signatureBase64: toBase64(result.signature),
+            keyId: result.keyId,
+            keyVersionId: result.keyVersionId,
+            signingAlgorithm: result.signingAlgorithm,
+        }
+    }),
+
+    verify: action('resourceActions', 'verify', 'read', 'Verify a signature made with an asymmetric key.', {
+        messageBase64: z.string(),
+        signatureBase64: z.string(),
+        keyVersionId: z.string().min(1),
+        signingAlgorithm,
+    }, (t, i) => {
+        requireService(t, ['kms'], 'Verify')
+        return t.service.verifyKms(t.cloud, t.id, {
+            message: base64Bytes(i.messageBase64, 'messageBase64', MAX_KMS_PAYLOAD_BYTES),
+            signature: base64Bytes(i.signatureBase64, 'signatureBase64', 6144),
+            keyVersionId: i.keyVersionId,
+            signingAlgorithm: i.signingAlgorithm,
+        })
+    }),
+
+    rotate: action('resourceActions', 'rotate', 'write', 'Rotate a key now.', {}, (t) => {
+        requireService(t, ['kms'], 'Rotate')
+        return t.service.rotateKms(t.cloud, t.id)
+    }),
+
+    cancelDeletion: action('resourceActions', 'cancelDeletion', 'write', 'Cancel a key\'s scheduled deletion.', {}, (t) => {
+        requireService(t, ['kms'], 'Cancel deletion')
+        return t.service.cancelKmsDeletion(t.cloud, t.id)
+    }),
+
+    setKeyUsage: action('resourceActions', 'setKeyUsage', 'write', 'Enable or disable a payment key: a disabled key stays readable and does no work until enabled again.', {
+        enabled: z.boolean().describe('true to let the key be used, false to stop it.'),
+    }, (t, i) => t.service.setPaymentCryptographyKeyUsage(t.cloud, t.serviceType, t.id, {enabled: i.enabled})),
+
+    recover: action('resourceActions', 'recover', 'write', 'Recover a soft-deleted resource.', {}, (t) => {
+        switch (t.serviceType) {
+            case 'kms': return t.service.recoverKms(t.cloud, t.id)
+            case 'secrets': return t.service.recoverSecret(t.cloud, t.id)
+            case 'identity': return t.service.recoverIdentity(t.cloud, t.id)
+            case 'certificates': return t.service.recoverCertificate(t.cloud, t.id)
+            default: throw new NotSupportedError(`Recover is not supported for ${t.cloud}/${t.serviceType}`)
+        }
+    }),
+
+    purgeDeleted: action('resourceActions', 'purgeDeleted', 'destructive', 'Permanently delete a soft-deleted resource.', {}, async (t) => {
+        switch (t.serviceType) {
+            case 'kms': await t.service.purgeDeletedKms(t.cloud, t.id); break
+            case 'secrets': await t.service.purgeDeletedSecret(t.cloud, t.id); break
+            case 'certificates': await t.service.purgeDeletedCertificate(t.cloud, t.id); break
+            default: throw new NotSupportedError(`Purge is not supported for ${t.cloud}/${t.serviceType}`)
+        }
+        return {ok: true}
+    }),
+
+    start: action('resourceActions', 'start', 'write', 'Start an instance.', {}, (t) => {
+        requireService(t, ['compute'], 'Start')
+        return t.service.powerCompute(t.cloud, t.id, 'start')
+    }),
+    stop: action('resourceActions', 'stop', 'write', 'Stop an instance.', {}, (t) => {
+        requireService(t, ['compute'], 'Stop')
+        return t.service.powerCompute(t.cloud, t.id, 'stop')
+    }),
+    reboot: action('resourceActions', 'reboot', 'write', 'Reboot an instance.', {}, (t) => {
+        requireService(t, ['compute'], 'Reboot')
+        return t.service.powerCompute(t.cloud, t.id, 'reboot')
+    }),
+}
+
+const OBJECT_ACTIONS: Record<ObjectActionName, McpAction | null> = {
+    list: action('objectActions', 'list', 'read', 'List the objects in a bucket or container under a prefix.', {
+        prefix: z.string().optional(),
+    }, (t, i) => t.service.listObjects(t.cloud, t.serviceType, t.id, i.prefix)),
+
+    download: action('objectActions', 'download', 'read',
+        `Read an object. Text comes back as text, anything else as base64; above ${MAX_OBJECT_DOWNLOAD_BYTES} bytes only its metadata.`, {
+            key: z.string().min(1),
+        }, async (t, i) => {
+            const object = await t.service.getObject(t.cloud, t.serviceType, t.id, i.key)
+            if (object.contentLength !== null && object.contentLength > MAX_OBJECT_DOWNLOAD_BYTES) {
+                await new Response(object.body).body?.cancel()
+                return {key: i.key, contentType: object.contentType, contentLength: object.contentLength, truncated: true}
+            }
+            const bytes = new Uint8Array(await new Response(object.body).arrayBuffer())
+            if (bytes.length > MAX_OBJECT_DOWNLOAD_BYTES) {
+                return {key: i.key, contentType: object.contentType, contentLength: bytes.length, truncated: true}
+            }
+            const meta = {key: i.key, contentType: object.contentType, contentLength: bytes.length}
+            return TEXT_CONTENT_TYPE.test(object.contentType)
+                ? {...meta, text: new TextDecoder().decode(bytes)}
+                : {...meta, contentBase64: toBase64(bytes)}
+        }),
+
+    upload: action('objectActions', 'upload', 'write', 'Write an object from text or base64 content. A key ending in / makes a folder.', {
+        key: z.string().min(1),
+        text: z.string().optional(),
+        contentBase64: z.string().optional(),
+        contentType: z.string().optional(),
+    }, async (t, i) => {
+        if (i.text !== undefined && i.contentBase64 !== undefined) throw new ValidationError('Give text or contentBase64, not both')
+        const body = i.contentBase64 !== undefined
+            ? base64Bytes(i.contentBase64, 'contentBase64', MAX_OBJECT_UPLOAD_BYTES)
+            : new TextEncoder().encode(i.text ?? '')
+        if (body.length > MAX_OBJECT_UPLOAD_BYTES) throw new ValidationError(`The object is larger than ${MAX_OBJECT_UPLOAD_BYTES} bytes`)
+        const contentType = i.contentType ?? (i.contentBase64 !== undefined ? 'application/octet-stream' : 'text/plain; charset=utf-8')
+        await t.service.putObject(t.cloud, t.serviceType, t.id, i.key, body, contentType)
+        return {ok: true, key: i.key, contentLength: body.length}
+    }),
+
+    // A folder is an upload of an empty object whose key ends in `/`.
+    createFolder: null,
+
+    delete: action('objectActions', 'delete', 'destructive', 'Delete an object.', {
+        key: z.string().min(1),
+    }, async (t, i) => {
+        await t.service.deleteObject(t.cloud, t.serviceType, t.id, i.key)
+        return {ok: true}
+    }),
+
+    copy: action('objectActions', 'copy', 'write', 'Copy an object, within the resource or to another one of the same service.', {
+        sourceKey: z.string().min(1),
+        destinationKey: z.string().min(1),
+        destinationResourceId: z.string().min(1).optional(),
+    }, async (t, i) => {
+        await t.service.copyObject(t.cloud, t.serviceType, t.id, i.sourceKey, i.destinationKey, i.destinationResourceId)
+        return {ok: true}
+    }),
+}
+
+const COLLECTION_ACTIONS: Record<CollectionActionName, McpAction | null> = {
+    list: action('collectionActions', 'list', 'read', 'List the collections inside a resource.', page,
+        (t, i) => t.service.listChildCollections(t.cloud, t.serviceType, t.id, i)),
+    create: action('collectionActions', 'create', 'write', 'Create a collection; describe_service lists its fields under the collection level.', {
+        values: z.record(z.string(), z.unknown()),
+    }, (t, i) => t.service.createChildCollection(t.cloud, t.serviceType, t.id, {values: i.values})),
+    delete: action('collectionActions', 'delete', 'destructive', 'Delete a collection and its items.', {
+        collectionId: z.string().min(1),
+    }, async (t, i) => {
+        await t.service.deleteChildCollection(t.cloud, t.serviceType, t.id, i.collectionId)
+        return {ok: true}
+    }),
+}
+
+const ITEM_ACTIONS: Record<ItemActionName, McpAction | null> = {
+    list: action('itemActions', 'list', 'read', 'List items, in a collection when the store has collections.', {
+        collectionId,
+        ...page,
+    }, (t, i) => i.collectionId
+        ? t.service.listCollectionItems(t.cloud, t.serviceType, t.id, i.collectionId, i)
+        : t.service.listFlatItems(t.cloud, t.serviceType, t.id, i)),
+
+    // No single-item read in the dispatcher: query or keyQuery for one key.
+    get: null,
+
+    put: action('itemActions', 'put', 'write', 'Create or replace an item, written as plain JSON.', {
+        collectionId,
+        item: z.record(z.string(), z.unknown()),
+    }, (t, i) => i.collectionId
+        ? t.service.putCollectionItem(t.cloud, t.serviceType, t.id, i.collectionId, i.item)
+        : t.service.putFlatItem(t.cloud, t.serviceType, t.id, i.item)),
+
+    delete: action('itemActions', 'delete', 'destructive', 'Delete an item by the id list or query returned for it.', {
+        collectionId,
+        itemId: z.string().min(1),
+        partitionKey: z.string().optional(),
+    }, async (t, i) => {
+        if (i.collectionId) {
+            await t.service.deleteCollectionItem(t.cloud, t.serviceType, t.id, i.collectionId, i.itemId, i.partitionKey)
+        } else {
+            await t.service.deleteFlatItem(t.cloud, t.serviceType, t.id, i.itemId, i.partitionKey)
+        }
+        return {ok: true}
+    }),
+
+    query: action('itemActions', 'query', 'read', 'Run the store\'s own query language (SQL-like for documents, a filter pattern for logs).', {
+        collectionId,
+        query: z.string().min(1),
+        ...page,
+    }, (t, i) => {
+        const pageQuery = {cursor: i.cursor, limit: i.limit}
+        return i.collectionId
+            ? t.service.queryCollectionItems(t.cloud, t.serviceType, t.id, i.collectionId, i.query, pageQuery)
+            : t.service.queryFlatItems(t.cloud, t.serviceType, t.id, i.query, pageQuery)
+    }),
+
+    keyQuery: action('itemActions', 'keyQuery', 'read', 'Read items by partition key, with an optional sort key condition.', {
+        index: z.string().optional(),
+        partitionKey: z.string().min(1),
+        sortKey: z.object({
+            operator: z.string(),
+            value: z.string(),
+            to: z.string().optional(),
+        }).optional(),
+        descending: z.boolean().optional(),
+        ...page,
+    }, (t, i) => {
+        const {cursor, limit, ...query} = i
+        return t.service.queryFlatItemsByKey(t.cloud, t.serviceType, t.id, parseKeyQuery(query), {cursor, limit})
+    }),
+}
+
+const PREFIX: Record<CapabilityLevel, string> = {
+    resourceActions: '',
+    objectActions: 'object.',
+    collectionActions: 'collection.',
+    itemActions: 'item.',
+}
+
+function entries(table: Record<string, McpAction | null>): Array<[string, McpAction]> {
+    return Object.values(table)
+        .filter((entry): entry is McpAction => entry !== null)
+        .map((entry) => [PREFIX[entry.level] + entry.capability, entry])
+}
+
+/** Every run_action entry, by the name an agent passes: `invoke`, `object.download`, `item.query`, ... */
+export const MCP_ACTIONS: ReadonlyMap<string, McpAction> = new Map([
+    ...entries(RESOURCE_ACTIONS),
+    ...entries(OBJECT_ACTIONS),
+    ...entries(COLLECTION_ACTIONS),
+    ...entries(ITEM_ACTIONS),
+])
+
+/** Whether a capability can be used now, the rule the console's controls follow. */
+export function capabilityUsable(capability: CapabilitySchema<string> | undefined): boolean {
+    return Boolean(capability?.enabled && capability.status !== 'blocked' && capability.status !== 'coming_soon')
+}
+
+/** The capability a schema advertises for an action, if any. */
+export function capabilityOf(schema: ServiceSchema, action: McpAction): CapabilitySchema<string> | undefined {
+    const list = schema.capabilities?.[action.level] as CapabilitySchema<string>[] | undefined
+    return list?.find((capability) => capability.name === action.capability)
+}
+
+/** The run_action names a service offers now, for describe_service. */
+export function actionsFor(schema: ServiceSchema, readOnly: boolean): string[] {
+    return [...MCP_ACTIONS]
+        .filter(([, entry]) => !(readOnly && entry.kind !== 'read'))
+        .filter(([, entry]) => capabilityUsable(capabilityOf(schema, entry)))
+        .map(([name]) => name)
+}
