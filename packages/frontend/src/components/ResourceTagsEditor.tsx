@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Plus, X } from 'lucide-react'
 import { updateCloudResourceTags } from '@/api/cloudProxyClient'
-import { changesBetween, duplicateKey, type ResourceTag } from '@/lib/resourceTags'
+import { changesBetween, duplicateKey, hasKeylessValue, type ResourceTag } from '@/lib/resourceTags'
 import { getAccountId } from '@/lib/accountStore'
 import { getRegion } from '@/lib/regionStore'
 import type { CloudProvider } from '@/types/cloud'
@@ -79,6 +79,7 @@ export function ResourceTagsEditor({ resource, cloud, tags, runtimeReachable }: 
   }
 
   const duplicate = duplicateKey(draft.rows)
+  const keyless = hasKeylessValue(draft.rows)
 
   // The editor is closed when the save succeeds, so anything the user changes
   // while the request is in flight would be lost. The controls are held still
@@ -154,7 +155,7 @@ export function ResourceTagsEditor({ resource, cloud, tags, runtimeReachable }: 
         <button
           className="button small primary"
           type="button"
-          disabled={saveMut.isPending || Boolean(duplicate)}
+          disabled={saveMut.isPending || Boolean(duplicate) || keyless}
           onClick={() => saveMut.mutate(changesBetween(draft.original, draft.rows))}
         >
           {saveMut.isPending ? 'Saving' : 'Save'}
@@ -163,6 +164,11 @@ export function ResourceTagsEditor({ resource, cloud, tags, runtimeReachable }: 
       {duplicate && (
         <p className="form-error" role="alert">
           The tag {duplicate} is named twice: each tag has a key of its own.
+        </p>
+      )}
+      {keyless && (
+        <p className="form-error" role="alert">
+          A tag has a value but no key: give it a key, or remove the row.
         </p>
       )}
       {error && (

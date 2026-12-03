@@ -113,6 +113,30 @@ describe("the tags editor", () => {
     expect(updateTags).not.toHaveBeenCalled();
   });
 
+  it("refuses to save a row that has a value but no key", async () => {
+    const user = userEvent.setup();
+    renderEditor([{key: "env", value: "prod"}]);
+
+    await user.click(screen.getByRole("button", {name: /Edit tags/i}));
+    await user.click(screen.getByRole("button", {name: /Add tag/i}));
+
+    // A row added and left empty is not reported: dropping it loses nothing.
+    expect(screen.queryByText(/has a value but no key/)).toBeNull();
+    expect(screen.getByRole("button", {name: /^Save$/}).hasAttribute("disabled")).toBe(false);
+
+    await user.type(screen.getAllByLabelText("Tag value")[1], "payments");
+
+    expect(screen.getByText(/has a value but no key/)).toBeDefined();
+    expect(screen.getByRole("button", {name: /^Save$/}).hasAttribute("disabled")).toBe(true);
+
+    await user.type(screen.getAllByLabelText("Tag key")[1], "owner");
+    expect(screen.queryByText(/has a value but no key/)).toBeNull();
+    await user.click(screen.getByRole("button", {name: /^Save$/}));
+
+    await waitFor(() => expect(updateTags).toHaveBeenCalledTimes(1));
+    expect(updateTags.mock.calls[0][3]).toEqual({owner: "payments"});
+  });
+
   it("refreshes the resource and the list of the account it saved in", async () => {
     const user = userEvent.setup();
     const {invalidated} = renderEditor([{key: "env", value: "prod"}]);
