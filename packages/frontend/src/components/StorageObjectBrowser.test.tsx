@@ -252,6 +252,20 @@ describe('StorageObjectBrowser storage cache', () => {
         expect(screen.getByTitle('Delete a.txt')).toBeInTheDocument()
     })
 
+    test('moves focus to Cancel when the object delete confirm opens and back to Delete on Cancel', async () => {
+        const user = userEvent.setup()
+        renderBrowser()
+        await screen.findByText('a.txt')
+
+        screen.getByTitle('Delete a.txt').focus()
+        await user.keyboard('{Enter}')
+        expect(screen.getByRole('button', {name: 'Cancel'})).toHaveFocus()
+
+        await user.keyboard('{Enter}')
+        expect(screen.queryByText('Delete a.txt?')).not.toBeInTheDocument()
+        expect(screen.getByTitle('Delete a.txt')).toHaveFocus()
+    })
+
     test('cancelling one object delete is not blocked by another delete in flight', async () => {
         const user = userEvent.setup()
         const gate = deferred()
