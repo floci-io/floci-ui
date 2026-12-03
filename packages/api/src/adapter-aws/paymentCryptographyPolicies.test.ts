@@ -9,7 +9,7 @@ import {
 } from '@aws-sdk/client-payment-cryptography'
 import {AwsPaymentCryptographyAdapter} from './AwsPaymentCryptographyAdapter'
 import {getKeyPolicy, putKeyPolicy, deleteKeyPolicy, isKeyArn, isPolicyRemoval, type KeyPolicyLookup} from './paymentCryptographyPolicies'
-import {ValidationError} from '../cloud-spi/errors'
+import {NotFoundError, ValidationError} from '../cloud-spi/errors'
 
 type SendResult = Record<string, unknown>
 
@@ -302,6 +302,7 @@ describe('the policy of a payment key', () => {
             if (command instanceof DeleteResourcePolicyCommand) {
                 throw Object.assign(new Error('not found'), {name: 'ResourceNotFoundException'})
             }
+            if (command instanceof GetKeyCommand) return {Key: key}
             return {}
         })
         const adapter = new AwsPaymentCryptographyAdapter(client)
@@ -311,6 +312,60 @@ describe('the policy of a payment key', () => {
         await adapter.setPolicy(KEY_ID, {policy: ''})
 
         expect(sent.some((command) => command instanceof DeleteResourcePolicyCommand)).toBe(true)
+    })
+
+    test('removing the policy of a key that is not there, named by its ARN, is not found', async () => {
+        const {client, sent} = stubClient((command) => {
+            if (command instanceof DeleteResourcePolicyCommand || command instanceof GetKeyCommand) {
+                throw Object.assign(new Error('not found'), {name: 'ResourceNotFoundException'})
+            }
+            return {}
+        })
+        const adapter = new AwsPaymentCryptographyAdapter(client)
+
+        // The service answers a missing key and a key without a policy alike, so
+        // the key is asked for before the removal passes for one that happened.
+        await expect(adapter.setPolicy(KEY_ID, {policy: ''})).rejects.toBeInstanceOf(NotFoundError)
+        expect(sent.some((command) => command instanceof GetKeyCommand)).toBe(true)
+    })
+
+    test('removing the policy of a key that is not there, named by its short id, is not found', async () => {
+        const {client, sent} = stubClient((command) => {
+            if (command instanceof GetKeyCommand) {
+                throw Object.assign(new Error('not found'), {name: 'ResourceNotFoundException'})
+            }
+            return {}
+        })
+        const adapter = new AwsPaymentCryptographyAdapter(client)
+
+        await expect(adapter.setPolicy('key/4a1b2c3d4e5f60718293a4b5c6d7e8f9', {policy: ''})).rejects.toBeInstanceOf(NotFoundError)
+        expect(sent.some((command) => command instanceof DeleteResourcePolicyCommand)).toBe(false)
+    })
+
+    test('a key that holds no policy is checked to be there before the removal passes', async () => {
+        const {client, sent} = stubClient((command) => {
+            if (command instanceof DeleteResourcePolicyCommand) {
+                throw Object.assign(new Error('not found'), {name: 'ResourceNotFoundException'})
+            }
+            if (command instanceof GetKeyCommand) return {Key: key}
+            return {}
+        })
+
+        await deleteKeyPolicy(client, ARN)
+
+        const asked = sent.find((command) => command instanceof GetKeyCommand) as GetKeyCommand | undefined
+        expect(asked?.input.KeyIdentifier).toBe(ARN)
+    })
+
+    test('a key lookup that fails another way is not taken for a missing key', async () => {
+        const {client} = stubClient((command) => {
+            if (command instanceof DeleteResourcePolicyCommand) {
+                throw Object.assign(new Error('not found'), {name: 'ResourceNotFoundException'})
+            }
+            throw Object.assign(new Error('throttled'), {name: 'ThrottlingException'})
+        })
+
+        await expect(deleteKeyPolicy(client, ARN)).rejects.toThrow('throttled')
     })
 
     test('a removal that answers with a status alone is not a removal that happened', async () => {
