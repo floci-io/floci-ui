@@ -1,4 +1,4 @@
-FROM node:20-alpine
+FROM node:24.15-alpine
 WORKDIR /app
 # pnpm resolves platform-specific optional deps (e.g. Vite's rolldown native
 # binding) reliably; npm intermittently drops them (npm/cli#4828).
