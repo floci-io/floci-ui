@@ -11,7 +11,6 @@ import {PaymentCryptographyPolicySection} from "@/components/PaymentCryptography
 import {PaymentCryptographyReplicationSection} from "@/components/PaymentCryptographyReplicationSection";
 import {capabilityFor} from "@/lib/capabilities";
 import {isPaymentKey} from "@/lib/paymentCryptography";
-import type {CloudProvider} from "@/types/cloud";
 import type {CapabilitySchema, ResourceActionName} from "@/types/schema";
 
 /**

@@ -61,7 +61,7 @@ describe("the panels of a payment key", () => {
   });
 
   it("shows the material the key leaves under as well", () => {
-    renderPanel({resource: key, cloud: "aws", runtimeReachable: true});
+    renderPanel({resource: key, cloud: "aws", runtimeReachable: true, capabilities: []});
 
     expect(screen.getByLabelText("Public key certificate")).toBeDefined();
     expect(screen.getByText("Usage")).toBeDefined();
