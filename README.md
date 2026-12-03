@@ -233,12 +233,13 @@ console always reports `ok`. The image declares the contract with `io.floci.cons
 ### MCP server for AI agents
 
 The same adapters the console uses are served as an [MCP](https://modelcontextprotocol.io) server,
-so an agent can work with all four emulators through one set of tools. There are ten generic tools,
+so an agent can work with all four emulators through one set of tools. There are eleven generic tools,
 driven by each service's schema, so every service in the console is reachable with no per-service tool:
 
 | Tool | Does |
 |---|---|
 | `floci_status` | Which emulators are offered and whether each answers |
+| `connection_info` | How code, tests and CLIs reach one emulator: endpoint, account, region or project, and the variables `floci <cloud> env` exports |
 | `list_services` | The services of one cloud |
 | `describe_service` | A service's create fields, filters, update fields and the `run_action` names it offers now |
 | `list_resources`, `get_resource` | Read resources |

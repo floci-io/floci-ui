@@ -8,6 +8,7 @@ import type {CloudProvider, CloudServiceType, ServiceSchema} from '../cloud-spi/
 import {serviceForAccount} from '../cloudProxy'
 import type {CloudProxyService} from '../service/CloudProxyService'
 import {resolveScopedCloud} from '../service/defaultCloud'
+import {connectionInfo} from './connectionInfo'
 import {actionsFor, capabilityOf, capabilityUsable, MCP_ACTIONS, type McpActionKind} from './actions'
 
 const CLOUDS = ['aws', 'azure', 'gcp', 'oci'] as const satisfies readonly CloudProvider[]
@@ -65,7 +66,8 @@ export function createMcpServer(options: McpServerOptions = {}): McpServer {
         {
             instructions: [
                 'Floci runs local emulators of AWS, Azure, GCP and OCI. These tools reach them through the Floci console\'s adapters.',
-                'Start with floci_status, then list_services for a cloud. Before creating or acting on a resource, call describe_service:',
+                'Start with floci_status, then list_services for a cloud. To write code, tests or CLI commands against an emulator, call connection_info for its endpoint, identity and variables instead of guessing them.',
+                'Before creating or acting on a resource, call describe_service:',
                 'its fields are the create form (name, type, required, options), and its actions are what run_action accepts for that service.',
                 readOnly ? 'This server is read-only: nothing that changes an emulator is offered.' : '',
             ].filter(Boolean).join(' '),
@@ -123,6 +125,14 @@ export function createMcpServer(options: McpServerOptions = {}): McpServer {
             const proxy = serviceFor(input.account, input.region)
             const statuses = await Promise.all(clouds.map((c) => proxy.status(c)))
             return {scope, readOnly, clouds: statuses}
+        })
+
+    tool('connection_info', 'read', 'Connection info',
+        'How code, tests and CLIs on the user\'s machine reach one emulator: its endpoint, the account, region, project, subscription or tenancy in use, the environment variables that point the cloud\'s SDKs and CLI at it (what `floci <cloud> env` exports), and the setup a CLI still needs. The credentials are the emulator\'s fake ones.',
+        {cloud, ...scoped},
+        async (input) => {
+            if (!clouds.includes(input.cloud)) throw new NotFoundError('Unknown cloud')
+            return connectionInfo(input.cloud, {account: input.account, region: input.region})
         })
 
     tool('list_services', 'read', 'List services',
