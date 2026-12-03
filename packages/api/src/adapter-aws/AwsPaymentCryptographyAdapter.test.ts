@@ -1129,6 +1129,53 @@ describe('AwsPaymentCryptographyAdapter', () => {
             expect(alias?.input.KeyArn).toBe(ARN)
         })
 
+        test('a name that is not one the reference allows is refused before the key is made', async () => {
+            const {client, sent} = stubClient((command) => {
+                if (command instanceof GetKeyCommand) return {Key: key}
+                return {Key: {KeyArn: ARN}}
+            })
+            const adapter = new AwsPaymentCryptographyAdapter(client)
+
+            // The name is checked before the key is made, so a slip of the
+            // keyboard does not leave a key behind.
+            await expect(
+                adapter.create({
+                    values: {
+                        source: 'import',
+                        wrappingKeyArn: OTHER_KEY_ID,
+                        wrappedKeyBlock: 'D0112K1AB00E0000',
+                        importAliasName: 'imported-key',
+                    },
+                }),
+            ).rejects.toBeInstanceOf(ValidationError)
+            expect(sent.some((command) => command instanceof ImportKeyCommand)).toBe(false)
+        })
+
+        test('a key that was made is returned when the name could not be made', async () => {
+            const {client, sent} = stubClient((command) => {
+                if (command instanceof GetKeyCommand) return {Key: key}
+                if (command instanceof CreateAliasCommand) throw new Error('the alias is taken')
+                return {Key: {KeyArn: ARN}}
+            })
+            const adapter = new AwsPaymentCryptographyAdapter(client)
+
+            // The key was made, so the import has happened; the name did not.
+            // The key is returned rather than the import failed, so a retry
+            // does not make a second key, and the console is told the name is
+            // unknown.
+            const imported = await adapter.create({
+                values: {
+                    source: 'import',
+                    wrappingKeyArn: OTHER_KEY_ID,
+                    wrappedKeyBlock: 'D0112K1AB00E0000',
+                    importAliasName: 'alias/imported-key',
+                },
+            })
+
+            expect(imported.metadata.namesUnavailable).toBe(true)
+            expect(sent.some((command) => command instanceof ImportKeyCommand)).toBe(true)
+        })
+
         test('the import is made with the ARN the wrapping key resolved to', async () => {
             // The service takes an ARN, and a key may have been asked for by an
             // alias or a short id, so the key the block comes in under is

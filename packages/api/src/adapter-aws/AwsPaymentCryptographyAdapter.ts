@@ -348,6 +348,10 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
         // stale one would make the key disabled without the reader having
         // chosen that.
         const enabled = booleanValue(input.values.importEnabled, 'importEnabled', true)
+        // The name is checked before the key is made, so a slip of the keyboard
+        // does not leave a key behind.
+        const aliasName = optionalString(input.values.importAliasName, 'importAliasName')
+        if (aliasName) requiredAliasName(aliasName)
 
         // The block comes in under a key of the account, so the key is held to
         // the rules of that direction: a key that a block comes in under
@@ -371,10 +375,20 @@ export class AwsPaymentCryptographyAdapter implements CloudServiceAdapter {
         // The key that comes in is made by the service, and the service gives
         // it an identity of its own, so the name the operator knows it by is an
         // alias the console makes for it.
-        const aliasName = optionalString(input.values.importAliasName, 'importAliasName')
-        if (aliasName) await this.createAlias({values: {aliasName, aliasTargetKey: arn}})
+        const resource = toResource(key, {tags: []})
+        if (aliasName) {
+            try {
+                await this.createAlias({values: {aliasName, aliasTargetKey: arn}})
+            } catch {
+                // The key was made, so the import has happened; the name did
+                // not. The key is returned rather than the import failed, so a
+                // retry does not make a second key, and the console is told
+                // that the name is unknown.
+                resource.metadata.namesUnavailable = true
+            }
+        }
 
-        return toResource(key, {tags: []})
+        return resource
     }
 
     /**
