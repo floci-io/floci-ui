@@ -1,0 +1,268 @@
+import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js'
+import type {CallToolResult, ToolAnnotations} from '@modelcontextprotocol/sdk/types.js'
+import {z} from 'zod'
+import {mapAwsSdkError} from '../adapter-aws/awsErrors'
+import {CloudError, NotFoundError, NotSupportedError, toHttpError, ValidationError} from '../cloud-spi/errors'
+import {isServiceType} from '../cloud-spi/serviceCatalog'
+import type {CloudProvider, CloudServiceType, ServiceSchema} from '../cloud-spi/types'
+import {serviceForAccount} from '../cloudProxy'
+import type {CloudProxyService} from '../service/CloudProxyService'
+import {resolveScopedCloud} from '../service/defaultCloud'
+import {actionsFor, capabilityOf, capabilityUsable, MCP_ACTIONS, type McpActionKind} from './actions'
+
+const CLOUDS = ['aws', 'azure', 'gcp', 'oci'] as const satisfies readonly CloudProvider[]
+
+export interface McpServerOptions {
+    /** Resolves the account- and region-scoped dispatcher, as the console's routes do. */
+    serviceFor?: (accountId?: string | null, region?: string | null) => CloudProxyService
+    /** The one cloud offered when an emulator started this process (`FLOCI_CLOUD`), else null. */
+    scope?: CloudProvider | null
+    /** Offer only the tools and actions that change nothing. */
+    readOnly?: boolean
+    version?: string
+}
+
+/** `FLOCI_MCP_READ_ONLY=true` (or 1) keeps an agent to reads. */
+export function mcpReadOnlyFromEnv(env: Record<string, string | undefined> = process.env): boolean {
+    return /^(1|true|yes)$/i.test(env.FLOCI_MCP_READ_ONLY ?? '')
+}
+
+const ANNOTATIONS: Record<McpActionKind, ToolAnnotations> = {
+    read: {readOnlyHint: true, openWorldHint: false},
+    write: {readOnlyHint: false, destructiveHint: false, openWorldHint: false},
+    destructive: {readOnlyHint: false, destructiveHint: true, openWorldHint: false},
+}
+
+function ok(value: unknown): CallToolResult {
+    return {content: [{type: 'text', text: JSON.stringify(value ?? {ok: true})}]}
+}
+
+/**
+ * An adapter failure as the tool's error result, with the message the console
+ * shows for it. Anything unexpected is logged and reported without its detail.
+ */
+function failure(err: unknown): CallToolResult {
+    if (!(err instanceof CloudError) && !(err instanceof Error)) console.error(err)
+    const {status, body} = toHttpError(err, mapAwsSdkError)
+    const text = body.detail ? `${body.message}: ${body.detail}` : body.message
+    return {isError: true, content: [{type: 'text', text: `${text} (${body.code}, HTTP ${status})`}]}
+}
+
+/**
+ * The Floci MCP server: the console's cloud adapters as a handful of generic,
+ * schema-driven tools. An agent reads a service's schema with describe_service,
+ * then lists, creates and acts on its resources the way the console does, so a
+ * service added to the console reaches agents with no change here.
+ */
+export function createMcpServer(options: McpServerOptions = {}): McpServer {
+    const serviceFor = options.serviceFor ?? serviceForAccount
+    const scope = options.scope === undefined ? resolveScopedCloud() : options.scope
+    const readOnly = options.readOnly ?? mcpReadOnlyFromEnv()
+    const clouds = scope ? [scope] : [...CLOUDS]
+
+    const server = new McpServer(
+        {name: 'floci', title: 'Floci', version: options.version ?? '0.0.0'},
+        {
+            instructions: [
+                'Floci runs local emulators of AWS, Azure, GCP and OCI. These tools reach them through the Floci console\'s adapters.',
+                'Start with floci_status, then list_services for a cloud. Before creating or acting on a resource, call describe_service:',
+                'its fields are the create form (name, type, required, options), and its actions are what run_action accepts for that service.',
+                readOnly ? 'This server is read-only: nothing that changes an emulator is offered.' : '',
+            ].filter(Boolean).join(' '),
+        },
+    )
+
+    const cloud = z.enum(clouds as [CloudProvider, ...CloudProvider[]]).describe('The emulator: aws, azure, gcp or oci.')
+    const service = z.string().min(1).describe('A service id from list_services, such as storage, queue, nosql or kms.')
+    const account = z.string().optional().describe('AWS account id. Omit for the emulator\'s default account.')
+    const region = z.string().optional().describe('AWS region. Omit for the default region.')
+    const id = z.string().min(1).describe('The resource id, as list_resources returns it.')
+    const scoped = {account, region}
+
+    const target = (input: {cloud: CloudProvider; service: string; account?: string; region?: string}) => {
+        if (!clouds.includes(input.cloud)) throw new NotFoundError('Unknown cloud')
+        if (!isServiceType(input.service)) throw new NotFoundError(`Unknown service "${input.service}"; list_services names them`)
+        return {
+            proxy: serviceFor(input.account, input.region),
+            cloud: input.cloud,
+            serviceType: input.service as CloudServiceType,
+        }
+    }
+
+    const requireSchema = (proxy: CloudProxyService, cloudId: CloudProvider, serviceType: CloudServiceType): ServiceSchema => {
+        const schema = proxy.schema(cloudId, serviceType)
+        if (!schema) throw new NotFoundError(`${cloudId}/${serviceType} has no adapter; list_services shows what is available`)
+        return schema
+    }
+
+    const tool = <S extends z.ZodRawShape>(
+        name: string,
+        kind: McpActionKind,
+        title: string,
+        description: string,
+        shape: S,
+        run: (input: z.infer<z.ZodObject<S>>) => Promise<unknown>,
+    ) => {
+        if (readOnly && kind !== 'read') return
+        const handler = async (input: z.infer<z.ZodObject<S>>): Promise<CallToolResult> => {
+            try {
+                return ok(await run(input))
+            } catch (err) {
+                return failure(err)
+            }
+        }
+        // The SDK infers the callback's argument from the shape; with the shape
+        // generic here that inference cannot be followed, so the handler is typed
+        // by `run` above and handed over as is.
+        server.registerTool(name, {title, description, inputSchema: shape, annotations: {title, ...ANNOTATIONS[kind]}}, handler as never)
+    }
+
+    tool('floci_status', 'read', 'Floci status',
+        'Which emulators this server offers and whether each one is reachable.', scoped,
+        async (input) => {
+            const proxy = serviceFor(input.account, input.region)
+            const statuses = await Promise.all(clouds.map((c) => proxy.status(c)))
+            return {scope, readOnly, clouds: statuses}
+        })
+
+    tool('list_services', 'read', 'List services',
+        'The services of one emulator, with whether each is available locally.', {cloud, ...scoped},
+        async (input) => {
+            const proxy = serviceFor(input.account, input.region)
+            if (!clouds.includes(input.cloud)) throw new NotFoundError('Unknown cloud')
+            const services = await proxy.services(input.cloud)
+            return services.map(({service: id, displayName, description, availability, reason, group}) =>
+                ({service: id, displayName, description, availability, ...(reason ? {reason} : {}), group}))
+        })
+
+    tool('describe_service', 'read', 'Describe a service',
+        'A service\'s schema: the fields create_resource takes, the filters list_resources takes, what can be updated, and the run_action names it offers now.',
+        {cloud, service, ...scoped},
+        async (input) => {
+            const {proxy, cloud: c, serviceType} = target(input)
+            const schema = requireSchema(proxy, c, serviceType)
+            return {
+                cloud: schema.cloud,
+                service: schema.service,
+                displayName: schema.displayName,
+                notice: schema.notice,
+                operations: schema.actions,
+                createFields: schema.fields,
+                updateFields: schema.updateFields,
+                filters: schema.filters,
+                capabilities: schema.capabilities,
+                runActions: actionsFor(schema, readOnly).map((name) => ({
+                    name,
+                    kind: MCP_ACTIONS.get(name)!.kind,
+                    description: MCP_ACTIONS.get(name)!.description,
+                    input: z.toJSONSchema(MCP_ACTIONS.get(name)!.input, {io: 'input'}),
+                })),
+            }
+        })
+
+    tool('list_resources', 'read', 'List resources',
+        'The resources of a service: buckets, queues, tables, keys, functions and so on.', {
+            cloud,
+            service,
+            search: z.string().optional().describe('Free-text filter on the name.'),
+            filters: z.record(z.string(), z.string()).optional().describe('Values for the filters describe_service lists.'),
+            ...scoped,
+        },
+        async (input) => {
+            const {proxy, cloud: c, serviceType} = target(input)
+            const schema = requireSchema(proxy, c, serviceType)
+            const declared = new Set(schema.filters.map((f) => f.name))
+            const filters = Object.fromEntries(Object.entries(input.filters ?? {}).filter(([k]) => declared.has(k)))
+            return proxy.listResources(c, serviceType, {search: input.search, filters})
+        })
+
+    tool('get_resource', 'read', 'Get a resource',
+        'One resource with its details (metadata, tags, status).', {cloud, service, id, ...scoped},
+        async (input) => {
+            const {proxy, cloud: c, serviceType} = target(input)
+            const resource = await proxy.getResource(c, serviceType, input.id)
+            if (!resource) throw new NotFoundError(`No ${serviceType} resource "${input.id}"`)
+            return resource
+        })
+
+    tool('create_resource', 'write', 'Create a resource',
+        'Create a resource from the fields describe_service lists as createFields.', {
+            cloud,
+            service,
+            values: z.record(z.string(), z.unknown()).describe('Field name to value, per describe_service.'),
+            ...scoped,
+        },
+        async (input) => {
+            const {proxy, cloud: c, serviceType} = target(input)
+            return proxy.createResource(c, serviceType, {values: input.values})
+        })
+
+    tool('update_resource', 'write', 'Update a resource',
+        'Change a resource\'s settings, from the fields describe_service lists as updateFields.', {
+            cloud,
+            service,
+            id,
+            values: z.record(z.string(), z.unknown()),
+            ...scoped,
+        },
+        async (input) => {
+            const {proxy, cloud: c, serviceType} = target(input)
+            return proxy.updateResource(c, serviceType, input.id, {values: input.values})
+        })
+
+    tool('delete_resource', 'destructive', 'Delete a resource',
+        'Delete a resource.', {cloud, service, id, ...scoped},
+        async (input) => {
+            const {proxy, cloud: c, serviceType} = target(input)
+            await proxy.deleteResource(c, serviceType, input.id)
+            return {ok: true}
+        })
+
+    tool('update_tags', 'write', 'Update tags',
+        'Add, change or remove tags on a resource. A null value removes that tag.', {
+            cloud,
+            service,
+            id,
+            tags: z.record(z.string(), z.string().nullable()),
+            ...scoped,
+        },
+        async (input) => {
+            const {proxy, cloud: c, serviceType} = target(input)
+            await proxy.updateTags(c, serviceType, input.id, input.tags)
+            return {ok: true}
+        })
+
+    // In a read-only server run_action is itself a read tool, and refuses any action that writes.
+    // In full mode some actions empty a bucket or purge a queue, so the shared tool is marked destructive.
+    tool('run_action', readOnly ? 'read' : 'destructive', 'Run an action',
+        readOnly
+            ? 'Run one of a service\'s read actions on a resource: read objects, list or query items, read a stream. describe_service lists the names and the input each takes.'
+            : 'Run one of a service\'s actions on a resource: invoke a function, send or receive messages, read or write objects and items, encrypt, start an instance. describe_service lists the names and the input each takes.',
+        {
+            cloud,
+            service,
+            id,
+            action: z.string().min(1).describe('A runActions name from describe_service, such as invoke, sendMessage, object.download or item.query.'),
+            input: z.record(z.string(), z.unknown()).optional().describe('The action\'s input, per describe_service.'),
+            ...scoped,
+        },
+        async (args) => {
+            const {proxy, cloud: c, serviceType} = target(args)
+            const entry = MCP_ACTIONS.get(args.action)
+            if (!entry) throw new ValidationError(`Unknown action "${args.action}"; describe_service lists the actions of ${c}/${serviceType}`)
+            if (readOnly && entry.kind !== 'read') throw new NotSupportedError(`${args.action} changes the emulator, and this server is read-only`)
+            const capability = capabilityOf(requireSchema(proxy, c, serviceType), entry)
+            if (!capabilityUsable(capability)) {
+                throw new NotSupportedError(capability?.reason ?? `${c}/${serviceType} does not offer ${args.action}`)
+            }
+            const parsed = entry.input.safeParse(args.input ?? {})
+            if (!parsed.success) throw new ValidationError(z.prettifyError(parsed.error))
+            const actionTarget = {service: proxy, cloud: c, serviceType, id: args.id}
+            if (readOnly && entry.readsOnly && !entry.readsOnly(actionTarget, parsed.data)) {
+                throw new NotSupportedError(`This ${args.action} can change the emulator, and this server is read-only`)
+            }
+            return entry.run(actionTarget, parsed.data)
+        })
+
+    return server
+}

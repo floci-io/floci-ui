@@ -1,0 +1,298 @@
+import {describe, expect, test} from 'bun:test'
+import {Client} from '@modelcontextprotocol/sdk/client/index.js'
+import {InMemoryTransport} from '@modelcontextprotocol/sdk/inMemory.js'
+import {Hono} from 'hono'
+import {createApiApp} from '../app'
+import {NotFoundError} from '../cloud-spi/errors'
+import type {CloudProvider, CloudResource, CloudServiceAdapter, ServiceSchema} from '../cloud-spi/types'
+import {createCloudAdapterRegistry} from '../cloudProxy'
+import {CloudAdapterRegistry} from '../registry/CloudAdapterRegistry'
+import {CloudProxyService} from '../service/CloudProxyService'
+import type {RuntimeProbe} from '../service/runtimeProbe'
+import {actionsFor, MCP_ACTIONS} from './actions'
+import {MCP_REQUEST_TIMEOUT_SECONDS, mcpOriginAllowed} from './http'
+import {createMcpServer, mcpReadOnlyFromEnv, type McpServerOptions} from './server'
+
+function stubProbes(): Record<CloudProvider, RuntimeProbe> {
+    const reachable: RuntimeProbe = async () => {}
+    return {aws: reachable, azure: reachable, gcp: reachable, oci: reachable}
+}
+
+const queueSchema: ServiceSchema = {
+    cloud: 'aws',
+    service: 'messaging',
+    displayName: 'Queues',
+    fields: [{name: 'queueName', label: 'Queue name', type: 'text', required: true}],
+    actions: ['list', 'create', 'delete', 'inspect'],
+    capabilities: {
+        resourceActions: [
+            {name: 'sendMessage', label: 'Send', enabled: true, status: 'available'},
+            {name: 'receiveMessages', label: 'Receive', enabled: true, status: 'available'},
+            {name: 'purgeQueue', label: 'Purge', enabled: false, status: 'blocked', reason: 'The runtime does not purge yet.'},
+        ],
+    },
+    filters: [{name: 'kind', label: 'Kind', type: 'select', required: false}],
+    columns: [],
+}
+
+function queue(id: string): CloudResource {
+    return {id, name: id, cloud: 'aws', service: 'messaging', type: 'queue', region: 'us-east-1', createdAt: null, metadata: {}}
+}
+
+function queueAdapter(calls: string[]): CloudServiceAdapter {
+    return {
+        cloud: 'aws',
+        service: 'messaging',
+        schema: () => queueSchema,
+        list: async (query) => {
+            calls.push(`list ${JSON.stringify(query)}`)
+            return [queue('orders')]
+        },
+        get: async (id) => (id === 'orders' ? queue(id) : null),
+        create: async (input) => {
+            calls.push(`create ${JSON.stringify(input.values)}`)
+            return queue(String(input.values.queueName))
+        },
+        delete: async (id) => {
+            if (id !== 'orders') throw new NotFoundError(`Queue "${id}" does not exist`)
+            calls.push(`delete ${id}`)
+        },
+        sendMessage: async (id, body) => {
+            calls.push(`send ${id} ${body}`)
+            return {messageId: 'm-1'}
+        },
+        receiveMessages: async () => [],
+        purgeQueue: async () => {
+            calls.push('purge')
+        },
+    } as CloudServiceAdapter
+}
+
+async function connect(options: McpServerOptions = {}, calls: string[] = []) {
+    const service = new CloudProxyService(new CloudAdapterRegistry([queueAdapter(calls)]), stubProbes(), null)
+    const server = createMcpServer({serviceFor: () => service, scope: null, readOnly: false, ...options})
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
+    await server.connect(serverSide)
+    const client = new Client({name: 'test', version: '1'})
+    await client.connect(clientSide)
+    return {client, calls}
+}
+
+interface ToolText {
+    isError?: boolean
+    content: Array<{type: string; text: string}>
+}
+
+async function call(client: Client, name: string, args: Record<string, unknown>) {
+    const result = (await client.callTool({name, arguments: args})) as ToolText
+    return {isError: result.isError === true, text: result.content[0].text}
+}
+
+describe('Floci MCP server', () => {
+    test('offers the generic tools, and only the read ones when read-only', async () => {
+        const {client} = await connect()
+        const names = (await client.listTools()).tools.map((tool) => tool.name)
+        expect(names).toEqual([
+            'floci_status', 'list_services', 'describe_service', 'list_resources', 'get_resource',
+            'create_resource', 'update_resource', 'delete_resource', 'update_tags', 'run_action',
+        ])
+
+        const readOnly = await connect({readOnly: true})
+        const tools = (await readOnly.client.listTools()).tools
+        expect(tools.map((tool) => tool.name)).toEqual([
+            'floci_status', 'list_services', 'describe_service', 'list_resources', 'get_resource', 'run_action',
+        ])
+        expect(tools.every((tool) => tool.annotations?.readOnlyHint === true)).toBe(true)
+    })
+
+    test('marks a delete, and run_action in full mode, as destructive', async () => {
+        const {client} = await connect()
+        const tools = (await client.listTools()).tools
+        expect(tools.find((tool) => tool.name === 'delete_resource')?.annotations?.destructiveHint).toBe(true)
+        // run_action can empty a bucket or purge a queue, and the client sees only the tool's hint.
+        expect(tools.find((tool) => tool.name === 'run_action')?.annotations?.destructiveHint).toBe(true)
+    })
+
+    test('describe_service gives the create fields and the actions usable now', async () => {
+        const {client} = await connect()
+        const {text} = await call(client, 'describe_service', {cloud: 'aws', service: 'messaging'})
+        const described = JSON.parse(text)
+        expect(described.createFields.map((field: {name: string}) => field.name)).toEqual(['queueName'])
+        expect(described.runActions.map((action: {name: string}) => action.name)).toEqual(['sendMessage', 'receiveMessages'])
+        expect(described.runActions[0].input.required).toEqual(['body'])
+    })
+
+    test('lists, creates and deletes through the adapter, passing only declared filters', async () => {
+        const {client, calls} = await connect()
+        await call(client, 'list_resources', {cloud: 'aws', service: 'messaging', filters: {kind: 'fifo', other: 'x'}})
+        await call(client, 'create_resource', {cloud: 'aws', service: 'messaging', values: {queueName: 'jobs'}})
+        await call(client, 'delete_resource', {cloud: 'aws', service: 'messaging', id: 'orders'})
+        expect(calls).toEqual(['list {"filters":{"kind":"fifo"}}', 'create {"queueName":"jobs"}', 'delete orders'])
+    })
+
+    test('an adapter failure is a tool error with the console\'s message', async () => {
+        const {client} = await connect()
+        const result = await call(client, 'delete_resource', {cloud: 'aws', service: 'messaging', id: 'missing'})
+        expect(result.isError).toBe(true)
+        expect(result.text).toBe('Resource not found: Queue "missing" does not exist (resource_not_found, HTTP 404)')
+    })
+
+    test('run_action runs an advertised action with validated input', async () => {
+        const {client, calls} = await connect()
+        const sent = await call(client, 'run_action', {cloud: 'aws', service: 'messaging', id: 'orders', action: 'sendMessage', input: {body: 'hi'}})
+        expect(JSON.parse(sent.text)).toEqual({messageId: 'm-1'})
+        expect(calls).toEqual(['send orders hi'])
+
+        const invalid = await call(client, 'run_action', {cloud: 'aws', service: 'messaging', id: 'orders', action: 'sendMessage', input: {}})
+        expect(invalid.isError).toBe(true)
+        expect(invalid.text).toContain('body')
+    })
+
+    test('run_action refuses an action the schema does not offer, with its reason', async () => {
+        const {client, calls} = await connect()
+        const blocked = await call(client, 'run_action', {cloud: 'aws', service: 'messaging', id: 'orders', action: 'purgeQueue'})
+        expect(blocked).toEqual({isError: true, text: expect.stringContaining('The runtime does not purge yet.')})
+
+        const unadvertised = await call(client, 'run_action', {cloud: 'aws', service: 'messaging', id: 'orders', action: 'invoke'})
+        expect(unadvertised.isError).toBe(true)
+        expect(unadvertised.text).toContain('does not offer invoke')
+        expect(calls).toEqual([])
+    })
+
+    test('a read-only server refuses a write action', async () => {
+        const {client, calls} = await connect({readOnly: true})
+        const result = await call(client, 'run_action', {cloud: 'aws', service: 'messaging', id: 'orders', action: 'sendMessage', input: {body: 'hi'}})
+        expect(result.isError).toBe(true)
+        expect(result.text).toContain('read-only')
+        expect(calls).toEqual([])
+    })
+
+    test('a server scoped to one cloud offers no other', async () => {
+        const {client} = await connect({scope: 'azure'})
+        const result = await call(client, 'describe_service', {cloud: 'aws', service: 'messaging'})
+        expect(result.isError).toBe(true)
+    })
+
+    test('an unknown service names the tool that lists them', async () => {
+        const {client} = await connect()
+        const result = await call(client, 'get_resource', {cloud: 'aws', service: 'nope', id: 'x'})
+        expect(result.text).toContain('list_services')
+    })
+
+    test('FLOCI_MCP_READ_ONLY turns read-only on', () => {
+        expect(mcpReadOnlyFromEnv({FLOCI_MCP_READ_ONLY: 'true'})).toBe(true)
+        expect(mcpReadOnlyFromEnv({FLOCI_MCP_READ_ONLY: '1'})).toBe(true)
+        expect(mcpReadOnlyFromEnv({})).toBe(false)
+    })
+})
+
+describe('run_action table', () => {
+    test('names every action after its capability level', () => {
+        for (const [name, action] of MCP_ACTIONS) {
+            const prefix = {resourceActions: '', objectActions: 'object.', collectionActions: 'collection.', itemActions: 'item.'}[action.level]
+            expect(name).toBe(prefix + action.capability)
+        }
+    })
+
+    test('every registered adapter\'s schema resolves its actions', () => {
+        const registry = createCloudAdapterRegistry()
+        const clouds: CloudProvider[] = ['aws', 'azure', 'gcp', 'oci']
+        for (const cloud of clouds) {
+            for (const service of registry.servicesFor(cloud)) {
+                const schema = registry.get(cloud, service)!.schema()
+                for (const name of actionsFor(schema, false)) expect(MCP_ACTIONS.has(name)).toBe(true)
+            }
+        }
+        const payment = registry.get('aws', 'paymentcryptography')!.schema()
+        expect(actionsFor(payment, false)).toContain('setKeyUsage')
+        expect(actionsFor(payment, true)).not.toContain('setKeyUsage')
+        const usage = MCP_ACTIONS.get('setKeyUsage')!.input
+        expect(usage.safeParse({enabled: false}).success).toBe(true)
+        expect(usage.safeParse({enabled: 'maybe'}).success).toBe(false)
+
+        const s3 = registry.get('aws', 'storage')!.schema()
+        expect(actionsFor(s3, false)).toContain('object.download')
+        expect(actionsFor(s3, true)).not.toContain('object.upload')
+    })
+})
+
+describe('run_action inputs', () => {
+    const target = (serviceType: string) => ({service: null as never, cloud: 'aws' as const, serviceType: serviceType as never, id: 't'})
+
+    test('a document-store query that can write is not a read', () => {
+        const query = MCP_ACTIONS.get('item.query')!
+        expect(query.readsOnly!(target('nosql'), {query: 'SELECT * FROM "orders"'})).toBe(true)
+        expect(query.readsOnly!(target('nosql'), {query: '  select * from "orders"'})).toBe(true)
+        expect(query.readsOnly!(target('nosql'), {query: 'DELETE FROM "orders" WHERE pk = \'1\''})).toBe(false)
+        expect(query.readsOnly!(target('nosql'), {query: 'INSERT INTO "orders" VALUE {\'pk\': \'1\'}'})).toBe(false)
+        // A log filter pattern only reads.
+        expect(query.readsOnly!(target('logs'), {query: 'ERROR'})).toBe(true)
+    })
+
+    test('a key query offers only the operators the parser takes', () => {
+        const keyQuery = MCP_ACTIONS.get('item.keyQuery')!.input
+        expect(keyQuery.safeParse({partitionKey: 'p', sortKey: {operator: 'eq', value: '1'}}).success).toBe(true)
+        expect(keyQuery.safeParse({partitionKey: 'p', sortKey: {operator: 'EQ', value: '1'}}).success).toBe(false)
+        expect(keyQuery.safeParse({partitionKey: 'p', sortKey: {operator: '=', value: '1'}}).success).toBe(false)
+    })
+
+    test('creating a collection names it', () => {
+        const create = MCP_ACTIONS.get('collection.create')!.input
+        expect(create.safeParse({name: 'app-2026-12-03'}).success).toBe(true)
+        expect(create.safeParse({}).success).toBe(false)
+    })
+})
+
+describe('the console API\'s /api/mcp route', () => {
+    const service = new CloudProxyService(new CloudAdapterRegistry([queueAdapter([])]), stubProbes(), null)
+    const app = createApiApp(new Hono(), null, new Hono(), {serviceFor: () => service, readOnly: false})
+
+    const rpc = (body: unknown, headers: Record<string, string> = {}) =>
+        app.request('http://localhost:4501/api/mcp', {
+            method: 'POST',
+            headers: {'content-type': 'application/json', accept: 'application/json, text/event-stream', ...headers},
+            body: JSON.stringify(body),
+        })
+
+    test('answers initialize and tools/list', async () => {
+        const init = await rpc({
+            jsonrpc: '2.0', id: 1, method: 'initialize',
+            params: {protocolVersion: '2025-06-18', capabilities: {}, clientInfo: {name: 't', version: '1'}},
+        })
+        expect(init.status).toBe(200)
+        expect((await init.json()).result.serverInfo.name).toBe('floci')
+
+        const list = await rpc({jsonrpc: '2.0', id: 2, method: 'tools/list'})
+        const tools = (await list.json()).result.tools.map((tool: {name: string}) => tool.name)
+        expect(tools).toContain('describe_service')
+    })
+
+    test('raises the request timeout, so a long emptyBucket still answers', async () => {
+        const raised: number[] = []
+        const server = {timeout: (_request: Request, seconds: number) => raised.push(seconds)}
+        const response = await app.request('http://localhost:4501/api/mcp', {
+            method: 'POST',
+            headers: {'content-type': 'application/json', accept: 'application/json, text/event-stream'},
+            body: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'tools/list'}),
+        }, {server})
+        expect(response.status).toBe(200)
+        expect(raised).toEqual([MCP_REQUEST_TIMEOUT_SECONDS])
+    })
+
+    test('refuses a page on another origin', async () => {
+        const response = await rpc({jsonrpc: '2.0', id: 1, method: 'tools/list'}, {origin: 'https://evil.example'})
+        expect(response.status).toBe(403)
+    })
+
+    test('origin rule: none and same-origin pass, trusted ones pass', () => {
+        const request = (origin?: string) => new Request('http://localhost:4502/mcp', {headers: origin ? {origin} : {}})
+        expect(mcpOriginAllowed(request(), [])).toBe(true)
+        expect(mcpOriginAllowed(request('http://localhost:4502'), [])).toBe(true)
+        expect(mcpOriginAllowed(request('http://localhost:4500'), ['http://localhost:4500'])).toBe(true)
+        expect(mcpOriginAllowed(request('http://evil.example'), [])).toBe(false)
+        // DNS rebinding: the attacker's name resolves here, so its origin matches the request URL.
+        const rebound = new Request('http://evil.example:4502/mcp', {headers: {origin: 'http://evil.example:4502'}})
+        expect(mcpOriginAllowed(rebound, [])).toBe(false)
+        expect(mcpOriginAllowed(rebound, ['http://evil.example:4502'])).toBe(true)
+    })
+})

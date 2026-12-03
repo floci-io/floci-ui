@@ -230,6 +230,34 @@ variables, and polls `GET /api/health` until the console reports `{"status": "ok
 `ok` means that emulator answered, even when its own health reports a service problem; a standalone
 console always reports `ok`. The image declares the contract with `io.floci.console.*` labels.
 
+### MCP server for AI agents
+
+The same adapters the console uses are served as an [MCP](https://modelcontextprotocol.io) server,
+so an agent can work with all four emulators through one set of tools. There are ten generic tools,
+driven by each service's schema, so every service in the console is reachable with no per-service tool:
+
+| Tool | Does |
+|---|---|
+| `floci_status` | Which emulators are offered and whether each answers |
+| `list_services` | The services of one cloud |
+| `describe_service` | A service's create fields, filters, update fields and the `run_action` names it offers now |
+| `list_resources`, `get_resource` | Read resources |
+| `create_resource`, `update_resource`, `delete_resource`, `update_tags` | Change resources |
+| `run_action` | A service's own actions: `invoke`, `sendMessage`, `receiveMessages`, `object.upload`, `object.download`, `item.query`, `encrypt`, `start`, ... |
+
+Run it over stdio from the repo (`bun run packages/api/src/mcp.ts`), for example in Claude Code:
+
+    claude mcp add floci -- bun run /path/to/floci-ui/packages/api/src/mcp.ts
+
+`--http` serves Streamable HTTP on `/mcp` instead (`--port`, or `PORT`, default `4502`). The running
+console also serves it at `/api/mcp`. Both refuse browser requests from origins outside
+`CORS_ALLOWED_ORIGINS`. It reads the endpoint variables above and honours `FLOCI_CLOUD`.
+
+| Variable | Default |
+|---|---|
+| `FLOCI_MCP_READ_ONLY` | unset. `true` offers only the tools and actions that change nothing |
+| `FLOCI_MCP` | unset. `false` turns off the console's `/api/mcp` route |
+
 ### Remote hosts and reverse proxies
 
 For a standalone console behind a reverse proxy, give the console its own origin

@@ -139,7 +139,9 @@ This is the canonical pattern (also referenced by the open service-coverage issu
 4. Register it in `src/cloudProxy.ts`.
 
 That is it. `services()` derives availability from the registry, `schema()` serves only
-registered adapters, and the generic `/api/clouds/...` routes need no new handler.
+registered adapters, and the generic `/api/clouds/...` routes need no new handler. The MCP
+server (`src/mcp/`) is schema-driven too: a new service reaches agents with no MCP change, and a new
+capability name fails the build until `src/mcp/actions.ts` maps it.
 
 **Frontend (`packages/frontend`): normally nothing.**
 
