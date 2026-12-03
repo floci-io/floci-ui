@@ -1177,9 +1177,10 @@ export function createCloudRoutes(
             throw new NotSupportedError(`${serviceType} does not export keys`)
         }
 
-        // The key that leaves, the key it leaves under and the export itself are
-        // three round trips, so the connection is given longer than Bun's idle
-        // default, the way the replication route is.
+        // The key that leaves, the key it leaves under and the export itself
+        // are three round trips. The connection is held for 120 seconds, and
+        // the console waits 180 seconds for it, so an export that outlives
+        // Bun's idle default is not dropped after it has been made.
         extendRequestTimeout(c, EXPORT_IDLE_TIMEOUT_SECONDS)
         return withPaymentCryptographyRuntime(c, async () => {
             // The body is checked rather than cast, so a value that is not a
