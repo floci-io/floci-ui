@@ -9,6 +9,23 @@ describe('cloudEndpoint', () => {
         expect(cloudEndpoint('oci', {})).toBe('http://localhost:4599')
     })
 
+    it('moves every default endpoint to FLOCI_EMULATOR_HOST', () => {
+        const env = {FLOCI_EMULATOR_HOST: 'host.docker.internal'}
+        expect(cloudEndpoint('aws', env)).toBe('http://host.docker.internal:4566')
+        expect(cloudEndpoint('azure', env)).toBe('http://host.docker.internal:4577')
+        expect(cloudEndpoint('gcp', env)).toBe('http://host.docker.internal:4588')
+        expect(cloudEndpoint('oci', env)).toBe('http://host.docker.internal:4599')
+        expect(cloudEndpoint('aws', {FLOCI_EMULATOR_HOST: '  '})).toBe('http://localhost:4566')
+    })
+
+    it('lets every endpoint variable win over FLOCI_EMULATOR_HOST', () => {
+        const host = {FLOCI_EMULATOR_HOST: 'host.docker.internal'}
+        expect(cloudEndpoint('aws', {...host, FLOCI_ENDPOINT: 'http://floci:4566'})).toBe('http://floci:4566')
+        expect(cloudEndpoint('aws', {...host, AWS_ENDPOINT_URL: 'http://a:4566'})).toBe('http://a:4566')
+        expect(cloudEndpoint('azure', {...host, FLOCI_AZURE_ENDPOINT: 'http://z:4577'})).toBe('http://z:4577')
+        expect(cloudEndpoint('gcp', {...host, FLOCI_CLOUD: 'gcp', FLOCI_ENDPOINT: 'http://g:4588'})).toBe('http://g:4588')
+    })
+
     it('reads FLOCI_ENDPOINT as the AWS endpoint when no emulator names its cloud', () => {
         const env = {FLOCI_ENDPOINT: 'http://floci:4566'}
         expect(cloudEndpoint('aws', env)).toBe('http://floci:4566')
