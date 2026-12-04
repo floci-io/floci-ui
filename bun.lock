@@ -49,6 +49,7 @@
         "@aws-sdk/dsql-signer": "^3.1177.0",
         "@aws-sdk/util-dynamodb": "^3.996.7",
         "@google-cloud/firestore": "^9.4.1",
+        "@hono/node-server": "^2.1.11",
         "@modelcontextprotocol/sdk": "1.32.2",
         "dotenv": "^18.0.10",
         "hono": "^4.13.23",

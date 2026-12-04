@@ -19,6 +19,7 @@
 <p align="center">
   <a href="#quick-start">Quick Start</a> ·
   <a href="#features">Features</a> ·
+  <a href="#mcp-server-for-ai-agents">MCP</a> ·
   <a href="#supported-services">Services</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#development">Development</a> ·
@@ -77,6 +78,7 @@ docker run -p 4500:4500 -e FLOCI_ENDPOINT=http://host.docker.internal:4566 floci
 
 - **One console, four clouds.** Pick the cloud in Settings; the nav is built from what each runtime supports.
 - **Generic Cloud Explorer.** List, search, create, inspect (Plain Text, JSON and Table views) and delete, with multi-select and bulk delete. Every service renders from a schema.
+- **Tools for AI agents.** The same adapters as an [MCP server](#mcp-server-for-ai-agents), one Docker or `npx` command away.
 - **Honest availability.** A service without an adapter, or one the runtime cannot serve yet, is a disabled row with the reason in its tooltip.
 - **Rich workspaces where a flat form is not enough:**
 
@@ -96,6 +98,88 @@ For SES raw messages, the mailbox decodes the captured MIME headers and bodies
 for search and preview while preserving the original `RawData`. Explicit fields
 returned by the runtime take precedence over MIME-derived values. Messages that
 cannot be parsed remain available in the raw view.
+
+## MCP server for AI agents
+
+The adapters behind the console are also an [MCP](https://modelcontextprotocol.io) server,
+`floci-mcp`, so an agent (Claude Code, Cursor, Codex, Claude Desktop, Kiro, ...) can work with all four
+emulators through one set of tools. Start the emulators you need first (`floci aws start`, or
+`docker compose up`); the server finds them on their usual ports.
+
+**With the Floci agent plugin** (Claude Code), the server comes with the plugin, nothing else to set up:
+
+    /plugin marketplace add floci-io/floci-cli
+    /plugin install floci@floci
+
+**With Docker**, which every Floci setup already has:
+
+    claude mcp add floci -- docker run -i --rm --add-host=host.docker.internal:host-gateway floci/floci-mcp
+
+With Podman, the same command with `podman run`.
+
+**With Node 20 or later:**
+
+    claude mcp add floci -- npx -y @floci/mcp
+
+**With the console already running**, it serves the same tools over HTTP, with nothing to install:
+
+    claude mcp add --transport http floci http://localhost:4500/api/mcp
+
+Other clients take the same command in their MCP configuration. Cursor (`.cursor/mcp.json`), Claude
+Desktop (`claude_desktop_config.json`), Windsurf and Kiro use this shape (or `"command": "npx"`,
+`"args": ["-y", "@floci/mcp"]`):
+
+```json
+{
+  "mcpServers": {
+    "floci": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "--add-host=host.docker.internal:host-gateway", "floci/floci-mcp"]
+    }
+  }
+}
+```
+
+Codex (`~/.codex/config.toml`):
+
+```toml
+[mcp_servers.floci]
+command = "docker"
+args = ["run", "-i", "--rm", "--add-host=host.docker.internal:host-gateway", "floci/floci-mcp"]
+```
+
+To check it, ask the agent to call `floci_status`: it lists each cloud, its endpoint and whether the
+emulator answers.
+
+There are eleven tools, driven by each service's schema, so every service in the console is reachable with
+no per-service tool:
+
+| Tool | Does |
+|---|---|
+| `floci_status` | Which emulators are offered and whether each answers |
+| `connection_info` | How code, tests and CLIs reach one emulator: endpoint, account, region or project, and the variables `floci <cloud> env` exports |
+| `list_services` | The services of one cloud |
+| `describe_service` | A service's create fields, filters, update fields and the `run_action` names it offers now |
+| `list_resources`, `get_resource` | Read resources |
+| `create_resource`, `update_resource`, `delete_resource`, `update_tags` | Change resources |
+| `run_action` | A service's own actions: `invoke`, `sendMessage`, `receiveMessages`, `object.upload`, `object.download`, `item.query`, `encrypt`, `start`, ... |
+
+The server reads the [configuration](#configuration) variables. The ones that matter most here:
+
+| Variable | Use |
+|---|---|
+| `FLOCI_ENDPOINT`, `FLOCI_AZURE_ENDPOINT`, `FLOCI_GCP_ENDPOINT`, `FLOCI_OCI_ENDPOINT` | An emulator on another port, for example a second instance: `docker run -i --rm --add-host=host.docker.internal:host-gateway -e FLOCI_ENDPOINT=http://host.docker.internal:4567 floci/floci-mcp` |
+| `FLOCI_EMULATOR_HOST` | The host all four default endpoints name: `localhost`, and `host.docker.internal` in the image |
+| `FLOCI_CLOUD` | Offer one cloud only (`aws`, `az`, `gcp` or `oci`) |
+| `FLOCI_MCP_READ_ONLY` | `true` offers only the tools and actions that change nothing |
+| `FLOCI_CLIENT_HOST` | The host `connection_info` tells clients to use when the server reaches the emulators by another name, such as `localhost` when the endpoints name Docker Compose services. `host.docker.internal` is reported as `localhost` without it |
+| `FLOCI_MCP` | `false` turns off the console's `/api/mcp` route |
+
+`floci-mcp --http [--port N]` serves Streamable HTTP on `/mcp` instead of stdio (`PORT`, default
+`4502`). The HTTP routes refuse browser requests from origins outside `CORS_ALLOWED_ORIGINS`. On Linux,
+`--add-host=host.docker.internal:host-gateway` is what lets the container reach the emulators on the
+host; Docker Desktop and Podman have the name already. From a checkout, `bun run packages/api/src/mcp.ts` runs the
+server from source.
 
 ## Supported Services
 
@@ -208,6 +292,7 @@ Set in `packages/api/.env` (defaults shown).
 | `FLOCI_AZURE_ENDPOINT` | `http://localhost:4577` |
 | `FLOCI_GCP_ENDPOINT` | `http://localhost:4588` |
 | `FLOCI_OCI_ENDPOINT` | `http://localhost:4599` |
+| `FLOCI_EMULATOR_HOST` | `localhost`. The host the four default endpoints above name; any endpoint variable wins over it |
 | `FLOCI_AZURE_ACCOUNT_NAME` / `_SUBSCRIPTION_ID` / `_RESOURCE_GROUP` | `devstoreaccount1` / `00000000-0000-0000-0000-000000000000` / `floci-local` |
 | `FLOCI_AZURE_LOCATION` | `eastus`: the location new Azure resources default to |
 | `FLOCI_INFO_URL` | unset. The emulator's `/_floci/info` manifest; the console takes the defaults it declares (Azure storage account, subscription, location) for any variable left unset |
@@ -229,36 +314,6 @@ Console Contract v2: it sets `FLOCI_CLOUD`, `FLOCI_ENDPOINT` and `FLOCI_INFO_URL
 variables, and polls `GET /api/health` until the console reports `{"status": "ok"}`. Scoped to a cloud,
 `ok` means that emulator answered, even when its own health reports a service problem; a standalone
 console always reports `ok`. The image declares the contract with `io.floci.console.*` labels.
-
-### MCP server for AI agents
-
-The same adapters the console uses are served as an [MCP](https://modelcontextprotocol.io) server,
-so an agent can work with all four emulators through one set of tools. There are eleven generic tools,
-driven by each service's schema, so every service in the console is reachable with no per-service tool:
-
-| Tool | Does |
-|---|---|
-| `floci_status` | Which emulators are offered and whether each answers |
-| `connection_info` | How code, tests and CLIs reach one emulator: endpoint, account, region or project, and the variables `floci <cloud> env` exports |
-| `list_services` | The services of one cloud |
-| `describe_service` | A service's create fields, filters, update fields and the `run_action` names it offers now |
-| `list_resources`, `get_resource` | Read resources |
-| `create_resource`, `update_resource`, `delete_resource`, `update_tags` | Change resources |
-| `run_action` | A service's own actions: `invoke`, `sendMessage`, `receiveMessages`, `object.upload`, `object.download`, `item.query`, `encrypt`, `start`, ... |
-
-Run it over stdio from the repo (`bun run packages/api/src/mcp.ts`), for example in Claude Code:
-
-    claude mcp add floci -- bun run /path/to/floci-ui/packages/api/src/mcp.ts
-
-`--http` serves Streamable HTTP on `/mcp` instead (`--port`, or `PORT`, default `4502`). The running
-console also serves it at `/api/mcp`. Both refuse browser requests from origins outside
-`CORS_ALLOWED_ORIGINS`. It reads the endpoint variables above and honours `FLOCI_CLOUD`.
-
-| Variable | Default |
-|---|---|
-| `FLOCI_MCP_READ_ONLY` | unset. `true` offers only the tools and actions that change nothing |
-| `FLOCI_CLIENT_HOST` | unset. The host `connection_info` tells clients to use when the server reaches the emulators by another name, such as `localhost` when the endpoints name Docker Compose services. `host.docker.internal` is reported as `localhost` without it |
-| `FLOCI_MCP` | unset. `false` turns off the console's `/api/mcp` route |
 
 ### Remote hosts and reverse proxies
 

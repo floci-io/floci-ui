@@ -133,6 +133,9 @@ importers:
       '@google-cloud/firestore':
         specifier: ^9.4.1
         version: 9.4.1
+      '@hono/node-server':
+        specifier: ^2.1.11
+        version: 2.1.11(hono@4.13.23)
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(zod@4.4.3)

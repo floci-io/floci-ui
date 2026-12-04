@@ -69,3 +69,6 @@ data
 local
 playwright-report/
 test-results/
+
+# The npm bundle of floci-mcp, built by packages/api/scripts/build-mcp-npm.ts
+packages/api/npm/floci-mcp.js

@@ -89,6 +89,16 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # The npm package @floci/mcp is a Node bundle, so check it starts under
+      # Node and answers the MCP handshake on stdio and over Streamable HTTP
+      # (no emulator needed).
+      - name: floci-mcp under Node
+        working-directory: packages/api
+        run: |
+          bun run scripts/build-mcp-npm.ts
+          bun run scripts/mcp-smoke.ts node npm/floci-mcp.js
+          bun run scripts/mcp-smoke.ts --http 4502 node npm/floci-mcp.js --http --port 4502
+
       # Lint is non-blocking for now: main has pre-existing
       # react-hooks/rules-of-hooks violations in NetworkingPanel.tsx. Drop
       # continue-on-error once those are fixed to make lint gate PRs.
