@@ -119,6 +119,6 @@ describe("ServerlessInvokePanel invoke outcome", () => {
     await user.click(screen.getByRole("button", {name: "Invoke"}));
     const error = await screen.findByText("function timed out");
 
-    expect(scrolledElements.at(-1)).toBe(error);
+    expect(scrolledElements[scrolledElements.length - 1]).toBe(error);
   });
 });
