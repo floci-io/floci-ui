@@ -63,12 +63,15 @@ export function ServerlessInvokePanel({
   // The result lands below the payload editor, often past the fold, so an
   // invoke that finished would look like it did nothing. Each new outcome is
   // brought into view.
-  const outcomeRef = useRef<HTMLElement | null>(null);
+  // Separate refs, so a failure after a success scrolls to the new error and not the old response.
+  const errorRef = useRef<HTMLParagraphElement | null>(null);
+  const resultRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    if (invokeResult || invokeMutation.error) {
-      outcomeRef.current?.scrollIntoView?.({block: "nearest"});
-    }
-  }, [invokeResult, invokeMutation.error]);
+    if (invokeMutation.error) errorRef.current?.scrollIntoView?.({block: "nearest"});
+  }, [invokeMutation.error]);
+  useEffect(() => {
+    if (invokeResult) resultRef.current?.scrollIntoView?.({block: "nearest"});
+  }, [invokeResult]);
 
   const isInvokeError = Boolean(
     invokeResult?.functionError || (invokeResult && invokeResult.statusCode >= 400),
@@ -177,7 +180,7 @@ const clearPayload = () => {
           </div>
 
           {invokeMutation.isError && (
-            <p className="error-text compact-text" ref={(element) => { outcomeRef.current = element; }}>
+            <p className="error-text compact-text" ref={errorRef}>
               {invokeMutation.error instanceof Error
                 ? invokeMutation.error.message
                 : "Invocation failed"}
@@ -187,7 +190,7 @@ const clearPayload = () => {
 
         <div className="invoke-outcome" aria-live="polite">
           {invokeResult && (
-            <div className="inspector-section" ref={(element) => { outcomeRef.current = element; }}>
+            <div className="inspector-section" ref={resultRef}>
               <div className="inspector-section-header">
                 <p className="metric-label">Invocation Result</p>
                 <span className={`runtime-state ${isInvokeError ? "unavailable" : "ready"}`}>

@@ -101,4 +101,24 @@ describe("ServerlessInvokePanel invoke outcome", () => {
     expect(await screen.findByText("function timed out")).toBeInTheDocument();
     expect(scrolled).toHaveBeenCalled();
   });
+
+  test("scrolls to the new error, not the earlier response, when an invoke fails after one succeeded", async () => {
+    const {invokeCloudResource} = await import("@/api/cloudProxyClient");
+    vi.mocked(invokeCloudResource)
+      .mockResolvedValueOnce({statusCode: 200, payload: "{}"} as never)
+      .mockRejectedValueOnce(new Error("function timed out"));
+    const scrolledElements: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolledElements.push(this);
+    };
+    const user = userEvent.setup();
+    renderPanel(resource("oci-function"));
+
+    await user.click(screen.getByRole("button", {name: "Invoke"}));
+    expect(await screen.findByText("Invocation Result")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", {name: "Invoke"}));
+    const error = await screen.findByText("function timed out");
+
+    expect(scrolledElements.at(-1)).toBe(error);
+  });
 });
