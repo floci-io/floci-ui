@@ -62,14 +62,32 @@ Open **http://localhost:4500**.
 
 **From Floci itself.** Floci starts the console on demand at `http://localhost:4566/_floci/ui` (needs the Docker socket mounted; see the [Floci docs](https://floci.io/floci/ui/)).
 
-**Podman.** `floci` mounts the host container socket to start Lambda and Postgres containers, and rootless Podman has no `/var/run/docker.sock`. Point the mount at Podman's Docker-compatible socket in a `.env` file:
+**Podman.** `floci` mounts the host container socket to start Lambda and Postgres containers.  By default, `docker-compose.yaml` maps the `Docker socket` to `/var/run/docker.sock`, which Podman doesn't use. Point the mount at Podman's Docker-compatible socket in the `.env` file.
 
 ```bash
-echo "FLOCI_CONTAINER_SOCKET=$XDG_RUNTIME_DIR/podman/podman.sock" >> .env
+# Manually set or copy directives from the .env.example
+export PODMAN_SOCK=${XDG_RUNTIME_DIR:-/var/run}/podman/podman.sock
+export FLOCI_CONTAINER_SOCKET=${PODMAN_SOCK}
+
 podman-compose up
 ```
 
 Without it, `up` aborts with `statfs /var/run/docker.sock: no such file or directory` and no service starts.
+
+If you need to run the stack using `rootless podman`, then check that you have configured `Podman` for the `user scope`:
+```bash
+# Execute as non-root user
+$ systemctl --user enable --now podman podman.socket
+
+$ systemctl --user status podman podman.socket
+● podman.service - Podman API Service
+     Loaded: loaded (/usr/lib/systemd/user/podman.service; enabled; preset: enabled)
+     Active: active (running)
+
+● podman.socket - Podman API Socket
+    Loaded: loaded (/usr/lib/systemd/user/podman.socket; enabled; preset: enabled)
+    Active: active (listening)
+```
 
 **Single image**, UI and API on one port:
 
