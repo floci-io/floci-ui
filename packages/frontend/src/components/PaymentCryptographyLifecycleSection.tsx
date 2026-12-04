@@ -86,6 +86,12 @@ function KeyUsage({
   const stop = typeof resource.metadata.usageStopTimestamp === "string"
     ? resource.metadata.usageStopTimestamp
     : null;
+  // A key pending deletion is disabled, and the service refuses to start or stop
+  // its use until the deletion is cancelled, so no control is offered for it.
+  const pendingDeletion = resource.status === "DELETE_PENDING";
+  const deleteAfter = typeof resource.metadata.deletePendingTimestamp === "string"
+    ? resource.metadata.deletePendingTimestamp
+    : null;
 
   const toggle = useMutation({
     mutationFn: (next: boolean) =>
@@ -102,8 +108,10 @@ function KeyUsage({
 
   return (
     <>
-      <p className="muted compact-text">{usageSentence(enabled)}</p>
-      {enabled !== null && usageCapability && (
+      <p className="muted compact-text">
+        {pendingDeletion ? pendingDeletionSentence(deleteAfter) : usageSentence(enabled)}
+      </p>
+      {!pendingDeletion && enabled !== null && usageCapability && (
         <button
           className="button small"
           type="button"
@@ -115,7 +123,7 @@ function KeyUsage({
           {enabled ? "Disable key" : "Enable key"}
         </button>
       )}
-      {(start || stop) && (
+      {!pendingDeletion && (start || stop) && (
         <p className="muted compact-text">
           {start ? `In use since ${start}.` : ""} {stop ? `Out of use from ${stop}.` : ""}
         </p>
@@ -141,4 +149,10 @@ function usageSentence(enabled: boolean | null): string {
   return enabled
     ? "The key may be used. Disabling it is the reversible alternative to deleting it."
     : "The key is disabled: no operation runs under it until it is enabled again.";
+}
+
+/** What the console says about a key the service is waiting to delete. */
+function pendingDeletionSentence(deleteAfter: string | null): string {
+  const when = deleteAfter ? ` It is deleted after ${deleteAfter}.` : "";
+  return `The key is pending deletion: it cannot be enabled or disabled until the deletion is cancelled.${when}`;
 }
