@@ -4963,3 +4963,37 @@ button.console-service-card {
         border-bottom: 1px solid var(--border);
     }
 }
+
+/* Serverless invoke: the payload editor and the response side by side, stacked on narrow screens. */
+.invoke-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+}
+
+.invoke-editor {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+}
+
+.invoke-editor .json-editor {
+    min-height: 220px;
+}
+
+.invoke-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.invoke-outcome {
+    min-width: 0;
+}
+
+@media (max-width: 900px) {
+    .invoke-workspace {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

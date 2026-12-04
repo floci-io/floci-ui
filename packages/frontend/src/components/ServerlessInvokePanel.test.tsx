@@ -1,6 +1,7 @@
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {render, screen} from "@testing-library/react";
-import {describe, expect, test, vi} from "vitest";
+import userEvent from "@testing-library/user-event";
+import {afterEach, describe, expect, test, vi} from "vitest";
 import {ServerlessInvokePanel} from "@/components/ServerlessInvokePanel";
 import type {CloudProvider} from "@/types/cloud";
 import type {CloudResource} from "@/types/resource";
@@ -52,5 +53,52 @@ describe("ServerlessInvokePanel", () => {
     const otherKinds = ["Lambda", "Azure Function", "Google Cloud Function", "OCI function"]
       .filter((kind) => !hint.includes(kind));
     for (const kind of otherKinds) expect(text).not.toContain(kind);
+  });
+});
+
+describe("ServerlessInvokePanel invoke outcome", () => {
+  test("keeps the response beside the payload, saying where it will appear before any invoke", () => {
+    const {container} = renderPanel(resource("oci-function"));
+    const editor = container.querySelector(".invoke-editor");
+    const outcome = container.querySelector(".invoke-outcome");
+
+    expect(editor?.parentElement).toBe(outcome?.parentElement);
+    expect(outcome).toHaveTextContent("The response appears here after an invoke.");
+    const actions = container.querySelector(".invoke-actions");
+    expect(actions).toContainElement(screen.getByRole("button", {name: "Invoke"}));
+    expect(actions).toContainElement(screen.getByRole("button", {name: /Format JSON/}));
+  });
+
+  const original = Element.prototype.scrollIntoView;
+  afterEach(() => {
+    Element.prototype.scrollIntoView = original;
+  });
+
+  test("brings the result into view once the invoke answers", async () => {
+    const {invokeCloudResource} = await import("@/api/cloudProxyClient");
+    vi.mocked(invokeCloudResource).mockResolvedValue({statusCode: 200, payload: "{}"} as never);
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    const user = userEvent.setup();
+    renderPanel(resource("oci-function"));
+
+    await user.click(screen.getByRole("button", {name: "Invoke"}));
+
+    expect(await screen.findByText("Invocation Result")).toBeInTheDocument();
+    expect(scrolled).toHaveBeenCalledWith({block: "nearest"});
+  });
+
+  test("brings a failed invoke's message into view", async () => {
+    const {invokeCloudResource} = await import("@/api/cloudProxyClient");
+    vi.mocked(invokeCloudResource).mockRejectedValue(new Error("function timed out"));
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    const user = userEvent.setup();
+    renderPanel(resource("oci-function"));
+
+    await user.click(screen.getByRole("button", {name: "Invoke"}));
+
+    expect(await screen.findByText("function timed out")).toBeInTheDocument();
+    expect(scrolled).toHaveBeenCalled();
   });
 });

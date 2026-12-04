@@ -1,4 +1,4 @@
-import {useEffect, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import {ChevronDown, ChevronUp, Copy, Loader2, Play, Wand2, Zap} from "lucide-react";
 import {useMutation} from "@tanstack/react-query";
 import {invokeCloudResource} from "@/api/cloudProxyClient";
@@ -60,6 +60,16 @@ export function ServerlessInvokePanel({
     },
   });
 
+  // The result lands below the payload editor, often past the fold, so an
+  // invoke that finished would look like it did nothing. Each new outcome is
+  // brought into view.
+  const outcomeRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (invokeResult || invokeMutation.error) {
+      outcomeRef.current?.scrollIntoView?.({block: "nearest"});
+    }
+  }, [invokeResult, invokeMutation.error]);
+
   const isInvokeError = Boolean(
     invokeResult?.functionError || (invokeResult && invokeResult.statusCode >= 400),
   );
@@ -118,111 +128,113 @@ const clearPayload = () => {
         </span>
       </div>
 
-      <div className="resource-create-inline">
-      
-  <div className="inspector-section-header">
-  <label className="metric-label" htmlFor="serverless-invoke-payload">
-    Event payload JSON
-  </label>
+      <div className="resource-create-inline invoke-workspace">
+        <div className="invoke-editor">
+          <label className="metric-label" htmlFor="serverless-invoke-payload">
+            Event payload JSON
+          </label>
+          <textarea
+            id="serverless-invoke-payload"
+            className="json-editor"
+            value={payload}
+            onChange={(event) => {
+              const value = event.target.value;
+              setPayload(value);
 
-  <button className="button" type="button" onClick={formatPayload}>
-    <Wand2 size={13} />
-    Format JSON
-  </button>
+              try {
+                JSON.parse(value);
+                setValidationError(null);
+              } catch {
+                setValidationError("Payload must be valid JSON.");
+              }
+            }}
+            spellCheck={false}
+            placeholder="{}"
+          />
+          {validationError && (
+            <p className="error-text compact-text">
+              {validationError}
+            </p>
+          )}
 
-<button className="button" type="button" onClick={clearPayload}>
-  Clear
-</button>
-</div>
-
-<textarea
-  id="serverless-invoke-payload"
-  className="json-editor"
-  value={payload}
-  onChange={(event) => {
-    const value = event.target.value;
-    setPayload(value);
-
-    try {
-      JSON.parse(value);
-      setValidationError(null);
-    } catch {
-      setValidationError("Payload must be valid JSON.");
-    }
-  }}
-  spellCheck={false}
-  placeholder="{}"
-  style={{minHeight: 140}}
-/>
-        {validationError && (
-          <p className="error-text compact-text">
-            {validationError}
-          </p>
-        )}
-
-        <button
-          className="button primary"
-          type="button"
-          disabled={!canSubmit || invokeMutation.isPending}
-          onClick={() => invokeMutation.mutate()}
-        >
-          {invokeMutation.isPending ? <Loader2 size={13} /> : <Play size={13} />}
-          {invokeMutation.isPending ? "Invoking" : "Invoke"}
-        </button>
-
-        {invokeMutation.isError && (
-          <p className="error-text compact-text">
-            {invokeMutation.error instanceof Error
-              ? invokeMutation.error.message
-              : "Invocation failed"}
-          </p>
-        )}
-
-        {invokeResult && (
-          <div className="inspector-section">
-            <div className="inspector-section-header">
-              <p className="metric-label">Invocation Result</p>
-              <span className={`runtime-state ${isInvokeError ? "unavailable" : "ready"}`}>
-                HTTP {invokeResult.statusCode}
-              </span>
-            </div>
-
-            {invokeResult.executionDuration !== undefined && (
-              <p className="muted compact-text">
-                Completed in {invokeResult.executionDuration}ms
-              </p>
-            )}
-
-            {invokeResult.functionError && (
-              <p className="error-text compact-text">
-                {invokeResult.functionError}
-              </p>
-            )}
-
-            <button className="button" type="button" onClick={copyResponse}>
-              <Copy size={13} />
-              {copied ? "Copied" : "Copy response"}
+          <div className="invoke-actions">
+            <button
+              className="button primary"
+              type="button"
+              disabled={!canSubmit || invokeMutation.isPending}
+              onClick={() => invokeMutation.mutate()}
+            >
+              {invokeMutation.isPending ? <Loader2 size={13} /> : <Play size={13} />}
+              {invokeMutation.isPending ? "Invoking" : "Invoke"}
             </button>
-
-            <pre className={`invoke-result ${isInvokeError ? "error" : "success"}`}>
-              {tryFormatJson(invokeResult.payload) || "(empty)"}
-            </pre>
-
-            {invokeResult.logResult && (
-              <div>
-                <button
-                  className="button"
-                  type="button"
-                  onClick={() => setShowLog((open) => !open)}
-                >
-                  Log tail
-                  {showLog ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                </button>
-                {showLog && <div className="log-tail">{invokeResult.logResult}</div>}
-              </div>
-            )}
+            <button className="button" type="button" onClick={formatPayload}>
+              <Wand2 size={13} />
+              Format JSON
+            </button>
+            <button className="button" type="button" onClick={clearPayload}>
+              Clear
+            </button>
           </div>
-        )}
+
+          {invokeMutation.isError && (
+            <p className="error-text compact-text" ref={(element) => { outcomeRef.current = element; }}>
+              {invokeMutation.error instanceof Error
+                ? invokeMutation.error.message
+                : "Invocation failed"}
+            </p>
+          )}
+        </div>
+
+        <div className="invoke-outcome" aria-live="polite">
+          {invokeResult && (
+            <div className="inspector-section" ref={(element) => { outcomeRef.current = element; }}>
+              <div className="inspector-section-header">
+                <p className="metric-label">Invocation Result</p>
+                <span className={`runtime-state ${isInvokeError ? "unavailable" : "ready"}`}>
+                  HTTP {invokeResult.statusCode}
+                </span>
+              </div>
+
+              {invokeResult.executionDuration !== undefined && (
+                <p className="muted compact-text">
+                  Completed in {invokeResult.executionDuration}ms
+                </p>
+              )}
+
+              {invokeResult.functionError && (
+                <p className="error-text compact-text">
+                  {invokeResult.functionError}
+                </p>
+              )}
+
+              <button className="button" type="button" onClick={copyResponse}>
+                <Copy size={13} />
+                {copied ? "Copied" : "Copy response"}
+              </button>
+
+              <pre className={`invoke-result ${isInvokeError ? "error" : "success"}`}>
+                {tryFormatJson(invokeResult.payload) || "(empty)"}
+              </pre>
+
+              {invokeResult.logResult && (
+                <div>
+                  <button
+                    className="button"
+                    type="button"
+                    onClick={() => setShowLog((open) => !open)}
+                  >
+                    Log tail
+                    {showLog ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                  </button>
+                  {showLog && <div className="log-tail">{invokeResult.logResult}</div>}
+                </div>
+              )}
+            </div>
+          )}
+          {!invokeResult && (
+            <p className="muted compact-text">The response appears here after an invoke.</p>
+          )}
+        </div>
       </div>
     </section>
   );
