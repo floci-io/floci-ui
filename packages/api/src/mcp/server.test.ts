@@ -93,16 +93,24 @@ describe('Floci MCP server', () => {
         const {client} = await connect()
         const names = (await client.listTools()).tools.map((tool) => tool.name)
         expect(names).toEqual([
-            'floci_status', 'list_services', 'describe_service', 'list_resources', 'get_resource',
+            'floci_status', 'connection_info', 'list_services', 'describe_service', 'list_resources', 'get_resource',
             'create_resource', 'update_resource', 'delete_resource', 'update_tags', 'run_action',
         ])
 
         const readOnly = await connect({readOnly: true})
         const tools = (await readOnly.client.listTools()).tools
         expect(tools.map((tool) => tool.name)).toEqual([
-            'floci_status', 'list_services', 'describe_service', 'list_resources', 'get_resource', 'run_action',
+            'floci_status', 'connection_info', 'list_services', 'describe_service', 'list_resources', 'get_resource', 'run_action',
         ])
         expect(tools.every((tool) => tool.annotations?.readOnlyHint === true)).toBe(true)
+    })
+
+    test('connection_info gives the endpoint and variables of the clouds in scope', async () => {
+        const {client} = await connect({scope: 'gcp'})
+        const info = JSON.parse((await call(client, 'connection_info', {cloud: 'gcp'})).text)
+        expect(info.cloud).toBe('gcp')
+        expect(info.env.CLOUDSDK_CORE_PROJECT).toBe(info.identity.project)
+        expect((await call(client, 'connection_info', {cloud: 'aws'})).isError).toBe(true)
     })
 
     test('marks a delete, and run_action in full mode, as destructive', async () => {
