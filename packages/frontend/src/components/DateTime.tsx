@@ -16,6 +16,7 @@ interface DateTimeProps {
 export function DateTime({value, fallback = '-', relative = false}: DateTimeProps) {
     const shown = relative ? formatRelativeTime(value) : formatDateTime(value)
     if (shown === null) return <>{fallback}</>
-    const iso = new Date(value as string | number).toISOString()
-    return <time dateTime={iso} title={iso}>{shown}</time>
+    // A string is shown as the runtime sent it, so a timestamp finer than milliseconds keeps its digits.
+    const exact = typeof value === 'string' ? value : new Date(value as number).toISOString()
+    return <time dateTime={exact} title={exact}>{shown}</time>
 }

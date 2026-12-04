@@ -14,6 +14,12 @@ describe('DateTime', () => {
         expect(time).toHaveAttribute('dateTime', ISO)
     })
 
+    it('keeps a timestamp finer than milliseconds as the runtime sent it', () => {
+        const nanos = '2026-07-28T09:37:46.091123168Z'
+        render(<DateTime value={nanos}/>)
+        expect(screen.getByTitle(nanos)).toHaveAttribute('dateTime', nanos)
+    })
+
     it('reads an epoch number the same way', () => {
         render(<DateTime value={Date.parse(ISO)}/>)
         expect(screen.getByTitle(ISO)).toBeInTheDocument()
