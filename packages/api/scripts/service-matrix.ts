@@ -2,8 +2,8 @@
  * Print the service-coverage matrix as markdown, derived from the service
  * catalog and the adapter registry.
  *
- * The README table used to be hand-maintained and drifted from the code. Paste
- * this output into the README whenever navigation changes:
+ * The table used to be hand-maintained and drifted from the code. Paste this
+ * output into docs/services.md whenever navigation changes:
  *
  *     bun run scripts/service-matrix.ts
  *

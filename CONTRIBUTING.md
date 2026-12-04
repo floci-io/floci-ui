@@ -191,7 +191,7 @@ When wiring a new service into the console, follow these rules:
 - In `packages/frontend`, add the service page and register it in the navigation.
 - Prefer real empty states over sample data; show placeholders when a service is not
   wired yet. No decorative data or fake operational metrics.
-- Keep service status notes in the README accurate.
+- Keep service status notes in `docs/services.md` accurate.
 - Add verification notes for any newly wired operations.
 
 ## UI and Design Changes
