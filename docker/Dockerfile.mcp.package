@@ -1,0 +1,25 @@
+# The floci-mcp image: the console's cloud adapters as an MCP server, one binary.
+# Nothing is compiled here; the binary is built in CI (see .github/workflows/release.yml)
+# and copied in, like docker/Dockerfile.package.
+#
+# Expected build context layout:
+#   native/${TARGETARCH}/floci-mcp   bun-compiled MCP server, one per arch
+#
+# Run it the way an agent does, on stdio:
+#   docker run -i --rm --add-host=host.docker.internal:host-gateway floci/floci-mcp
+FROM alpine:3
+
+# Automatically set by Docker BuildKit to "amd64" or "arm64".
+ARG TARGETARCH
+
+RUN apk add --no-cache ca-certificates libstdc++
+
+WORKDIR /app
+
+COPY --chmod=755 native/${TARGETARCH}/floci-mcp ./floci-mcp
+
+# Inside the container localhost is the container itself, so the default endpoints name the
+# host that publishes the emulators. Any endpoint variable (FLOCI_ENDPOINT, ...) still wins.
+ENV FLOCI_EMULATOR_HOST=host.docker.internal
+
+ENTRYPOINT ["/app/floci-mcp"]
