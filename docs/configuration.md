@@ -47,6 +47,12 @@ The standalone console uses root-relative assets, API URLs and frontend routes.
 Proxying only `/_floci/ui*` while another service owns `/` does not add base-path
 support; use a separate console hostname instead of a partial path mapping.
 
+A proxy that ends the TLS forwards the request over plain HTTP, so the console
+sees a different scheme than the browser used. Forward `X-Forwarded-Proto` and
+keep the `Host` header, and the console knows the origin the browser had. A
+proxy that does neither is treated as a separate origin, so the console's own
+address has to be on `CORS_ALLOWED_ORIGINS` for its own writes to be allowed.
+
 Set `FLOCI_ENDPOINT` on the service running the API, using an address reachable
 from that service. For example, on a shared Compose network it is
 `http://floci:4566`. In a container, `http://localhost:4566` refers to that container,

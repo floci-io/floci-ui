@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { serveStatic } from "hono/bun";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
@@ -66,7 +66,7 @@ export function createApiApp(
       (c.req.method === "POST" || c.req.method === "DELETE") &&
       isProtectedKeyRoute(c.req.path) &&
       origin &&
-      origin !== new URL(c.req.url).origin &&
+      origin !== browserOrigin(c) &&
       !trustedOrigins.includes(origin)
     ) {
       return c.json({ error: "Forbidden" }, 403);
@@ -142,6 +142,26 @@ export function createApiApp(
 export function createBunFetch(app: ReturnType<typeof createApiApp>) {
   return (request: Request, server?: RequestTimeoutServer) =>
     app.fetch(request, { server });
+}
+
+/**
+ * The origin the browser reached the console by.
+ *
+ * <p>A reverse proxy that ends the TLS forwards the request over plain HTTP, so
+ * the scheme of the request's own URL is not the scheme the browser used. The
+ * proxy says which scheme it was, and the host is the one the request was
+ * sent to, so the two together are the origin the browser had.
+ *
+ * <p>The host is not taken from a forwarded header: a client may name any
+ * header it likes, and the host of a request is the one it was sent to. The
+ * scheme may be taken from the proxy, because a false scheme only makes the
+ * request look cross-origin and is refused, and never the other way round.
+ */
+function browserOrigin(c: Context): string {
+  const url = new URL(c.req.url);
+  const forwarded = c.req.header("x-forwarded-proto")?.split(",")[0]?.trim();
+  const proto = forwarded || url.protocol.replace(/:$/, "");
+  return `${proto}://${url.host}`;
 }
 
 function isAwsOnlyRoute(path: string): boolean {

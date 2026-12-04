@@ -397,6 +397,59 @@ describe('credentialed route CORS', () => {
         expect(response.headers.get('access-control-allow-origin')).toBe('http://127.0.0.1:4500')
     })
 
+    test('a console behind a proxy that ends the TLS may drive its own keys', async () => {
+        const routes = new Hono()
+        let writes = 0
+        routes.post('/:cloud/services/paymentcryptography/resources/:id/usage', (c) => {
+            writes += 1
+            return c.json({ok: true})
+        })
+        const app = createApiApp(routes)
+
+        // The browser reaches the console by https and the proxy forwards the
+        // request over http, so the origin of the request is not the origin
+        // the browser had. The proxy says which scheme it was.
+        const response = await app.fetch(new Request(
+            'http://console.example.invalid/api/clouds/aws/services/paymentcryptography/resources/key-1/usage',
+            {
+                method: 'POST',
+                headers: {
+                    origin: 'https://console.example.invalid',
+                    host: 'console.example.invalid',
+                    'x-forwarded-proto': 'https',
+                },
+            },
+        ))
+        expect(response.status).toBe(200)
+        expect(writes).toBe(1)
+    })
+
+    test('a console behind a proxy that says nothing about the scheme is refused until it is allow-listed', async () => {
+        const routes = new Hono()
+        let writes = 0
+        routes.post('/:cloud/services/paymentcryptography/resources/:id/usage', (c) => {
+            writes += 1
+            return c.json({ok: true})
+        })
+
+        // The proxy does not say which scheme it was, so the origin of the
+        // request is the one the console is not reached by, and the console's
+        // own origin is named in the allow-list.
+        const url = 'http://console.example.invalid/api/clouds/aws/services/paymentcryptography/resources/key-1/usage'
+        const headers = {origin: 'https://console.example.invalid', host: 'console.example.invalid'}
+        const before = process.env.CORS_ALLOWED_ORIGINS
+        process.env.CORS_ALLOWED_ORIGINS = 'https://console.example.invalid'
+        try {
+            const app = createApiApp(routes)
+            const response = await app.fetch(new Request(url, {method: 'POST', headers}))
+            expect(response.status).toBe(200)
+            expect(writes).toBe(1)
+        } finally {
+            if (before === undefined) delete process.env.CORS_ALLOWED_ORIGINS
+            else process.env.CORS_ALLOWED_ORIGINS = before
+        }
+    })
+
     test('keeps existing non-crypto KMS routes permissive', async () => {
         const schema = await server.fetch(new Request(KMS_SCHEMA_URL, {
             headers: {origin: UNTRUSTED_ORIGIN},
