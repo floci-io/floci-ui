@@ -946,6 +946,16 @@ describe("DynamicResourceView Empty bucket", () => {
     expect(deleteCloudResource).not.toHaveBeenCalled();
   });
 
+  it("offers Empty bucket only once a bucket is picked, and red only inside its dialog", async () => {
+    const user = userEvent.setup();
+    renderStorage();
+
+    await screen.findByText("logs");
+    expect(screen.queryByRole("button", { name: "Empty bucket" })).not.toBeInTheDocument();
+    await user.click(screen.getByText("logs"));
+    expect(screen.getByRole("button", { name: "Empty bucket" })).not.toHaveClass("danger");
+  });
+
   it("blocks dismissal, a second run and deleting the bucket while emptying", async () => {
     const user = userEvent.setup();
     const gate = deferred<{ deleted: number }>();
@@ -959,7 +969,7 @@ describe("DynamicResourceView Empty bucket", () => {
     await user.keyboard("{Escape}");
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete logs" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Delete Multiple" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /Delete Selected/ })).not.toBeInTheDocument();
 
     await act(async () => gate.resolve({ deleted: 0 }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -1007,7 +1017,6 @@ describe("DynamicResourceView Empty bucket", () => {
     });
     renderStorage();
     await screen.findByText("sales");
-    await user.click(screen.getByRole("button", { name: "Delete Multiple" }));
     await user.click(screen.getByLabelText("Select all resources"));
     await user.click(screen.getByRole("button", { name: "Delete Selected (2)" }));
     await user.click(screen.getByRole("button", { name: "Confirm Delete (2)" }));
@@ -1025,7 +1034,6 @@ describe("DynamicResourceView Empty bucket", () => {
     });
     renderStorage();
     await screen.findByText("sales");
-    await user.click(screen.getByRole("button", { name: "Delete Multiple" }));
     await user.click(screen.getByLabelText("Select all resources"));
     await user.click(screen.getByRole("button", { name: "Delete Selected (2)" }));
     await user.click(screen.getByRole("button", { name: "Confirm Delete (2)" }));
@@ -1052,7 +1060,6 @@ describe("DynamicResourceView Empty bucket", () => {
     });
     renderStorage();
     await screen.findByText("logs");
-    await user.click(screen.getByRole("button", { name: "Delete Multiple" }));
     await user.click(screen.getByLabelText("Select all resources"));
     await user.click(screen.getByRole("button", { name: "Delete Selected (2)" }));
     await user.click(screen.getByRole("button", { name: "Confirm Delete (2)" }));
@@ -1136,7 +1143,6 @@ describe("DynamicResourceView Empty bucket", () => {
     renderStorage();
 
     await screen.findByText("logs");
-    await user.click(screen.getByRole("button", { name: "Delete Multiple" }));
     await user.click(screen.getByLabelText("Select all resources"));
     await user.click(screen.getByRole("button", { name: "Delete Selected (2)" }));
     await user.click(screen.getByRole("button", { name: "Confirm Delete (2)" }));
@@ -1358,14 +1364,14 @@ describe("DynamicResourceView Empty bucket and object writes already sent", () =
       expect(await screen.findByText("db-password")).toBeInTheDocument();
       expect(listCloudResources).toHaveBeenLastCalledWith("azure", "secrets", "", expect.anything(), { state: "active" });
       expect(screen.getByRole("button", { name: "Delete db-password" })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Delete Multiple" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Select all resources")).toBeInTheDocument();
 
       await user.selectOptions(screen.getByLabelText("View"), "deleted");
 
       expect(await screen.findByText("old-token")).toBeInTheDocument();
       expect(listCloudResources).toHaveBeenLastCalledWith("azure", "secrets", "", expect.anything(), { state: "deleted" });
       expect(screen.queryByRole("button", { name: "Delete old-token" })).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Delete Multiple" })).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("Select all resources")).not.toBeInTheDocument();
     });
 
     it("offers recover and purge for a selected deleted secret", async () => {
@@ -2580,5 +2586,81 @@ describe("DynamicResourceView the material a payment key leaves under", () => {
     expect(await screen.findByText(/its material is unknown/)).toBeDefined();
     expect(screen.queryByText(/not exportable/)).toBeNull();
     expect(screen.queryByRole("button", {name: /Export key/i})).toBeNull();
+  });
+});
+
+describe("DynamicResourceView bulk delete", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setAccountId(DEFAULT_ACCOUNT_ID);
+    vi.mocked(getServiceSchema).mockResolvedValue({
+      cloud: "aws",
+      service: "notifications",
+      displayName: "Amazon SNS",
+      fields: [],
+      filters: [],
+      actions: ["list", "inspect", "delete"],
+      columns: [{ name: "name", label: "Name" }],
+    });
+  });
+
+  function renderTopics() {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <DynamicResourceView
+          cloud="aws"
+          service="notifications"
+          serviceAvailability="available"
+          cloudStatus={cloudStatus}
+          onOpenInfo={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+  }
+
+  it("is not offered on an empty list, where there is nothing to select", async () => {
+    vi.mocked(listCloudResources).mockResolvedValue([]);
+    renderTopics();
+
+    await screen.findByRole("heading", { name: /No Amazon SNS found/ });
+    expect(screen.queryByRole("button", { name: /Delete/ })).not.toBeInTheDocument();
+  });
+
+  it("appears only once rows are selected, and is red only on its confirm step", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listCloudResources).mockResolvedValue([
+      { ...summary, id: "orders", name: "orders", service: "notifications", type: "topic" },
+      { ...summary, id: "audit", name: "audit", service: "notifications", type: "topic" },
+    ]);
+    renderTopics();
+
+    await screen.findByText("orders");
+    expect(screen.queryByRole("button", { name: /Delete Selected/ })).not.toBeInTheDocument();
+    await user.click(screen.getByLabelText("Select orders"));
+
+    const bulk = screen.getByRole("button", { name: "Delete Selected (1)" });
+    expect(bulk).not.toHaveClass("danger");
+    await user.click(bulk);
+    expect(screen.getByRole("button", { name: "Confirm Delete (1)" })).toHaveClass("danger");
+  });
+
+  it("keeps Create as the one primary action", async () => {
+    vi.mocked(getServiceSchema).mockResolvedValue({
+      cloud: "aws",
+      service: "notifications",
+      displayName: "Amazon SNS",
+      fields: [{ name: "name", label: "Name", type: "text", required: true }],
+      filters: [],
+      actions: ["list", "create", "inspect", "delete"],
+      columns: [{ name: "name", label: "Name" }],
+    });
+    vi.mocked(listCloudResources).mockResolvedValue([]);
+    renderTopics();
+
+    await screen.findByRole("heading", { name: /No Amazon SNS found/ });
+    const primary = document.querySelectorAll(".resource-table-tools .button.primary");
+    expect(primary).toHaveLength(1);
+    expect(primary[0]).toHaveTextContent(/Create/);
   });
 });
