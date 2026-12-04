@@ -64,7 +64,11 @@ function DatabaseDataWorkspace({cloud, service, resourceId}: {cloud: CloudProvid
         if (!descriptor) return <DataNotice title="Unknown service" detail={`No ${service} service exists for ${cloud.toUpperCase()}.`}/>
         if (descriptor.availability !== 'available') return <DataNotice title="Service unavailable" detail={descriptor.reason ?? 'This service has no available adapter.'}/>
         if (statusQuery.data?.runtime !== 'reachable') return <DataNotice title="Runtime unavailable" detail={statusQuery.data?.error ?? 'Start the selected runtime to explore data.'} onRetry={retry}/>
-        if (resourceQuery.isError) return <DataNotice title={resourceQuery.error instanceof HttpError && resourceQuery.error.status === 404 ? 'Resource not found' : 'Unable to load resource'} detail={resourceQuery.error.message} onRetry={retry}/>
+        // Asking again cannot bring back a resource the runtime no longer has, so a 404 offers no Retry.
+        if (resourceQuery.error instanceof HttpError && resourceQuery.error.status === 404) {
+            return <DataNotice title="Resource not found" detail={`${resourceId} is not in the runtime any more; it may have been deleted. Go back to ${descriptor.displayName} to pick another.`}/>
+        }
+        if (resourceQuery.isError) return <DataNotice title="Unable to load resource" detail={resourceQuery.error.message} onRetry={retry}/>
         if (!resource) return <DataNotice title="Loading resource" detail="Reading resource details from the runtime."/>
         if (kind === 'dynamodb') return <DynamoDbTableExplorer cloud={cloud} resource={resource} runtimeReachable/>
         if (kind === 'cosmos') return <CosmosNoSqlPanel key={containerId ?? ''} cloud={cloud} resource={resource} runtimeReachable selectedContainerId={containerId} onSelectContainer={selectContainer}/>
