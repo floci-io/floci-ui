@@ -356,6 +356,15 @@ export const SERVICE_CATALOG = {
         // AWS retains its dedicated page while Azure and GCP use Cloud Explorer.
         routeByCloud: {aws: '/secretsmanager'},
     },
+    resourcegroups: {
+        displayName: 'Resource Groups',
+        description: 'Create and delete the groups that hold related resources.',
+        descriptionByCloud: {azure: 'Create and delete the resource groups every Azure resource lives in.'},
+        docsSlugByCloud: {azure: 'arm'},
+        iconKey: 'iac',
+        group: 'Provisioning',
+        order: 5,
+    },
     iac: {
         displayName: 'Infrastructure as Code',
         displayNameByCloud: {aws: 'CloudFormation', azure: 'ARM Deployments'},

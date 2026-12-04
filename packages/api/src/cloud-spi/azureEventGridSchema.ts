@@ -54,7 +54,7 @@ export function azureEventGridSchema(): ServiceSchema {
                 type: 'text',
                 required: true,
                 group: 'Required',
-                description: 'The resource group must already exist.',
+                description: 'Must already exist: create one in Resource Groups.',
             },
             {
                 name: 'location',
