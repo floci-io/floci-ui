@@ -67,7 +67,7 @@ export function azureNetworkingSchema(): ServiceSchema {
                 type: 'text',
                 required: true,
                 group: 'Required',
-                description: 'Must already exist.',
+                description: 'Must already exist: create one in Resource Groups.',
             },
             {
                 name: 'addressPrefix',

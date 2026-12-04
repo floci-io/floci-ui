@@ -42,7 +42,7 @@ export function azureCacheSchema(): ServiceSchema {
                 type: 'text',
                 required: true,
                 group: 'Required',
-                description: 'Must already exist. Every Azure resource lives in a resource group.',
+                description: 'Must already exist: create one in Resource Groups.',
             },
             {
                 name: 'sku',

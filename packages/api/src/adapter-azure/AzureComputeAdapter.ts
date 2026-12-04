@@ -41,8 +41,8 @@ import type {
  *  - Lifecycle verbs genuinely change power state, so they are advertised.
  *  - `create` succeeds with 201 even when the resource group does not exist. Real
  *    Azure answers ResourceGroupNotFound, so this adapter checks first.
- *  - Resource group DELETE returns 200 and does nothing, so this adapter does not
- *    manage resource groups at all.
+ *  - This adapter does not manage resource groups: `AzureResourceGroupsAdapter`
+ *    creates and deletes them.
  */
 const API_VERSION = '2023-03-01'
 const RESOURCE_API_VERSION = '2021-04-01'
