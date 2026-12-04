@@ -172,6 +172,9 @@ function oci(endpoint: string): Omit<ConnectionInfo, 'cloud' | 'endpoint'> {
         notes: [
             'The oci CLI and SDKs still sign requests: `floci oci setup` writes a throwaway key and profile for the emulator.',
             'The tenancy is also the root compartment.',
+            ...(namespace
+                ? []
+                : [`Object Storage paths need the namespace, which the emulator names itself: \`oci os ns get\`, or GET ${endpoint.replace(/\/$/, '')}/n/, returns it.`]),
         ],
     }
 }

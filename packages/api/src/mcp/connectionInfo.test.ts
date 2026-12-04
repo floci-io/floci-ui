@@ -98,6 +98,14 @@ describe('connectionInfo', () => {
         expect(info.identity.region).toBe('eu-frankfurt-1')
         expect(info.identity.tenancyId).toStartWith('ocid1.tenancy.')
         expect(info.identity.namespace).toBeUndefined()
+        expect(info.notes.join(' ')).toContain('GET http://localhost:14599/n/')
+    })
+
+    test('oci: a configured namespace is returned, with no note on finding it', () => {
+        process.env.FLOCI_OCI_NAMESPACE = 'my-namespace'
+        const info = connectionInfo('oci')
+        expect(info.identity.namespace).toBe('my-namespace')
+        expect(info.notes.join(' ')).not.toContain('/n/')
     })
 
     test('FLOCI_ENDPOINT names the scoped cloud\'s endpoint', () => {
