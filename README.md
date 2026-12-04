@@ -62,31 +62,71 @@ Open **http://localhost:4500**.
 
 **From Floci itself.** Floci starts the console on demand at `http://localhost:4566/_floci/ui` (needs the Docker socket mounted; see the [Floci docs](https://floci.io/floci/ui/)).
 
-**Podman.** `floci` mounts the host container socket to start Lambda and Postgres containers.  By default, `docker-compose.yaml` maps the `Docker socket` to `/var/run/docker.sock`, which Podman doesn't use. Point the mount at Podman's Docker-compatible socket in the `.env` file.
+**Podman.** `floci` mounts the host container socket to start Lambda and Postgres containers.  By default, `docker-compose.yml` maps the host `Docker socket` to `/var/run/docker.sock` inside the container, which Podman can't use.
 
+Before starting the stack, point the mount at the `Podman's socket` using `environment shell` variables or setting `variables` inside `.env` file:
 ```bash
-# Manually set or copy directives from the .env.example
+# For usage examples look inside `.env.example` file
+
+# Manually set environment shell variables
 export PODMAN_SOCK=${XDG_RUNTIME_DIR:-/var/run}/podman/podman.sock
 export FLOCI_CONTAINER_SOCKET=${PODMAN_SOCK}
 
-podman-compose up
+# Redirect environment variables to .env file
+cat <<'EOF' >> .env
+PODMAN_SOCK=${XDG_RUNTIME_DIR:-/var/run}/podman/podman.sock
+FLOCI_CONTAINER_SOCKET=${PODMAN_SOCK}
+EOF
 ```
 
-Without it, `up` aborts with `statfs /var/run/docker.sock: no such file or directory` and no service starts.
+Without it, `podman-compose up` aborts with `statfs /var/run/docker.sock: no such file or directory` and the service doesn't start.
 
-If you need to run the stack using `rootless podman`, then check that you have configured `Podman` for the `user scope`:
+**Rootless podman**
+If you need to run the stack using `rootless Podman`, then check that you have configured `Podman` for the `user scope`:
 ```bash
 # Execute as non-root user
-$ systemctl --user enable --now podman podman.socket
+systemctl --user enable --now podman.socket
 
-$ systemctl --user status podman podman.socket
-● podman.service - Podman API Service
-     Loaded: loaded (/usr/lib/systemd/user/podman.service; enabled; preset: enabled)
-     Active: active (running)
+systemctl --user status podman.socket
+```
 
+The output of the last command should show as follows:
+```bash
 ● podman.socket - Podman API Socket
     Loaded: loaded (/usr/lib/systemd/user/podman.socket; enabled; preset: enabled)
-    Active: active (listening)
+    Active: active (listening) # Needs to be `active listening`
+```
+
+**"Address already in use" error**
+Because of `Podman daemonless architecture` you are able to run the stack using `podman-compose up` when `podman.socket` is inactive. In that case `Podman` creates an empty host directory at the socket path, making `podman.socket` service to fail on start with an error `Address already in use. Failed to listen on podman.socket - Podman API Socket.`.
+
+Check if a file at the `socket path` is an actual `socket` or a `directory`:
+```bash
+# If running Podman as user
+ls -ld "${XDG_RUNTIME_DIR}/podman/podman.sock"
+srw-rw---- 1 user user 0 Dec  5 01:51 /run/user/1000/podman/podman.sock
+
+# If running Podman as root
+sudo ls -ld /run/podman/podman.sock
+srw-rw---- 1 root root 0 Oct  3 20:21 /run/podman/podman.sock
+```
+
+The `output` has to start with the `"s"` permission bit, confirming that it is in fact a `socket file`.
+
+On the other hand, if the `output` starts with the `"d"` bit, then it is a directory, and you will get an error when starting `podman.socket` service. **To fix this** you should **stop the stack**, **remove the stale directory** and **restart the service**:
+```bash
+# Stop the stack
+podman-compose stop
+
+# Confirm it is a directory
+ls -ld "${XDG_RUNTIME_DIR}/podman/podman.sock" # or "/run/podman/podman.sock" if running Podman as root
+drwxr-xr-x 2 user user 40 Dec  5 02:33 /run/user/1000/podman/podman.sock # output shows "d" at the start, confirming that is a directory
+
+# Remove the stale directory
+rm -r "${XDG_RUNTIME_DIR}/podman/podman.sock" # or "/run/podman/podman.sock" if running Podman as root
+
+# Restart `podman.socket` service
+systemctl --user restart podman.socket # or without "--user" if running Podman as root
 ```
 
 **Single image**, UI and API on one port:
