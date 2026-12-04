@@ -11,6 +11,7 @@ What the console offers beyond the generic Cloud Explorer list, create, inspect 
 | Messaging | SQS send, receive and purge |
 | Workflows and logs | Step Functions execution history; CloudWatch Logs streams, events and Logs Insights; GCP Cloud Logging entries with severity and time filters |
 | Security | Secrets (reveal on demand), KMS encrypt and decrypt, IAM users, roles and policies, Payment Cryptography keys and their public certificates |
+| Tags | Add, change and remove a resource's tags from its inspector, on the services whose runtime takes tag changes: KMS keys, Parameter Store parameters and Payment Cryptography keys (an alias carries no tags of its own) |
 | Email | SES mailbox with HTML, text and raw MIME preview |
 | Settings | Light, dark or system theme; account and AWS region switchers |
 
