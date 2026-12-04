@@ -112,6 +112,35 @@ describe("the usage of a payment key", () => {
     ]);
   });
 
+  it("offers no control for a key pending deletion and says so", () => {
+    renderSection({
+      ...key,
+      status: "DELETE_PENDING",
+      metadata: {
+        enabled: false,
+        deletePendingTimestamp: "2026-12-11T10:09:00.000Z",
+        usageStartTimestamp: "2026-12-04T10:09:00.000Z",
+      },
+    });
+
+    // The service refuses StartKeyUsage and StopKeyUsage for a key pending
+    // deletion, so the key's Enabled false is not an offer to enable it.
+    expect(screen.getByText(/pending deletion/)).toBeDefined();
+    expect(screen.getByText(/deleted after 2026-12-11T10:09:00.000Z/)).toBeDefined();
+    expect(screen.queryByText(/The key is disabled/)).toBeNull();
+    expect(screen.queryByText(/In use since/)).toBeNull();
+    expect(screen.queryByRole("button", {name: /Enable key/})).toBeNull();
+    expect(screen.queryByRole("button", {name: /Disable key/})).toBeNull();
+  });
+
+  it("says a key is pending deletion when the service gave no date", () => {
+    renderSection({...key, status: "DELETE_PENDING", metadata: {enabled: false}});
+
+    expect(screen.getByText(/pending deletion/)).toBeDefined();
+    expect(screen.queryByText(/deleted after/)).toBeNull();
+    expect(screen.queryByRole("button", {name: /Enable key/})).toBeNull();
+  });
+
   it("says the usage is unknown when the service did not say whether the key may be used", () => {
     renderSection({...key, metadata: {}});
 
