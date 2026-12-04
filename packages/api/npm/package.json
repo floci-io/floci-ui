@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "description": "MCP server for Floci, the free local emulators for AWS, Azure, GCP and OCI: one set of tools over every service the Floci console shows.",
   "keywords": ["mcp", "model-context-protocol", "floci", "aws", "azure", "gcp", "oci", "local cloud emulator"],
-  "homepage": "https://github.com/floci-io/floci-ui#mcp-server-for-ai-agents",
+  "homepage": "https://github.com/floci-io/floci-ui/blob/main/docs/mcp.md",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/floci-io/floci-ui.git",

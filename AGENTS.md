@@ -162,7 +162,7 @@ Rules:
   fails the build if a capability marked `available` has no adapter method, or if
   anything not `available` lacks a `reason`. Use `descriptorOverride()` when the
   adapter exists but the local runtime does not implement it.
-- Regenerate the README table when navigation changes:
+- Regenerate the service table in `docs/services.md` when navigation changes:
   `cd packages/api && bun run scripts/service-matrix.ts`.
 
 ---
@@ -195,7 +195,7 @@ Rules:
 - The PR title must follow [Conventional Commits](https://www.conventionalcommits.org/)
   (it becomes the squash-merge commit). Scopes identify the package or service area
   (`frontend`, `api`, `s3`, `serverless`, `docker`, `ci`, …)
-- Keep README service-status notes accurate; add verification notes for newly wired operations
+- Keep the service-status notes in `docs/services.md` accurate; add verification notes for newly wired operations
 - Sign every commit (GPG or SSH) so GitHub shows it as verified
 - Keep the `## Summary`, `## Type of change` and `## Checklist` sections of the PR template
 

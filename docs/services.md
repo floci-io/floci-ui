@@ -1,0 +1,71 @@
+# Supported services
+
+Which services the console and the MCP server offer on each cloud.
+
+Generated from the service catalog and adapter registry, so it never drifts. After changing either, run `cd packages/api && bun run scripts/service-matrix.ts`.
+
+| Group | Service | AWS | Azure | GCP | OCI |
+|---|---|:-:|:-:|:-:|:-:|
+| Compute | Compute | ✅ | ✅ | ✅ | – |
+| Compute | k8s Engine (AWS: EKS, Azure: AKS, GCP: GKE, OCI: OKE) | 👁 | 👁 | ✅ | ✅ |
+| Compute | Serverless (OCI: Functions) | ✅ | ✅ | ✅ | ✅ |
+| Compute | Containers (AWS: ECS, Azure: Container Apps, GCP: Cloud Run) | ✅ | ✅ | ✅ | – |
+| Compute | Container Registry (AWS: ECR) | ✅ | ✅ | – | – |
+| Compute | Machine Learning (AWS: SageMaker AI) | ✅ | – | – | – |
+| Storage | Storage | ✅ | ✅ | ✅ | ✅ |
+| Storage | Storage Tables (Azure: Table Storage) | – | ✅ | – | – |
+| Databases | Database | ✅ | ✅ | ✅ | ✅ |
+| Databases | Distributed SQL (AWS: Aurora DSQL) | ✅ | – | – | – |
+| Databases | Cache (AWS: ElastiCache, Azure: Azure Cache for Redis) | ✅ | ✅ | – | – |
+| Databases | NoSQL (AWS: DynamoDB, Azure: Cosmos DB NoSQL, GCP: Firestore) | ✅ | ✅ | ✅ | – |
+| Databases | Search (AWS: OpenSearch) | ✅ | – | – | – |
+| Databases | Analytics (AWS: Athena, GCP: BigQuery) | ✅ | – | ✅ | – |
+| Networking | Networking | 👁 | ✅ | ✅ | – |
+| Networking | Load Balancing (AWS: ELB) | ✅ | – | – | – |
+| Networking | CDN (AWS: CloudFront) | ✅ | – | – | – |
+| Networking | DNS (AWS: Route 53) | ✅ | – | – | – |
+| Integration | Messaging (AWS: SQS, GCP: Pub/Sub, OCI: Queue) | ✅ | ✅ | ✅ | ✅ |
+| Integration | API Gateway (Azure: API Management) | ✅ | 👁 | – | – |
+| Integration | Notifications (AWS: SNS) | ✅ | – | – | – |
+| Integration | Storage Queues (Azure: Queue Storage) | – | ✅ | – | – |
+| Integration | Streams (AWS: Kinesis, Azure: Event Hubs, GCP: Managed Kafka, OCI: Streaming) | ✅ | ✅ | ✅ | ✅ |
+| Integration | Events (AWS: EventBridge, Azure: Event Grid, GCP: Eventarc) | ✅ | ✅ | ✅ | – |
+| Integration | Event Buses (AWS: EventBridge V2) | ✅ | – | – | – |
+| Integration | Email (AWS: SES Mailbox) | 👁 | – | – | – |
+| Integration | Scheduler (AWS: EventBridge Scheduler, GCP: Cloud Scheduler) | ✅ | – | ✅ | – |
+| Integration | Workflows (AWS: Step Functions) | ✅ | – | – | – |
+| Provisioning | Infrastructure as Code (AWS: CloudFormation, Azure: ARM Deployments) | ✅ | 👁 | – | – |
+| Provisioning | Configuration (AWS: AppConfig, Azure: App Configuration) | ✅ | ✅ | – | – |
+| Provisioning | CI/CD (AWS: CodeBuild) | ✅ | – | – | – |
+| Provisioning | Organizations | – | – | – | 👁 |
+| Provisioning | Governance Rules | – | – | – | 👁 |
+| Security | Identity | ✅ | ✅ | ✅ | ✅ |
+| Security | User Sign-in (AWS: Cognito, GCP: Identity Platform) | ✅ | – | 👁 | – |
+| Security | Secrets (AWS: Secrets Manager, Azure: Key Vault, GCP: Secret Manager, OCI: Vault Secrets) | ✅ | ✅ | ✅ | ✅ |
+| Security | Key Management (AWS: KMS, Azure: Key Vault Keys, GCP: Cloud KMS, OCI: Vault) | ✅ | ✅ | 👁 | ✅ |
+| Security | Certificates (AWS: ACM, Azure: Key Vault Certificates) | ✅ | ✅ | – | – |
+| Security | Payment Cryptography | ✅ | – | – | – |
+| Security | Parameters (AWS: Parameter Store) | ✅ | – | – | – |
+| Observability | Logs (AWS: CloudWatch Logs, GCP: Cloud Logging) | ✅ | – | 👁 | – |
+| Observability | Monitoring (AWS: CloudWatch, GCP: Cloud Monitoring) | ✅ | – | ✅ | – |
+| Observability | Tracing (AWS: X-Ray) | 👁 | – | – | – |
+| Observability | Operations (OCI: Work Requests) | – | – | – | 👁 |
+
+✅ list, inspect, create, delete · 👁 read-only or partial · ⏳ adapter registered, runtime gap · – not available
+
+AWS X-Ray lists the traces of the last hour, filtered by a search box, and inspects one trace's segments and services; it is read-only here, because traces are written by an instrumented app, an SDK or the X-Ray daemon. The window is fixed and there is no expression filter, because the shared view renders neither. Verified with SDK-mocked adapter tests and against a local Floci running with traces the CLI and the daemon wrote. It needs a Floci build that includes the X-Ray API from floci-io/floci#7733: against `floci/floci:latest-compat`, which does not serve it yet, the service is listed as coming soon with that reason, and a direct list call answers `501 operation_not_implemented` instead of a not found error.
+
+AWS EventBridge Scheduler list, inspect, create, and delete are verified with SDK-mocked adapter tests. Live Floci runtime integration has not been exercised.
+
+AWS EventBridge V2 event buses and SQS subscribers: list, inspect, create, and delete are verified with SDK-mocked adapter tests. Live Floci runtime integration has not been exercised.
+
+Known runtime gaps (the adapter is ready, the emulator is not):
+
+- RDS `CreateDBSnapshot`: Floci answers 501; listing works.
+- AKS clusters never leave `Failed` locally, so AKS stays read-only.
+
+Adding a service is a catalog row, a schema and an adapter, with no frontend change. See [AGENTS.md](../AGENTS.md).
+
+<p align="center">
+  <img src="images/floci-ui-console-azure.png" alt="Azure console home with services grouped by category" width="900" />
+</p>

@@ -52,4 +52,4 @@ The emulators are expected on `localhost` at their usual ports: 4566 (AWS), 4577
 
 `floci-mcp --http [--port N]` serves Streamable HTTP on `/mcp` (default port 4502) instead of stdio.
 
-Full documentation: https://github.com/floci-io/floci-ui#mcp-server-for-ai-agents
+Full documentation: https://github.com/floci-io/floci-ui/blob/main/docs/mcp.md
