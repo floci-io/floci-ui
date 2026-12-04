@@ -1,6 +1,7 @@
 import type {ReactNode} from 'react'
 import type {TableColumnSchema} from '@/types/schema'
 import {formatBytes, formatDateTime, formatRelativeTime, slugify} from '@/lib/format'
+import {DateTime} from '@/components/DateTime'
 
 /**
  * Render one table cell from a schema-declared column.
@@ -23,9 +24,9 @@ export function renderColumnValue(
 
     switch (column.format) {
         case 'datetime':
-            return formatDateTime(value) ?? empty
+            return formatDateTime(value) === null ? empty : <DateTime value={value}/>
         case 'relative':
-            return formatRelativeTime(value) ?? empty
+            return formatRelativeTime(value) === null ? empty : <DateTime value={value} relative/>
         case 'bytes':
             return typeof value === 'number' ? formatBytes(value) : empty
         case 'boolean':

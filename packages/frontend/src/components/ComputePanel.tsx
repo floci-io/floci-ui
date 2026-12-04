@@ -44,6 +44,7 @@ import { TagEditor } from '@/features/ec2/TagEditor'
 import { useAccountId } from '@/lib/accountStore'
 import { useRegion } from '@/lib/regionStore'
 import { ModalOverlay } from './ModalOverlay'
+import {DateTime} from '@/components/DateTime'
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 
@@ -197,7 +198,7 @@ function ConsoleOutputModal({ instanceId, onClose }: { instanceId: string; onClo
                     <>
                         {query.data.timestamp && (
                             <p style={{ fontSize: 11, color: 'var(--text-2)', margin: '0 0 8px' }}>
-                                As of {new Date(query.data.timestamp).toLocaleString()}
+                                As of <DateTime value={query.data.timestamp}/>
                             </p>
                         )}
                         <pre

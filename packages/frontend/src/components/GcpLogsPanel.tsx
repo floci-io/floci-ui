@@ -1,7 +1,7 @@
 import {useState, type FormEvent} from 'react'
 import {useQuery} from '@tanstack/react-query'
 import {queryFlatItems} from '@/api/cloudProxyClient'
-import {formatDateTime} from '@/lib/format'
+import {DateTime} from '@/components/DateTime'
 
 const SEVERITIES = ['DEFAULT', 'DEBUG', 'INFO', 'NOTICE', 'WARNING', 'ERROR', 'CRITICAL', 'ALERT', 'EMERGENCY']
 
@@ -66,7 +66,7 @@ export function GcpLogsPanel({logName, runtimeReachable}: {logName: string; runt
                         <tbody>
                             {entries.data.items.map((entry, index) => (
                                 <tr key={`${entry.id}-${index}`}>
-                                    <td>{formatDateTime(entry.timestamp) ?? '-'}</td>
+                                    <td><DateTime value={entry.timestamp}/></td>
                                     <td>{String(entry.body.severity ?? 'DEFAULT')}</td>
                                     <td className="mono gcp-log-message">{String(entry.body.message ?? '')}</td>
                                 </tr>

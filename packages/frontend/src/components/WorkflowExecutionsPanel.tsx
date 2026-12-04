@@ -4,11 +4,11 @@ import {useQueries} from '@tanstack/react-query'
 import {listChildCollections, listCollectionItems} from '@/api/cloudProxyClient'
 import {useCloudQueryScope} from '@/api/queries/cloudQueries'
 import {EmptyState} from '@/components/EmptyState'
-import {formatDateTime} from '@/lib/format'
 import {expandJsonStrings, formatDuration, isExpressExecution, summarizeDetails} from '@/lib/workflowHistory'
 import {timeAgo} from '@/lib/utils'
 import type {CloudProvider} from '@/types/cloud'
 import type {ChildCollection, ChildItem, CloudResource} from '@/types/resource'
+import {DateTime} from '@/components/DateTime'
 
 interface WorkflowExecutionsPanelProps {
     cloud: CloudProvider
@@ -251,7 +251,7 @@ export function WorkflowExecutionsPanel({cloud, resource, runtimeReachable}: Wor
                                                     </td>
                                                     <td className="mono" style={{color: 'var(--text-3)'}}>{event.id}</td>
                                                     <td className="mono" style={{color: 'var(--text-3)', whiteSpace: 'nowrap'}}>
-                                                        {formatDateTime(event.timestamp) ?? '-'}
+                                                        <DateTime value={event.timestamp}/>
                                                     </td>
                                                     <td className="mono">{eventType(event)}</td>
                                                     <td className="mono">{summarizeDetails(eventDetails(event))}</td>

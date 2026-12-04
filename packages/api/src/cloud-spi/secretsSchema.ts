@@ -33,7 +33,7 @@ const azureSecretsFilters: FieldSchema[] = [
 const secretsColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Secret Name'},
     {name: 'status', label: 'Status'},
-    {name: 'createdAt', label: 'Created At'},
+    {name: 'createdAt', label: 'Created At', format: 'datetime'},
 ]
 
 export function azureSecretsSchema(): ServiceSchema {

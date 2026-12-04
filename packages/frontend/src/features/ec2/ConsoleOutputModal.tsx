@@ -1,6 +1,7 @@
 import { Terminal } from "lucide-react";
 import { useEc2ConsoleOutputQuery } from "@/api/aws/ec2.queries";
 import { ModalOverlay } from "@/components/ModalOverlay";
+import {DateTime} from "@/components/DateTime";
 
 interface Props {
   instanceId: string;
@@ -32,7 +33,7 @@ export function ConsoleOutputModal({ instanceId, onClose }: Props) {
           <>
             {query.data.timestamp && (
               <p style={{ fontSize: 11, color: "var(--text-2)", margin: "0 0 8px" }}>
-                As of {new Date(query.data.timestamp).toLocaleString()}
+                As of <DateTime value={query.data.timestamp}/>
               </p>
             )}
             <pre

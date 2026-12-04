@@ -88,6 +88,22 @@ describe('registered adapters honour their schema', () => {
     for (const {cloud, adapter} of adapters) {
         const label = `${cloud}/${adapter.service}`
 
+        test(`${label} formats every Created column as a date`, () => {
+            const unformatted: string[] = []
+            const walk = (value: unknown): void => {
+                if (Array.isArray(value)) return value.forEach(walk)
+                if (!value || typeof value !== 'object') return
+                const node = value as Record<string, unknown>
+                // A column has a label and no input type; a create field has a type.
+                if (node.name === 'createdAt' && 'label' in node && !('type' in node) && node.format === undefined) {
+                    unformatted.push(String(node.label))
+                }
+                Object.values(node).forEach(walk)
+            }
+            walk(adapter.schema())
+            expect(unformatted).toEqual([])
+        })
+
         test(`${label} schema identifies itself consistently`, () => {
             const schema = adapter.schema()
             expect(schema.cloud).toBe(adapter.cloud)

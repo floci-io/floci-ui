@@ -4,10 +4,10 @@ import {History, RefreshCw} from 'lucide-react'
 import {ACTIVITY_POLL_INTERVAL_MS, useActivityPages} from '@/api/queries/activityQueries'
 import {useCloudServicesQuery} from '@/api/queries/cloudQueries'
 import {EmptyState} from '@/components/EmptyState'
-import {formatDateTime} from '@/lib/format'
 import {useActiveCloud} from '@/lib/useActiveCloud'
 import {useDocumentTitle} from '@/lib/useDocumentTitle'
 import type {ActivityQuery, ActivityStatus} from '@/types/activity'
+import {DateTime} from '@/components/DateTime'
 
 const CLOUD_OPTIONS = [
     {value: 'aws', label: 'AWS'},
@@ -242,7 +242,7 @@ export function ActivityPage() {
                                     {entries.map((entry) => (
                                         <tr key={entry.id}>
                                             <td className="mono" title={entry.timestamp}>
-                                                {formatDateTime(entry.timestamp) ?? entry.timestamp}
+                                                <DateTime value={entry.timestamp} fallback={String(entry.timestamp)}/>
                                             </td>
                                             <td>{entry.cloud ? entry.cloud.toUpperCase() : '-'}</td>
                                             <td>{entry.service ? (serviceLabels.get(entry.service) ?? entry.service) : '-'}</td>

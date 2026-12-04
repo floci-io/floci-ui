@@ -8,7 +8,7 @@ const noSqlColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Name'},
     {name: 'engine', label: 'Engine'},
     {name: 'status', label: 'Status'},
-    {name: 'createdAt', label: 'Created At'},
+    {name: 'createdAt', label: 'Created At', format: 'datetime'},
 ]
 
 export function azureNoSqlSchema(): ServiceSchema {

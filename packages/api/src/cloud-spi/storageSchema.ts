@@ -5,7 +5,7 @@ const storageColumns: TableColumnSchema[] = [
     {name: 'type', label: 'Type'},
     {name: 'cloud', label: 'Cloud'},
     {name: 'region', label: 'Region'},
-    {name: 'createdAt', label: 'Created At'},
+    {name: 'createdAt', label: 'Created At', format: 'datetime'},
 ]
 
 const storageFilters: FieldSchema[] = [

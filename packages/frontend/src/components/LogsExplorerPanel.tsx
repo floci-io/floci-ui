@@ -5,10 +5,11 @@ import {listChildCollections, listCollectionItems} from '@/api/cloudProxyClient'
 import {useCloudQueryScope} from '@/api/queries/cloudQueries'
 import {EmptyState} from '@/components/EmptyState'
 import {ExpandablePanel} from '@/components/ExpandablePanel'
-import {formatBytes, formatDateTime} from '@/lib/format'
+import {formatBytes} from '@/lib/format'
 import {timeAgo} from '@/lib/utils'
 import type {CloudProvider} from '@/types/cloud'
 import type {CloudResource} from '@/types/resource'
+import {DateTime} from '@/components/DateTime'
 
 interface LogsExplorerPanelProps {
     cloud: CloudProvider
@@ -192,7 +193,7 @@ export function LogsExplorerPanel({cloud, resource, runtimeReachable}: LogsExplo
                                     {events.map((event) => (
                                         <tr key={event.id}>
                                             <td className="mono" style={{color: 'var(--text-3)', whiteSpace: 'nowrap'}}>
-                                                {formatDateTime(event.timestamp) ?? '-'}
+                                                <DateTime value={event.timestamp}/>
                                             </td>
                                             <td className="mono">{String(event.body.message ?? '')}</td>
                                         </tr>
