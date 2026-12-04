@@ -65,6 +65,12 @@ const EMPTY_BUCKET_TIMEOUT_MS = 180_000;
  */
 const REPLICATION_TIMEOUT_MS = 180_000;
 
+/**
+ * The export reads the key that leaves, the key it leaves under and the block,
+ * so it is not one call and it is given the time those calls take.
+ */
+const EXPORT_TIMEOUT_MS = 180_000;
+
 export async function listClouds(
   signal?: AbortSignal,
 ): Promise<CloudDescriptor[]> {
@@ -350,6 +356,20 @@ export async function invokeCloudResource(
   return res.data;
 }
 
+/**
+ * The material a payment cryptography key leaves under.
+ *
+ * <p>Mirrors packages/api/src/cloud-spi/types.ts.
+ */
+export interface ExportedPaymentCryptographyKey {
+  keyMaterial: string;
+  /** The form the material is in, as the reference names it. */
+  format: "TR31_KEY_BLOCK" | "TR34_KEY_BLOCK" | null;
+  wrappingKeyArn: string | null;
+  keyCheckValue: string | null;
+}
+
+/** The usage of a payment cryptography key, set. */
 export async function setPaymentCryptographyKeyUsage(
   cloud: CloudProvider,
   service: CloudServiceType,
@@ -404,6 +424,27 @@ export async function setPaymentCryptographyKeyPolicy(
     requestOptions(cloud, service, { signal, body }),
     { cloud, service, id },
   );
+}
+
+/** The material a key leaves under, wrapped by a key the account holds. */
+export async function exportPaymentCryptographyKey(
+  cloud: CloudProvider,
+  service: CloudServiceType,
+  id: string,
+  body: { wrappingKeyArn: string },
+  signal?: AbortSignal,
+): Promise<ExportedPaymentCryptographyKey> {
+  const res = await apiClient.call<ExportedPaymentCryptographyKey, { wrappingKeyArn: string }>(
+    apiEndpointKeys.clouds.resources.exportKey,
+    requestOptions(cloud, service, { signal, body, timeout: EXPORT_TIMEOUT_MS }),
+    { cloud, service, id },
+  );
+  // The answer is checked here, so an export that produced nothing is a
+  // message the panel knows how to show rather than a silent success.
+  if (!res.data?.keyMaterial) {
+    throw new Error("The service returned no key material.");
+  }
+  return res.data;
 }
 
 export async function encryptKmsResource(

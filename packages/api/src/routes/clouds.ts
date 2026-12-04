@@ -16,7 +16,7 @@ import type {
 } from '../cloud-spi/types'
 import {COMPUTE_POWER_ACTIONS} from '../cloud-spi/types'
 import {clampLimit, parseKeyQuery, type PageQuery} from '../cloud-spi/childCollections'
-import {CloudError, NotFoundError, toHttpError, ValidationError} from '../cloud-spi/errors'
+import {CloudError, NotFoundError, NotSupportedError, RefusalError, RuntimeError, toHttpError, ValidationError} from '../cloud-spi/errors'
 import {isServiceType} from '../cloud-spi/serviceCatalog'
 import {mapAwsSdkError} from '../adapter-aws/awsErrors'
 import type {ApiBindings} from '../app'
@@ -88,6 +88,15 @@ export const EMPTY_BUCKET_IDLE_TIMEOUT_SECONDS = 150
  * idle default is not dropped after it has been applied.
  */
 export const REPLICATION_IDLE_TIMEOUT_SECONDS = 120
+
+/**
+ * The action the export is served under, which the rule that guards its origin
+ * follows, so a rename of the action cannot leave the rule behind.
+ */
+export const EXPORT_ACTION = 'export'
+
+/** The export reads the key that leaves, the key it leaves under and the block. */
+export const EXPORT_IDLE_TIMEOUT_SECONDS = 120
 
 export function createCloudRoutes(
     injectedService?: CloudProxyService,
@@ -1163,6 +1172,46 @@ export function createCloudRoutes(
         })
     })
 
+    app.post(`/:cloud/services/:service/resources/:id/${EXPORT_ACTION}`, async (c) => {
+        const cloud = c.req.param('cloud') as CloudProvider
+        const serviceType = c.req.param('service') as CloudServiceType
+        if (!isCloudProvider(cloud) || !isServiceType(serviceType)) throw new NotFoundError('Unknown cloud or service')
+        // Only the payment cryptography service exports a key, and the path the
+        // console serves the material under is that service's, so the service is
+        // named here rather than left to the adapter registry.
+        if (serviceType !== 'paymentcryptography') {
+            throw new NotSupportedError(`${serviceType} does not export keys`)
+        }
+
+        // The key that leaves, the key it leaves under and the export itself
+        // are three round trips. The connection is held for 120 seconds, and
+        // the console waits 180 seconds for it, so an export that outlives
+        // Bun's idle default is not dropped after it has been made.
+        extendRequestTimeout(c, EXPORT_IDLE_TIMEOUT_SECONDS)
+        return withPaymentCryptographyRuntime(c, async () => {
+            // The body is checked rather than cast, so a value that is not a
+            // string never reaches the adapter as one.
+            const body = await jsonBody<Record<string, unknown>>(c)
+            // The service owns the rule about the body, so the reason a request
+            // is refused is in one place.
+            const material = await svc(c).exportPaymentCryptographyKey(
+                cloud,
+                serviceType,
+                c.req.param('id'),
+                body,
+            )
+            // An export that produced no material is not an export, so it is
+            // not answered with an empty block and a success. The reason is
+            // this route's own, so it answers with it rather than throwing it
+            // away with the rest of the refusals.
+            if (!material?.keyMaterial) {
+                const message = 'Payment Cryptography did not return the key material it exported'
+                return c.json({error: message, code: 'runtime_error', message}, 502)
+            }
+            return c.json(material, 200)
+        })
+    })
+
     app.post('/:cloud/services/:service/resources/:id/usage', async (c) => {
         const cloud = c.req.param('cloud') as CloudProvider
         const serviceType = c.req.param('service') as CloudServiceType
@@ -1426,16 +1475,54 @@ async function withRuntime(c: Context, handler: () => Promise<Response>): Promis
     }
 }
 
-async function withSensitiveRuntime(c: Context, handler: () => Promise<Response>): Promise<Response> {
+/**
+ * A route that answers with secret material.
+ *
+ * <p>The words of the service are not answered with the material: a refusal of
+ * the API is the console's to show, and the text of the service is masked.
+ *
+ * @param service the name of the service, for the refusal of the service
+ * @param own the error class of the route, whose refusal the console is shown
+ */
+async function withSensitiveRuntime(
+    c: Context,
+    handler: () => Promise<Response>,
+    service = 'KMS',
+    own: abstract new (...args: never[]) => CloudError = KmsRequestValidationError,
+): Promise<Response> {
     c.header('cache-control', 'no-store')
     try {
         return await handler()
     } catch (err) {
         const {status, body} = toHttpError(err, mapAwsSdkError)
-        if (err instanceof KmsRequestValidationError) return c.json(body, status)
-        const message = body.code === 'invalid_request' ? 'KMS rejected the request' : body.error
+        if (err instanceof own) {
+            // The refusal of the API is the console's to show, but the raw text
+            // of the body is not.
+            const {detail: _detail, ...refusal} = body
+            return c.json(refusal, status)
+        }
+        const message = body.code === 'invalid_request' ? `${service} rejected the request` : body.error
         return c.json({error: message, code: body.code, message}, status)
     }
+}
+
+/**
+ * The route that hands out the material a key leaves under.
+ *
+ * <p>The material is the most secret thing this API answers with, so it is
+ * served the way the KMS crypto routes are served.
+ *
+ * <p>The refusal of the adapter is a CloudError of this API, so it is told
+ * apart from the failure of the service, which is not one and whose text may
+ * name the account, the key or the request.
+ */
+async function withPaymentCryptographyRuntime(
+    c: Context,
+    handler: () => Promise<Response>,
+): Promise<Response> {
+    // The refusals of this API are the console's to show, and a failure of the
+    // service is not one: the words of the service are masked.
+    return withSensitiveRuntime(c, handler, 'Payment Cryptography', RefusalError)
 }
 
 /**

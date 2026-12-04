@@ -16,6 +16,7 @@ import { DynamicFormRenderer } from "@/components/DynamicFormRenderer";
 import { ResourceInspector } from "@/components/ResourceInspector";
 import { ResourceTable } from "@/components/ResourceTable";
 import { StorageObjectBrowser } from "@/components/StorageObjectBrowser";
+import { displayNameOf, namesUnavailableOf, optionLabelOf } from "@/lib/displayName";
 import { getPath } from "@/lib/resourcePath";
 import { deleteWaves } from "@/lib/deleteOrder";
 import {
@@ -203,7 +204,12 @@ export function DynamicResourceView({
       schemaQuery.isSuccess &&
       serviceAvailability === "available" &&
       cloudStatus?.runtime === "reachable" &&
-      namesAnotherResource(schemaQuery.data),
+      // The account's own list is read for a service whose schema names
+      // another resource, and for a service whose schema publishes the
+      // pairings a panel offers the choices of: both are the schema's rules,
+      // not this view's. The two are one condition, so neither of them reads
+      // the account's list while the runtime is unreachable.
+      (namesAnotherResource(schemaQuery.data) || schemaPublishesPairings(schemaQuery.data)),
   });
   // The choices of a field that names another resource come from a request of
   // their own, and a failed one leaves the field empty: an account with no keys
@@ -357,6 +363,19 @@ export function DynamicResourceView({
     onSuccess: (resource) => {
       selectResource(resource);
       setCreateOpen(false);
+      // The resource was made, but the name it was to be known by could not be,
+      // so the operator is told rather than left to look for a name that is
+      // not there.
+      if (namesUnavailableOf(resource)) {
+        setWarningToast({
+          accountId,
+          region,
+          cloud,
+          service,
+          message:
+            "The key was made, but the name it was to be known by could not be made, so it is known by its identity.",
+        });
+      }
       void qc.invalidateQueries({
         queryKey: ["cloud-resources", accountId, region, cloud, service],
       });
@@ -380,7 +399,7 @@ export function DynamicResourceView({
         cloud: context.cloud,
         service: context.service,
         resourceId: resource.id,
-        message: `Could not delete ${resource.name || resource.id}: ${errorMessage(error)}`,
+        message: `Could not delete ${displayNameOf(resource)}: ${errorMessage(error)}`,
       });
     },
     onSuccess: (_, resource, context) => {
@@ -481,6 +500,16 @@ export function DynamicResourceView({
   const [editingResource, setEditingResource] = useState<CloudResource | null>(null);
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [successToast, setSuccessToast] = useState<string | null>(null);
+  // The warning belongs to the account, the region and the service it was
+  // raised for: the view is reused across services, so a message that was not
+  // scoped would be shown on whichever page the user navigated to next.
+  const [warningToast, setWarningToast] = useState<{
+    accountId: string;
+    region: string | null;
+    cloud: string;
+    service: string;
+    message: string;
+  } | null>(null);
 
   useEffect(() => {
     if (successToast) {
@@ -489,6 +518,24 @@ export function DynamicResourceView({
     }
   }, [successToast]);
 
+  useEffect(() => {
+    if (warningToast) {
+      const timer = setTimeout(() => setWarningToast(null), 8000);
+      return () => clearTimeout(timer);
+    }
+  }, [warningToast]);
+
+  // The warning is shown for the account, the region and the service it was
+  // raised for, and for no other.
+  const warning =
+    warningToast &&
+    warningToast.accountId === accountId &&
+    warningToast.region === region &&
+    warningToast.cloud === cloud &&
+    warningToast.service === service
+      ? warningToast.message
+      : null;
+
   const updateMut = useMutation({
     mutationFn: ({ id, values }: { id: string; values: Record<string, unknown> }) =>
       updateCloudResource(cloud, service, id, values),
@@ -496,7 +543,7 @@ export function DynamicResourceView({
       setEditingResource(null);
       setUpdateError(null);
       selectResource(updatedResource);
-      setSuccessToast(`Successfully updated ${updatedResource.name || updatedResource.id}`);
+      setSuccessToast(`Successfully updated ${displayNameOf(updatedResource)}`);
       void qc.invalidateQueries({
         queryKey: ["cloud-resources", accountId, region, cloud, service],
       });
@@ -1204,18 +1251,23 @@ export function DynamicResourceView({
       )}
       {service === "paymentcryptography" && isPaymentKey(activeSelected) && (
         // The certificate of a payment key, whether the key may be used, the
-        // policy that lets another account use it and the Regions it is
-        // replicated to are part of the key's detail, and the table's row
-        // carries none of them, so the panel shows the detail and never the
-        // row: it would speak about a key it has not read. A detail that was
-        // never read leaves them unknown, and the panel says so rather than
-        // staying silent. A later refetch that failed keeps the detail that was
-        // read, so the flag is scoped to a key that has never been read at all.
+        // policy that lets another account use it, the Regions it is
+        // replicated to and the material it leaves under are part of the key's
+        // detail, and the table's row carries none of them, so the panel shows
+        // the detail and never the row: it would speak about a key it has not
+        // read. A detail that was never read leaves them unknown, and the panel
+        // says so rather than staying silent. A later refetch that failed keeps
+        // the detail that was read, so the flag is scoped to a key that has
+        // never been read at all.
         <PaymentCryptographyPanel
           key={activeSelected.id}
           cloud={cloud}
           resource={inspectedDetail}
           keyUnreadable={resourceDetailQuery.isError && inspectedDetail === undefined}
+          accountResources={optionRowsQuery.data}
+          accountResourcesLoading={optionRowsQuery.isLoading}
+          accountResourcesError={optionRowsQuery.isError}
+          schema={schema}
           runtimeReachable={canUseRuntime}
           capabilities={resourceCapabilities}
         />
@@ -1319,7 +1371,7 @@ export function DynamicResourceView({
               }}
             >
               <h2 style={{ margin: 0 }}>
-                Edit {schema.displayName}: {editingResource.name || editingResource.id}
+                Edit {schema.displayName}: {displayNameOf(editingResource)}
               </h2>
               <button
                 className="icon-btn"
@@ -1418,6 +1470,27 @@ export function DynamicResourceView({
           {successToast}
         </div>
       )}
+      {warning && (
+        <div
+          role="alert"
+          style={{
+            position: "fixed",
+            bottom: successToast ? 84 : 24,
+            right: 24,
+            background: "var(--status-warn-tint)",
+            color: "var(--status-warn)",
+            border: "1px solid var(--status-warn)",
+            padding: "10px 18px",
+            borderRadius: 6,
+            boxShadow: "0 4px 16px rgba(0,0,0,0.3)",
+            zIndex: 1000,
+            fontSize: 13,
+            fontWeight: 500,
+          }}
+        >
+          {warning}
+        </div>
+      )}
     </div>
   );
 }
@@ -1444,19 +1517,41 @@ function namesAnotherResource(schema: ServiceSchema | undefined): boolean {
 }
 
 /**
+ * Whether the schema publishes the pairings a panel offers the choices of.
+ *
+ * <p>This is the schema's own rule, and it is not the same as the panel's:
+ * the panel asks whether the service published a rule it can read, and this
+ * asks whether there is anything there at all.
+ */
+function schemaPublishesPairings(schema: ServiceSchema | undefined): boolean {
+  return Boolean(schema?.pairings && schema.pairings.length > 0);
+}
+
+/**
  * The options of a field that names another resource of the same service.
  *
  * <p>The rows of the list are the resources the account holds now, so a field that
- * names one of them offers them rather than a list baked into the schema.
+ * names one of them offers them rather than a list baked into the schema. A field
+ * that may name only some of them says which state the service published, so the
+ * choices are the ones the service allows.
  */
 function optionsFromRows(field: FieldSchema, rows: CloudResource[] | undefined): FieldSchema {
   if (!field.optionsFrom) return field;
   const options = (rows ?? [])
     .filter((row) => row.type === field.optionsFrom)
-    .map((row) => ({ label: row.name || row.id, value: row.id }));
+    .filter(
+      (row) =>
+        !field.optionsState ||
+        (Object.prototype.hasOwnProperty.call(row.metadata ?? {}, field.optionsState) &&
+          row.metadata[field.optionsState] === true),
+    )
+    .map((row) => ({ label: optionLabelOf(row), value: row.id }));
   return { ...field, options };
 }
 
+/**
+ * The message of an error, for the console to show.
+ */
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Unknown error";
 }

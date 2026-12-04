@@ -2,7 +2,8 @@ import {describe, expect, test} from 'bun:test'
 import {readFileSync} from 'node:fs'
 import {CloudAdapterRegistry} from '../registry/CloudAdapterRegistry'
 import {CloudProxyService} from './CloudProxyService'
-import type {CloudProvider, CloudServiceAdapter} from '../cloud-spi/types'
+import {NotSupportedError, ValidationError} from '../cloud-spi/errors'
+import type {CloudProvider, CloudServiceAdapter, ExportedKeyMaterial} from '../cloud-spi/types'
 import type {RuntimeProbe} from './runtimeProbe'
 
 /**
@@ -60,6 +61,15 @@ function paymentAdapter(settings: Partial<CloudServiceAdapter> = {}): CloudServi
 /** The service that dispatches to the adapters it is given. */
 function serviceWith(adapters: CloudServiceAdapter[]): CloudProxyService {
     return new CloudProxyService(new CloudAdapterRegistry(adapters), stubProbes())
+}
+
+/** The material an export answers with. */
+/** The material an export answers with. */
+const material: ExportedKeyMaterial = {
+    keyMaterial: 'D0112K1AB00E0000',
+    format: 'TR31_KEY_BLOCK',
+    wrappingKeyArn: null,
+    keyCheckValue: null,
 }
 
 describe('the doc blocks of the service', () => {
@@ -172,5 +182,70 @@ describe('runtime status', () => {
 
         expect(await service.status('gcp')).toMatchObject({runtime: 'reachable', error: null, hint})
         expect(await service.status('aws')).not.toHaveProperty('hint')
+    })
+})
+
+describe('the material a key leaves under', () => {
+    test('the body reaches the adapter as a checked string', async () => {
+        const seen: Array<{id: string; input: {wrappingKeyArn: string}}> = []
+        const service = serviceWith([
+            paymentAdapter({
+                exportKey: async (id: string, input: {wrappingKeyArn: string}) => {
+                    seen.push({id, input})
+                    return material
+                },
+            } as Partial<CloudServiceAdapter>),
+        ])
+
+        const exported = await service.exportPaymentCryptographyKey(
+            'aws',
+            'paymentcryptography',
+            'key/abc',
+            {wrappingKeyArn: '  key/def  '},
+        )
+
+        expect(seen[0]).toEqual({id: 'key/abc', input: {wrappingKeyArn: 'key/def'}})
+        expect(exported).toEqual(material)
+    })
+
+    test('a body that does not hold a string is refused', async () => {
+        const service = serviceWith([
+            paymentAdapter({
+                exportKey: async () => material,
+            } as Partial<CloudServiceAdapter>),
+        ])
+
+        // The body arrives from a route that casts it, so the service checks it
+        // rather than handing the adapter a value that is not a string.
+        await expect(
+            service.exportPaymentCryptographyKey('aws', 'paymentcryptography', 'key/abc', {
+                wrappingKeyArn: 42 as unknown as string,
+            }),
+        ).rejects.toBeInstanceOf(ValidationError)
+        await expect(
+            service.exportPaymentCryptographyKey('aws', 'paymentcryptography', 'key/abc', {
+                wrappingKeyArn: '   ' as unknown as string,
+            }),
+        ).rejects.toBeInstanceOf(ValidationError)
+    })
+
+    test('a service that is not the payment cryptography service does not export keys', async () => {
+        const service = serviceWith([paymentAdapter()])
+
+        // The route that reaches the export is registered for every service, so
+        // the service is named here rather than taken from the request.
+        await expect(
+            service.exportPaymentCryptographyKey('aws', 'kms', 'key/abc', {wrappingKeyArn: 'key/def'}),
+        ).rejects.toThrow('Exporting a key is not supported for aws/kms')
+    })
+
+    test('a service that does not export keys says so', async () => {
+        const service = serviceWith([paymentAdapter()])
+
+        await expect(
+            service.exportPaymentCryptographyKey('aws', 'paymentcryptography', 'key/abc', {
+                wrappingKeyArn: 'key/def',
+            }),
+        ).rejects.toBeInstanceOf(NotSupportedError)
     })
 })

@@ -25,6 +25,7 @@ export const apiEndpointKeys = {
       usage: "clouds.services.resources.usage",
       policy: "clouds.services.resources.policy",
       replication: "clouds.services.resources.replication",
+      exportKey: "clouds.services.resources.exportKey",
       delete: "clouds.services.resources.delete",
       invoke: "clouds.services.resources.invoke",
       encrypt: "clouds.services.resources.encrypt",
@@ -365,6 +366,14 @@ export const endpointRegistry: EndpointRegistry = new Map([
     apiEndpointKeys.clouds.resources.policy,
     {
       path: "/clouds/:cloud/services/:service/resources/:id/policy",
+      method: "POST",
+      telemetry: { service: "cloud-proxy" },
+    },
+  ],
+  [
+    apiEndpointKeys.clouds.resources.exportKey,
+    {
+      path: "/clouds/:cloud/services/:service/resources/:id/export",
       method: "POST",
       telemetry: { service: "cloud-proxy" },
     },

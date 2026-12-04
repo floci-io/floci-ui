@@ -20,6 +20,8 @@ import type {
     DeleteLambdaTriggerOptions,
     EmptyBucketOptions,
     EmptyBucketResult,
+    ExportKeyInput,
+    ExportedKeyMaterial,
     AppConfigConfigurationProfile,
     AppConfigDeployment,
     AppConfigDeploymentStrategy,
@@ -66,7 +68,7 @@ import type {
     KeyQuery,
     PageQuery,
 } from '../cloud-spi/childCollections'
-import {ConflictError, NotFoundError, NotSupportedError} from '../cloud-spi/errors'
+import {ConflictError, NotFoundError, NotSupportedError, RefusalError} from '../cloud-spi/errors'
 import {CloudAdapterRegistry} from '../registry/CloudAdapterRegistry'
 import {SERVICE_CATALOG_ENTRIES, descriptionFor, displayNameFor, docsUrlFor, routeFor} from '../cloud-spi/serviceCatalog'
 import {toHttpError} from '../cloud-spi/errors'
@@ -406,6 +408,41 @@ export class CloudProxyService {
             throw new NotSupportedError(refusal)
         }
         await set.call(adapter, id, input)
+    }
+
+    /**
+     * The material a key leaves under.
+     *
+     * <p>Only the payment cryptography service exports a key, so the adapter's own
+     * method answers it.
+     */
+    async exportPaymentCryptographyKey(
+        cloud: CloudProvider,
+        service: CloudServiceType,
+        id: string,
+        input: Partial<Record<keyof ExportKeyInput, unknown>>,
+    ): Promise<ExportedKeyMaterial> {
+        // The route that reaches the export is registered for every cloud and
+        // service, so the service is named here rather than taken from the
+        // request: an adapter that grows a method of the same name for another
+        // purpose must not be written to with an export.
+        if (service !== 'paymentcryptography') {
+            throw new NotSupportedError(`Exporting a key is not supported for ${cloud}/${service}`)
+        }
+        const adapter = this.requireAdapter(cloud, 'paymentcryptography')
+        const exporter = this.optionalVerb(adapter, 'exportKey', `${cloud}/${service} does not export keys`)
+        // The body is what the caller sent, which is not checked before it
+        // reaches here, so the value is checked here: the adapter is handed the
+        // string the contract says it is handed.
+        // A value that was sent and is not a string is a wrongly typed one, and
+        // a value that is not there is a missing one: the two are told apart,
+        // so the reader is sent to the right place.
+        if (input.wrappingKeyArn !== undefined && typeof input.wrappingKeyArn !== 'string') {
+            throw new RefusalError('wrappingKeyArn must be a string')
+        }
+        const wrappingKeyArn = typeof input.wrappingKeyArn === 'string' ? input.wrappingKeyArn.trim() : ''
+        if (!wrappingKeyArn) throw new RefusalError('wrappingKeyArn is required')
+        return exporter(id, {wrappingKeyArn})
     }
 
     async encryptKms(cloud: CloudProvider, keyId: string, input: KmsEncryptInput): Promise<KmsEncryptResult> {
@@ -906,6 +943,22 @@ export class CloudProxyService {
         const adapter = this.registry.get(cloud, service)
         if (!adapter) throw new NotSupportedError(`No adapter registered for ${cloud}/${service}`)
         return adapter
+    }
+
+    /**
+     * An optional verb of the adapter, looked up in one place.
+     *
+     * <p>The lookup and the refusal are here, so the verbs an adapter does not
+     * have say the same thing and are looked up the same way.
+     */
+    private optionalVerb<K extends 'exportKey'>(
+        adapter: CloudServiceAdapter,
+        name: K,
+        reason: string,
+    ): NonNullable<CloudServiceAdapter[K]> {
+        const verb = adapter[name] as ((...args: unknown[]) => unknown) | undefined
+        if (typeof verb !== 'function') throw new NotSupportedError(reason)
+        return verb.bind(adapter) as NonNullable<CloudServiceAdapter[K]>
     }
 }
 

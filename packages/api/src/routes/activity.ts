@@ -84,6 +84,10 @@ const ACTION_VERBS = new Set([
     'usage',
     'policy',
     'replication',
+    // The export reads the material out of the key. Without it here, the
+    // segment would read as a child being created and the row would be
+    // recorded as a creation.
+    'export',
 ])
 
 const CLOUD_PROVIDERS = new Set(['aws', 'azure', 'gcp', 'oci'])

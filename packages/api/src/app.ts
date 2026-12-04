@@ -8,7 +8,7 @@ import { createSecretsManagerRouter } from "./routes/secretsmanager";
 import { scopedAwsRoutes } from "./routes/scoped";
 import { createEc2Service } from "./services/ec2";
 import { createEksService } from "./services/eks";
-import clouds from "./routes/clouds";
+import clouds, { EXPORT_ACTION } from "./routes/clouds";
 import { activityRecorder, createActivityRoutes } from "./routes/activity";
 import { activityLog } from "./service/activityLog";
 import { createHealthRoutes } from "./routes/health";
@@ -145,6 +145,12 @@ function isSensitiveCredentialRoute(path: string): boolean {
     path.startsWith("/api/secretsmanager") ||
     path === MCP_PATH ||
     /^\/api\/clouds\/[^/]+\/services\/kms\/resources\/[^/]+\/(?:encrypt|decrypt|sign|verify|rotate|cancel-deletion)$/.test(path) ||
+    // An export hands the key's material to the browser, so it is served the
+    // way the KMS crypto routes are. The rule follows the shape of the route
+    // and the action the route names, so a service that exports material
+    // through it is protected as well and a rename of the action cannot leave
+    // the rule behind.
+    new RegExp(`^/api/clouds/[^/]+/services/[^/]+/resources/[^/]+/${EXPORT_ACTION}$`).test(path) ||
     isKeyMutationRoute(path)
   );
 }

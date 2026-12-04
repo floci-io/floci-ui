@@ -1,6 +1,7 @@
 import {describe, expect, it} from "vitest";
 
-import {publishedPolicy} from "@/lib/paymentCryptography";
+import {isPaymentKey, publishedPolicy} from "@/lib/paymentCryptography";
+import type {CloudResource} from "@/types/resource";
 
 describe("the policy the API published", () => {
   it("is the policy the key holds", () => {
@@ -49,5 +50,27 @@ describe("the policy the API published", () => {
   it("is not read as a failure where the API published a flag that is not set", () => {
     expect(publishedPolicy({keyPolicyUnavailable: false})).toEqual({state: "not-read"});
     expect(publishedPolicy({keyPolicyUnsupported: false})).toEqual({state: "not-read"});
+  });
+});
+
+const key: CloudResource = {
+  id: "key/arn:aws:payment-cryptography:us-east-1:000000000000:key/abc",
+  name: "arn:aws:payment-cryptography:us-east-1:000000000000:key/abc",
+  cloud: "aws",
+  service: "paymentcryptography",
+  type: "key",
+  region: "us-east-1",
+  createdAt: null,
+  status: "CREATE_COMPLETE",
+  metadata: {},
+};
+
+describe("a payment key", () => {
+  it("is a resource of the payment cryptography service", () => {
+    expect(isPaymentKey(key)).toBe(true);
+  });
+
+  it("is not an alias", () => {
+    expect(isPaymentKey({...key, type: "alias"})).toBe(false);
   });
 });

@@ -65,6 +65,15 @@ export class ValidationError extends CloudError {
     }
 }
 
+/**
+ * A refusal of this API that the console is shown as it is written.
+ *
+ * <p>A failure of the service is not a refusal of this API, and its text may
+ * name the account, the key or the request, so the two are told apart by the
+ * class they are raised with and not by the shape of the body.
+ */
+export class RefusalError extends ValidationError {}
+
 export class AccessDeniedError extends CloudError {
     readonly status = 403 as const
     readonly code = 'access_denied' as const

@@ -5,6 +5,7 @@ import type {CloudResource} from '@/types/resource';
 import type {ServiceSchema} from '@/types/schema';
 import {getPath} from '@/lib/resourcePath';
 import {renderColumnValue} from '@/lib/columnFormat';
+import {displayNameOf} from '@/lib/displayName';
 
 interface ResourceTableProps {
   schema: ServiceSchema;
@@ -104,10 +105,10 @@ export function ResourceTable({
                   <td style={{ width: '1%' }} onClick={(e) => e.stopPropagation()}>
                     <input
                       type="checkbox"
-                      aria-label={`Select ${resource.name || resource.id}`}
+                      aria-label={`Select ${displayNameOf(resource)}`}
                       checked={canDeleteRow && (selectedItems?.some((item) => item.id === resource.id) ?? false)}
                       disabled={!canDeleteRow}
-                      title={canDeleteRow ? undefined : `${resource.name} cannot be deleted`}
+                      title={canDeleteRow ? undefined : `${displayNameOf(resource)} cannot be deleted`}
                       onChange={() => {
                         onToggleSelect?.(resource);
                       }}
@@ -115,7 +116,11 @@ export function ResourceTable({
                   </td>
                 )}
                 {schema.columns.map((column, index) => {
-                  const value = renderColumnValue(getPath(resource, column.path ?? column.name), column);
+                  const value = renderColumnValue(
+                    getPath(resource, column.path ?? column.name),
+                    column,
+                    resource.metadata,
+                  );
                   return (
                     <td key={column.name} onClick={() => onSelect(resource)}>
                       {index === 0 ? (
@@ -141,7 +146,7 @@ export function ResourceTable({
                         <Link
                           className="button compact"
                           to={explorePath}
-                          aria-label={`Explore data in ${resource.name}`}
+                          aria-label={`Explore data in ${displayNameOf(resource)}`}
                           onClick={(e) => e.stopPropagation()}
                         >
                           Explore data
@@ -151,8 +156,8 @@ export function ResourceTable({
                         <button
                           className="icon-btn"
                           type="button"
-                          title={`Edit ${resource.name}`}
-                          aria-label={`Edit ${resource.name}`}
+                          title={`Edit ${displayNameOf(resource)}`}
+                          aria-label={`Edit ${displayNameOf(resource)}`}
                           onClick={(e) => {
                             e.stopPropagation();
                             onEdit?.(resource);
@@ -167,7 +172,7 @@ export function ResourceTable({
                             className="table-confirm-actions"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            <span>Delete {resource.name || resource.id}?</span>
+                            <span>Delete {displayNameOf(resource)}?</span>
                             <button
                               className="button danger compact"
                               type="button"
@@ -203,8 +208,8 @@ export function ResourceTable({
                             }}
                             className="icon-btn danger"
                             type="button"
-                            title={`Delete ${resource.name}`}
-                            aria-label={`Delete ${resource.name}`}
+                            title={`Delete ${displayNameOf(resource)}`}
+                            aria-label={`Delete ${displayNameOf(resource)}`}
                             disabled={deletingId === resource.id}
                             onClick={(e) => {
                               e.stopPropagation();
