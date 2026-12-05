@@ -42,6 +42,8 @@ export interface CloudServiceDescriptor {
     iconKey: string
     group: ServiceGroup
     order: number
+    /** Its resources belong to no region on this cloud, so the region picked does not narrow its list. */
+    global?: boolean
 }
 
 export type RuntimeReachability = 'reachable' | 'unavailable' | 'coming_soon'
@@ -324,6 +326,12 @@ export interface CloudResource {
     version?: string | null
     engine?: string | null
     instanceClass?: string | null
+    /**
+     * Actions this resource refuses although its service offers them, each with
+     * the reason: an AWS managed KMS key cannot be deleted, a build has no delete.
+     * The adapter sets it, so the console can disable the control and say why.
+     */
+    unavailableActions?: Record<string, string>
     metadata: Record<string, unknown>
 }
 

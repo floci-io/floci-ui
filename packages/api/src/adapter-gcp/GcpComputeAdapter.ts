@@ -416,6 +416,7 @@ function diskToResource(disk: GceDisk): CloudResource {
         region: zone || null,
         createdAt: disk.creationTimestamp ?? null,
         status: disk.status ?? null,
+        unavailableActions: {delete: 'Disks are read-only in the console; delete the instance to remove its boot disk.'},
         instanceClass: disk.sizeGb ? `${disk.sizeGb} GB ${lastSegment(disk.type)}`.trim() : null,
         metadata: {
             provider: 'gcp',

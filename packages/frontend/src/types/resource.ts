@@ -20,6 +20,8 @@ export interface CloudResource {
     version?: string | null
     engine?: string | null
     instanceClass?: string | null
+    /** Actions this resource refuses although its service offers them, each with the reason. */
+    unavailableActions?: Record<string, string>
     metadata: Record<string, unknown>
 }
 

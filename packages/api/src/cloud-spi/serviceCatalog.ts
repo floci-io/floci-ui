@@ -61,6 +61,12 @@ export interface ServiceCatalogMetadata {
      * the field once a real adapter exists.
      */
     legacyAvailability?: Partial<Record<CloudProvider, CloudAvailability>>
+    /**
+     * The clouds where the service's resources do not belong to a region (S3
+     * buckets, IAM, CloudFront, Route 53), so its list does not depend on the
+     * region picked and an empty one does not name a region.
+     */
+    globalIn?: CloudProvider[]
 }
 
 export const SERVICE_CATALOG = {
@@ -114,6 +120,7 @@ export const SERVICE_CATALOG = {
         iconKey: 'sagemaker', group: 'Compute', order: 50,
     },
     storage: {
+        globalIn: ['aws'],
         displayName: 'Storage',
         description: 'Store and manage files and objects.',
         docsSlugByCloud: {aws: 's3', azure: 'blob', gcp: 'gcs', oci: 'object-storage'},
@@ -199,6 +206,7 @@ export const SERVICE_CATALOG = {
         order: 20,
     },
     cdn: {
+        globalIn: ['aws'],
         displayName: 'CDN',
         displayNameByCloud: {aws: 'CloudFront'},
         description: 'Deliver content from edge locations with distributions.',
@@ -208,6 +216,7 @@ export const SERVICE_CATALOG = {
         order: 30,
     },
     dns: {
+        globalIn: ['aws'],
         displayName: 'DNS',
         displayNameByCloud: {aws: 'Route 53'},
         description: 'Manage DNS zones and the records they hold.',
@@ -277,6 +286,7 @@ export const SERVICE_CATALOG = {
         order: 16,
     },
     identity: {
+        globalIn: ['aws'],
         displayName: 'Identity',
         description: 'Manage identities and access to cloud resources.',
         docsSlugByCloud: {aws: 'iam', azure: 'entra', gcp: 'iam', oci: 'identity'},
@@ -302,6 +312,8 @@ export const SERVICE_CATALOG = {
         iconKey: 'apigateway', group: 'Integration', order: 10,
     },
     email: {
+        // The SES inbox Floci serves is shared, not regional.
+        globalIn: ['aws'],
         displayName: 'Email',
         displayNameByCloud: {aws: 'SES Mailbox'},
         description: 'Send and inspect application email.',

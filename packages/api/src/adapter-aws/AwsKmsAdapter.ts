@@ -348,6 +348,23 @@ function isPendingDeletion(keyState: string | undefined): boolean {
     return keyState === 'PendingDeletion' || keyState === 'PendingReplicaDeletion'
 }
 
+/** What delete and updateTags refuse for this key, as the resource carries it. */
+function keyRefusals(metadata: KeyMetadata): Pick<CloudResource, 'unavailableActions'> {
+    if (metadata.KeyManager === 'AWS') {
+        return {unavailableActions: {
+            delete: 'An AWS managed key cannot be scheduled for deletion.',
+            updateTags: 'An AWS managed key cannot be tagged.',
+        }}
+    }
+    if (isPendingDeletion(metadata.KeyState)) {
+        return {unavailableActions: {
+            delete: 'The key is already scheduled for deletion.',
+            updateTags: 'The key is pending deletion, so its tags cannot be changed.',
+        }}
+    }
+    return {}
+}
+
 function toResource(metadata: KeyMetadata, tagLookup: TagLookup): CloudResource {
     const id = metadata.KeyId ?? ''
 
@@ -361,6 +378,7 @@ function toResource(metadata: KeyMetadata, tagLookup: TagLookup): CloudResource 
         region: regionFromArn(metadata.Arn),
         createdAt: metadata.CreationDate ? metadata.CreationDate.toISOString() : null,
         status: metadata.KeyState ?? null,
+        ...keyRefusals(metadata),
         metadata: {
             arn: metadata.Arn,
             accountId: metadata.AWSAccountId,

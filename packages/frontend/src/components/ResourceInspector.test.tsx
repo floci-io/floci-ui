@@ -640,3 +640,22 @@ describe('ResourceInspector a field the schema withholds', () => {
         expect(screen.queryByRole('note')).not.toBeInTheDocument()
     })
 })
+
+describe('ResourceInspector tags the adapter refuses', () => {
+    test('says why in place of the tag editor', () => {
+        const managed: CloudResource = {
+            id: 'aws/s3',
+            name: 'aws/s3',
+            cloud: 'aws',
+            service: 'kms',
+            type: 'key',
+            region: 'us-east-1',
+            createdAt: null,
+            metadata: {keyManager: 'AWS'},
+            unavailableActions: {updateTags: 'An AWS managed key cannot be tagged.'},
+        }
+        renderWithClient(<ResourceInspector resource={managed} cloud="aws" canEditTags={false} />)
+
+        expect(screen.getByText('An AWS managed key cannot be tagged.')).toBeInTheDocument()
+    })
+})

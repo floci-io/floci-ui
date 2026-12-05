@@ -295,6 +295,7 @@ function trainingJobResource(job: TrainingJobSummary | DescribeTrainingJobComman
         region: null,
         createdAt: dateString(job.CreationTime),
         status: job.TrainingJobStatus ?? null,
+        unavailableActions: {delete: 'SageMaker AI training jobs cannot be deleted. Use StopTrainingJob from an SDK or CLI for running jobs.'},
         metadata: {
             kind: 'Training job',
             arn: job.TrainingJobArn ?? null,

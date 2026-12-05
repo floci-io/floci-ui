@@ -72,15 +72,14 @@ const StreamMessagesPanel = lazyPanel(() => import("@/components/StreamMessagesP
 const LogsQueryPanel = lazyPanel(() => import("@/components/LogsQueryPanel").then((m) => m.LogsQueryPanel));
 const SageMakerDashboardPanel = lazyPanel(() => import("@/components/SageMakerDashboardPanel").then((m) => m.SageMakerDashboardPanel));
 
-/** The key states in which KMS has already scheduled the key for deletion. */
-const KMS_PENDING_DELETION_STATES = new Set(["PendingDeletion", "PendingReplicaDeletion"]);
-
 interface DynamicResourceViewProps {
   cloud: CloudProvider;
   service: CloudServiceType;
   serviceAvailability?: CloudAvailability;
   /** Server-supplied explanation, shown instead of generic coming-soon copy. */
   serviceReason?: string;
+  /** The service's resources belong to no region, so an empty list names none. */
+  serviceGlobal?: boolean;
   cloudStatus?: CloudStatus;
   statusLoading?: boolean;
   onOpenInfo: () => void;
@@ -91,6 +90,7 @@ export function DynamicResourceView({
   service,
   serviceAvailability = "coming_soon",
   serviceReason,
+  serviceGlobal = false,
   cloudStatus,
   statusLoading = false,
   onOpenInfo,
@@ -284,29 +284,13 @@ export function DynamicResourceView({
     }) > 0;
 
   const isAwsSageMaker = cloud === "aws" && service === "sagemaker";
-  const isGcpCompute = cloud === "gcp" && service === "compute";
-  const isAwsAthena = cloud === "aws" && service === "analytics";
   const isOciIdentity = cloud === "oci" && service === "identity";
-  const isAwsCodeBuild = cloud === "aws" && service === "cicd";
-  const isAwsKms = cloud === "aws" && service === "kms";
+  // The adapter marks a resource its delete refuses; a bucket being emptied waits for that to finish.
   const canDeleteResource = viewingDeleted
     ? () => false
-    : isAwsSageMaker
-      ? (resource: CloudResource) => resource.type !== "sagemaker-training-job"
-      : isGcpCompute
-        ? (resource: CloudResource) => resource.type !== "disk"
-        : isAwsAthena
-          ? (resource: CloudResource) => resource.type === "athena-workgroup" && resource.name !== "primary"
-          : isAwsCodeBuild
-            ? (resource: CloudResource) => resource.type === "project"
-            : isAwsKms
-              ? (resource: CloudResource) =>
-                  resource.metadata.keyManager !== "AWS" && !KMS_PENDING_DELETION_STATES.has(resource.status ?? "")
-              : isOciIdentity
-                ? (resource: CloudResource) => resource.type !== "region subscription"
-                : emptyingKey !== undefined
-                  ? (resource: CloudResource) => targetKey({ accountId, region, cloud, bucketId: resource.id }) !== emptyingKey
-                  : undefined;
+    : (resource: CloudResource) =>
+        resource.unavailableActions?.delete === undefined &&
+        (emptyingKey === undefined || targetKey({ accountId, region, cloud, bucketId: resource.id }) !== emptyingKey);
   const sagemakerDashboardResourcesQuery = useQuery({
     queryKey: ["sagemaker-dashboard-resources", accountId, region, cloud, service],
     queryFn: ({ signal }) => listCloudResources(cloud, service, "", signal),
@@ -729,15 +713,11 @@ export function DynamicResourceView({
   const inspectNotice =
     inspectCapability?.status === "partial" ? inspectCapability.reason : undefined;
   const updateTagsCapability = capabilityFor(resourceCapabilities, "updateTags");
-  // KMS tags customer managed keys only, and none that is pending deletion.
+  // A resource can refuse tags its service offers, as an AWS managed KMS key does.
   const canEditTags =
     capabilityEnabled(updateTagsCapability) &&
     capabilityAppliesToType(updateTagsCapability, inspectedResource?.type) &&
-    !(
-      isAwsKms &&
-      (inspectedResource?.metadata.keyManager === "AWS" ||
-        KMS_PENDING_DELETION_STATES.has(inspectedResource?.status ?? ""))
-    );
+    inspectedResource?.unavailableActions?.updateTags === undefined;
   const databaseCapabilities = withServiceAvailability(
     withRuntimeState(
       normalizeCapabilities(schema.capabilities?.databaseActions),
@@ -1117,7 +1097,7 @@ export function DynamicResourceView({
                 listRegion:
                   // Only a region the user picked: the console default needs no
                   // explaining, and the status answer can still be the last region's.
-                  cloud === "aws" && region !== null && !AWS_GLOBAL_SERVICES.has(service)
+                  cloud === "aws" && region !== null && !serviceGlobal
                     ? region
                     : undefined,
                 statusLoading,
@@ -1484,17 +1464,6 @@ export function DynamicResourceView({
  * <p>Such a field needs the resources the service holds, which the table's rows
  * are not: they are the rows the search box and the facet narrowed.
  */
-// AWS services whose lists do not depend on the region (S3 buckets, IAM, CloudFront,
-// Route 53), so an empty list there does not name one.
-const AWS_GLOBAL_SERVICES: ReadonlySet<CloudServiceType> = new Set<CloudServiceType>([
-  "storage",
-  "identity",
-  "cdn",
-  "dns",
-  // The SES inbox Floci serves is shared, not regional.
-  "email",
-]);
-
 function namesAnotherResource(schema: ServiceSchema | undefined): boolean {
   return Boolean(schema?.fields?.some((field) => field.optionsFrom));
 }

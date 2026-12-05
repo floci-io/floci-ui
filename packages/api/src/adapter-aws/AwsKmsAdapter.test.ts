@@ -456,6 +456,19 @@ describe('AwsKmsAdapter', () => {
         expect(command.input.PendingWindowInDays).toBe(7)
     })
 
+    test('a key carries what delete and tagging refuse for it', async () => {
+        const refusals = async (KeyMetadata: Record<string, unknown>) => {
+            const {client} = runtimeStub({describe: {KeyMetadata}})
+            return (await new AwsKmsAdapter(client).get(KEY_ID))?.unavailableActions
+        }
+        expect(await refusals(keyMetadata)).toBeUndefined()
+        expect(await refusals({...keyMetadata, KeyManager: 'AWS'})).toEqual({
+            delete: 'An AWS managed key cannot be scheduled for deletion.',
+            updateTags: 'An AWS managed key cannot be tagged.',
+        })
+        expect(Object.keys((await refusals({...keyMetadata, KeyState: 'PendingDeletion', Enabled: false})) ?? {})).toEqual(['delete', 'updateTags'])
+    })
+
     test('refuses to schedule deletion of an AWS managed key', async () => {
         const {client, sent} = runtimeStub({describe: {KeyMetadata: {...keyMetadata, KeyManager: 'AWS'}}})
 

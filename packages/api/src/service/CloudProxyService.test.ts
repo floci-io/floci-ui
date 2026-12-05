@@ -206,3 +206,14 @@ describe('the material a key leaves under', () => {
         ).rejects.toBeInstanceOf(NotSupportedError)
     })
 })
+
+describe('the service list', () => {
+    test('marks the services whose resources belong to no region on that cloud', async () => {
+        const service = new CloudProxyService(new CloudAdapterRegistry([]), stubProbes(), null)
+        const global = async (cloud: CloudProvider) =>
+            (await service.services(cloud)).filter((d) => d.global).map((d) => d.service).sort()
+
+        expect(await global('aws')).toEqual(['cdn', 'dns', 'email', 'identity', 'storage'])
+        expect(await global('azure')).toEqual([])
+    })
+})
