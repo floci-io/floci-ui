@@ -118,6 +118,22 @@ describe('AwsComputeAdapter', () => {
         expect(described).toEqual([])
     })
 
+    test('an AMI a provider publishes carries a delete refusal, and one the account owns does not', async () => {
+        const adapter = new AwsComputeAdapter(fakeService({
+            listInstances: async () => [],
+            listAmis: async () => [
+                {imageId: 'ami-0000000000000aaaa', name: 'al2023-ami', ownerId: '137112412989', ownerAlias: 'amazon', tags: []},
+                {imageId: 'ami-0000000000000bbbb', name: 'my-image', ownerId: '000000000000', tags: []},
+            ],
+        }))
+
+        const rows = await adapter.list()
+        const refusal = (id: string) => rows.find((row) => row.id === id)?.unavailableActions?.delete
+
+        expect(refusal('ami-0000000000000aaaa')).toContain('published by amazon')
+        expect(refusal('ami-0000000000000bbbb')).toBeUndefined()
+    })
+
     test('get returns null for an AMI that is not listed', async () => {
         const adapter = new AwsComputeAdapter(fakeService())
 
