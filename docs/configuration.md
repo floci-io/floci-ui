@@ -23,9 +23,9 @@ Set in `packages/api/.env` (defaults shown).
 | `FLOCI_DEFAULT_ACCOUNT_ID` | `000000000000` |
 | `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | `us-east-1`, `test`, `test` |
 | `PORT` | `4501` |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:4500` |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:4500,http://127.0.0.1:4500` |
 
-`CORS_ALLOWED_ORIGINS` is a comma separated allow-list. It gates Secrets Manager and KMS encrypt, decrypt, sign, verify, rotate, and cancel-deletion routes. The bodyless key mutation routes also reject untrusted browser origins on the request itself. The console reaches the API same-origin and does not need an allow-list entry.
+`CORS_ALLOWED_ORIGINS` is a comma separated allow-list. It gates Secrets Manager, the KMS encrypt, decrypt, sign, verify, rotate, and cancel-deletion routes, the export route, and the KMS and payment cryptography key routes: the list of the account's keys, the row of a key, and the writes on them (the create, the delete, the tags, the policy, the replication, and the usage). The bodyless key mutation routes also reject untrusted browser origins on the request itself. The console reaches the API same-origin and does not need an allow-list entry.
 
 ## Started by an emulator
 
@@ -46,6 +46,12 @@ a page refresh instead of the console's HTML.
 The standalone console uses root-relative assets, API URLs and frontend routes.
 Proxying only `/_floci/ui*` while another service owns `/` does not add base-path
 support; use a separate console hostname instead of a partial path mapping.
+
+A proxy that ends the TLS forwards the request over plain HTTP, so the console
+sees a different scheme than the browser used. Forward `X-Forwarded-Proto` and
+keep the `Host` header, and the console knows the origin the browser had. A
+proxy that does neither is treated as a separate origin, so the console's own
+address has to be on `CORS_ALLOWED_ORIGINS` for its own writes to be allowed.
 
 Set `FLOCI_ENDPOINT` on the service running the API, using an address reachable
 from that service. For example, on a shared Compose network it is

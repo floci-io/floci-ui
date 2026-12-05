@@ -264,8 +264,11 @@ function UnknownReplication({reason}: {reason: string}) {
 /**
  * The Regions the key holds, as the detail answers them.
  *
- * <p>The detail carries them and the table's row carries none of them, so a key
- * that was not read has no Regions to say.
+ * <p>The API publishes the Regions with every key, the rows of the table
+ * included, so a row carries them too. A replica is the one key the service
+ * answers with its primary Region alone, so it carries none, and the section
+ * tells a replica apart by the kind of the key rather than by the member being
+ * missing.
  */
 function reportedRegions(resource: CloudResource | undefined): string[] | undefined {
   const regions = resource?.metadata.replicationRegions;

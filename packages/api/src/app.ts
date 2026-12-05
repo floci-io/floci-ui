@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { serveStatic } from "hono/bun";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
@@ -42,11 +42,16 @@ export function createApiApp(
   // is served from the same origin (see serveStatic below), so same-origin requests
   // are unaffected; cross-origin callers must be explicitly allow-listed.
   //
+  // The default is the console's own address, in both the forms a browser
+  // reaches it by: the name and the loopback address. The dev server serves
+  // both, so a console opened by the address is the console the operator
+  // asked for.
+  //
   // A single CORS middleware handles both cases: stacking two `cors()` calls
   // would either short-circuit the OPTIONS preflight in the wrong handler or let
   // the later one overwrite `Access-Control-Allow-Origin` on real requests.
   const trustedOrigins = (
-    process.env.CORS_ALLOWED_ORIGINS ?? "http://localhost:4500"
+    process.env.CORS_ALLOWED_ORIGINS ?? "http://localhost:4500,http://127.0.0.1:4500"
   )
     .split(",")
     .map((origin) => origin.trim())
@@ -55,10 +60,13 @@ export function createApiApp(
   app.use("*", async (c, next) => {
     const origin = c.req.header("origin");
     if (
-      c.req.method === "POST" &&
-      isKeyMutationRoute(c.req.path) &&
+      // A delete is a write as well, and a browser asks first for one that is
+      // not a safe method. The preflight of the path is refused by the rule
+      // below, so this is the answer for a client that does not ask.
+      (c.req.method === "POST" || c.req.method === "DELETE") &&
+      isProtectedKeyRoute(c.req.path) &&
       origin &&
-      origin !== new URL(c.req.url).origin &&
+      origin !== browserOrigin(c) &&
       !trustedOrigins.includes(origin)
     ) {
       return c.json({ error: "Forbidden" }, 403);
@@ -136,6 +144,26 @@ export function createBunFetch(app: ReturnType<typeof createApiApp>) {
     app.fetch(request, { server });
 }
 
+/**
+ * The origin the browser reached the console by.
+ *
+ * <p>A reverse proxy that ends the TLS forwards the request over plain HTTP, so
+ * the scheme of the request's own URL is not the scheme the browser used. The
+ * proxy says which scheme it was, and the host is the one the request was
+ * sent to, so the two together are the origin the browser had.
+ *
+ * <p>The host is not taken from a forwarded header: a client may name any
+ * header it likes, and the host of a request is the one it was sent to. The
+ * scheme may be taken from the proxy, because a false scheme only makes the
+ * request look cross-origin and is refused, and never the other way round.
+ */
+function browserOrigin(c: Context): string {
+  const url = new URL(c.req.url);
+  const forwarded = c.req.header("x-forwarded-proto")?.split(",")[0]?.trim();
+  const proto = forwarded || url.protocol.replace(/:$/, "");
+  return `${proto}://${url.host}`;
+}
+
 function isAwsOnlyRoute(path: string): boolean {
   return /^\/api\/(?:eks|ec2|secretsmanager)(?:\/|$)/.test(path);
 }
@@ -151,13 +179,36 @@ function isSensitiveCredentialRoute(path: string): boolean {
     // through it is protected as well and a rename of the action cannot leave
     // the rule behind.
     new RegExp(`^/api/clouds/[^/]+/services/[^/]+/resources/[^/]+/${EXPORT_ACTION}$`).test(path) ||
-    isKeyMutationRoute(path)
+    isProtectedKeyRoute(path)
   );
 }
 
-function isKeyMutationRoute(path: string): boolean {
+/**
+ * The routes that are closed to another origin.
+ *
+ * <p>The rule is by path, so a path here is closed to every method on it: the
+ * write it names and the read of the same row with it. A hostile page should
+ * not drive a key, and it should not learn which keys the account holds.
+ */
+function isProtectedKeyRoute(path: string): boolean {
   return (
     /^\/api\/clouds\/[^/]+\/services\/kms\/resources\/[^/]+\/(?:rotate|cancel-deletion|recover|purge-deleted)$/.test(path) ||
-    /^\/api\/clouds\/[^/]+\/services\/(?:secrets|certificates)\/resources\/[^/]+\/(?:recover|purge-deleted)$/.test(path)
+    /^\/api\/clouds\/[^/]+\/services\/(?:secrets|certificates)\/resources\/[^/]+\/(?:recover|purge-deleted)$/.test(path) ||
+    // A policy says who may use the key, the replication says where it lives
+    // and the usage says whether the key works at all, so all three are
+    // refused when they come from another origin.
+    /^\/api\/clouds\/[^/]+\/services\/paymentcryptography\/resources\/[^/]+\/(?:policy|replication|usage)$/.test(path) ||
+    // The export hands the key's material out, so a request that comes from
+    // another origin is refused as well and not only kept from the page.
+    new RegExp(`^/api/clouds/[^/]+/services/[^/]+/resources/[^/]+/${EXPORT_ACTION}$`).test(path) ||
+    // The keys the account holds, and the row of one of them: the list says
+    // which keys there are, and the delete takes a key away. A hostile page
+    // should not learn which keys the account holds, and it should not drive
+    // one away.
+    /^\/api\/clouds\/[^/]+\/services\/(?:kms|paymentcryptography)\/resources$/.test(path) ||
+    // The row of a key and what is written on it: the delete takes the key
+    // away, the tags are written on it, and the row itself says what the key
+    // is, so all of it is closed from another origin.
+    /^\/api\/clouds\/[^/]+\/services\/(?:kms|paymentcryptography)\/resources\/[^/]+(?:\/tags)?$/.test(path)
   );
 }

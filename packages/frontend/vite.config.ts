@@ -32,7 +32,12 @@ export default defineConfig({
     proxy: {
       "/api": {
         target: process.env.API_TARGET ?? "http://localhost:4501",
-        changeOrigin: true,
+        // The API tells a write of the console's own from a write of another
+        // origin by the host the request was sent to, so the proxy has to
+        // keep the host the browser sent. A console opened by another name,
+        // a remote dev box or the name of the compose service, is refused
+        // every key write when the proxy names itself instead.
+        changeOrigin: false,
       },
     },
   },

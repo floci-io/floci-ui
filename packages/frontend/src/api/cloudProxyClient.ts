@@ -369,15 +369,20 @@ export interface ExportedPaymentCryptographyKey {
   keyCheckValue: string | null;
 }
 
+/** Whether the key may be used, as the request says it. */
+export interface PaymentCryptographyUsageRequest {
+  enabled: boolean;
+}
+
 /** The usage of a payment cryptography key, set. */
 export async function setPaymentCryptographyKeyUsage(
   cloud: CloudProvider,
   service: CloudServiceType,
   id: string,
-  body: Record<string, unknown>,
+  body: PaymentCryptographyUsageRequest,
   signal?: AbortSignal,
 ): Promise<void> {
-  await apiClient.call<unknown, Record<string, unknown>>(
+  await apiClient.call<void, PaymentCryptographyUsageRequest>(
     apiEndpointKeys.clouds.resources.usage,
     requestOptions(cloud, service, { signal, body }),
     { cloud, service, id },
@@ -405,21 +410,30 @@ export async function setPaymentCryptographyKeyReplication(
   body: PaymentCryptographyReplicationRequest,
   signal?: AbortSignal,
 ): Promise<void> {
-  await apiClient.call<unknown, PaymentCryptographyReplicationRequest>(
+  await apiClient.call<void, PaymentCryptographyReplicationRequest>(
     apiEndpointKeys.clouds.resources.replication,
     requestOptions(cloud, service, { signal, body, timeout: REPLICATION_TIMEOUT_MS }),
     { cloud, service, id },
   );
 }
 
+/**
+ * The policy of a key, as the request carries it.
+ *
+ * <p>An empty policy removes the one the key holds.
+ */
+export interface PaymentCryptographyPolicyRequest {
+  policy: string;
+}
+
 export async function setPaymentCryptographyKeyPolicy(
   cloud: CloudProvider,
   service: CloudServiceType,
   id: string,
-  body: Record<string, unknown>,
+  body: PaymentCryptographyPolicyRequest,
   signal?: AbortSignal,
 ): Promise<void> {
-  await apiClient.call<unknown, Record<string, unknown>>(
+  await apiClient.call<void, PaymentCryptographyPolicyRequest>(
     apiEndpointKeys.clouds.resources.policy,
     requestOptions(cloud, service, { signal, body }),
     { cloud, service, id },
