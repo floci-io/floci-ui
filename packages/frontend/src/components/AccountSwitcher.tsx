@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent} from 'react'
+import {useState} from 'react'
 import {useQueryClient} from '@tanstack/react-query'
 import {Check, ChevronDown, UserRound} from 'lucide-react'
 import {
@@ -8,6 +8,7 @@ import {
     useAccountId,
     useAccountRecents,
 } from '@/lib/accountStore'
+import {useListboxPopover} from '@/lib/useListboxPopover'
 
 function formatAccount(id: string): string {
     // 000000000000 -> 0000-0000-0000, matching how AWS groups account ids.
@@ -18,53 +19,11 @@ export function AccountSwitcher() {
     const accountId = useAccountId()
     const recents = useAccountRecents()
     const queryClient = useQueryClient()
-    const [open, setOpen] = useState(false)
     const [draft, setDraft] = useState('')
     const [error, setError] = useState<string | null>(null)
-    const [activeId, setActiveId] = useState(accountId)
-    const containerRef = useRef<HTMLDivElement>(null)
-    const triggerRef = useRef<HTMLButtonElement>(null)
-    const listboxRef = useRef<HTMLDivElement>(null)
-
-    useEffect(() => {
-        if (!open) return
-        const onClick = (event: MouseEvent) => {
-            if (!containerRef.current?.contains(event.target as Node)) setOpen(false)
-        }
-        const onKey = (event: KeyboardEvent) => {
-            if (event.key !== 'Escape') return
-            const hadFocus = containerRef.current?.contains(document.activeElement) ?? false
-            setOpen(false)
-            if (hadFocus) triggerRef.current?.focus()
-        }
-        document.addEventListener('mousedown', onClick)
-        document.addEventListener('keydown', onKey)
-        return () => {
-            document.removeEventListener('mousedown', onClick)
-            document.removeEventListener('keydown', onKey)
-        }
-    }, [open])
-
-    // Opening puts focus on the selected account, the one Tab stop in the list.
-    useEffect(() => {
-        if (!open) return
-        listboxRef.current?.querySelector<HTMLElement>('[role="option"][tabindex="0"]')?.focus()
-    }, [open])
-
-    function onListKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
-        const options = Array.from(listboxRef.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])
-        if (options.length === 0) return
-        const index = Math.max(0, options.findIndex((option) => option.dataset.id === activeId))
-        let next: number | null = null
-        if (event.key === 'ArrowDown') next = Math.min(index + 1, options.length - 1)
-        else if (event.key === 'ArrowUp') next = Math.max(index - 1, 0)
-        else if (event.key === 'Home') next = 0
-        else if (event.key === 'End') next = options.length - 1
-        if (next === null) return
-        event.preventDefault()
-        setActiveId(options[next].dataset.id ?? accountId)
-        options[next].focus()
-    }
+    const {open, toggle, close, containerRef, triggerRef, listboxRef, onListKeyDown, optionProps} = useListboxPopover({
+        initialKey: () => accountId,
+    })
 
     function applyAccount(id: string) {
         if (!setAccountId(id)) {
@@ -73,8 +32,7 @@ export function AccountSwitcher() {
         }
         setDraft('')
         setError(null)
-        setOpen(false)
-        triggerRef.current?.focus()
+        close()
         // Resources are account-scoped, so anything cached under the previous
         // account must not leak into the new view.
         void queryClient.invalidateQueries()
@@ -95,10 +53,7 @@ export function AccountSwitcher() {
                 ref={triggerRef}
                 type="button"
                 className="account-trigger"
-                onClick={() => {
-                    setActiveId(accountId)
-                    setOpen((v) => !v)
-                }}
+                onClick={toggle}
                 title="Switch AWS account"
                 aria-label={`Switch AWS account ${formatAccount(accountId)}`}
                 aria-haspopup="listbox"
@@ -125,13 +80,11 @@ export function AccountSwitcher() {
                         {recents.map((id) => (
                             <button
                                 key={id}
-                                data-id={id}
                                 type="button"
                                 className={`account-option${id === accountId ? ' active' : ''}`}
                                 role="option"
                                 aria-selected={id === accountId}
-                                tabIndex={id === activeId ? 0 : -1}
-                                onFocus={() => setActiveId(id)}
+                                {...optionProps(id)}
                                 onClick={() => applyAccount(id)}
                             >
                                 <span className="account-option-id">{formatAccount(id)}</span>

@@ -78,7 +78,7 @@ describe('AccountSwitcher', () => {
         const user = userEvent.setup()
         renderSwitcher()
         await openSwitcher(user)
-        const target = screen.getAllByRole('option')[1].dataset.id
+        const target = screen.getAllByRole('option')[1].dataset.key
 
         await user.keyboard('{ArrowDown}{Enter}')
 
@@ -92,7 +92,7 @@ describe('AccountSwitcher', () => {
         renderSwitcher()
         await openSwitcher(user)
         const options = screen.getAllByRole('option')
-        const last = options[options.length - 1].dataset.id
+        const last = options[options.length - 1].dataset.key
 
         await user.keyboard('{End} ')
 
