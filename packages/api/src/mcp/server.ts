@@ -8,10 +8,26 @@ import type {CloudProvider, CloudServiceType, ServiceSchema} from '../cloud-spi/
 import {serviceForAccount} from '../cloudProxy'
 import type {CloudProxyService} from '../service/CloudProxyService'
 import {resolveScopedCloud} from '../service/defaultCloud'
+import {mapWithLimit} from '../concurrency'
 import {connectionInfo} from './connectionInfo'
 import {actionsFor, capabilityOf, capabilityUsable, MCP_ACTIONS, type ActionTarget, type McpAction, type McpActionKind} from './actions'
 
 const CLOUDS = ['aws', 'azure', 'gcp', 'oci'] as const satisfies readonly CloudProvider[]
+
+/** find_resources lists this many services at once, and gives each this long. */
+const FIND_CONCURRENCY = 6
+export const FIND_SERVICE_TIMEOUT_MS = 10_000
+/** Above this many matches in one service, the rest are counted, not listed. */
+const FIND_MAX_PER_SERVICE = 25
+
+/** The value, or a rejection once `ms` passes; the call itself is left to finish. */
+function within<T>(promise: Promise<T>, ms: number): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`no answer within ${ms / 1000} s`)), ms)
+    })
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
+}
 
 export interface McpServerOptions {
     /** Resolves the account- and region-scoped dispatcher, as the console's routes do. */
@@ -118,7 +134,7 @@ export function createMcpServer(options: McpServerOptions = {}): McpServer {
         {
             instructions: [
                 'Floci runs local emulators of AWS, Azure, GCP and OCI. These tools reach them through the Floci console\'s adapters.',
-                'Start with floci_status, then list_services for a cloud. To write code, tests or CLI commands against an emulator, call connection_info for its endpoint, identity and variables instead of guessing them.',
+                'Start with floci_status, then list_services for a cloud. To find a resource by name without knowing its service, call find_resources. To write code, tests or CLI commands against an emulator, call connection_info for its endpoint, identity and variables instead of guessing them.',
                 'Before creating or acting on a resource, call describe_service:',
                 'its fields are the create form (name, type, required, options), and its actions are what run_action accepts for that service.',
                 readOnly ? 'This server is read-only: nothing that changes an emulator is offered.' : '',
@@ -259,6 +275,44 @@ export function createMcpServer(options: McpServerOptions = {}): McpServer {
             const declared = new Set(schema.filters.map((f) => f.name))
             const filters = Object.fromEntries(Object.entries(input.filters ?? {}).filter(([k]) => declared.has(k)))
             return proxy.listResources(c, serviceType, {search: input.search, filters})
+        })
+
+    tool('find_resources', 'read', 'Find resources',
+        'Search every available service of one emulator for resources whose name or id contains the text, instead of listing service by service. Answers the matches grouped by service, and the services that failed or did not answer in time.', {
+            cloud,
+            query: z.string().trim().min(1).describe('Text the name or id contains, case ignored.'),
+            services: z.array(z.string()).optional().describe('Search only these service ids.'),
+            ...scoped,
+        },
+        async (input) => {
+            if (!clouds.includes(input.cloud)) throw new NotFoundError('Unknown cloud')
+            const proxy = serviceFor(input.account, input.region)
+            const wanted = input.services ? new Set(input.services) : null
+            const searchable = (await proxy.services(input.cloud))
+                .filter((d) => d.availability === 'available' && (!wanted || wanted.has(d.service)))
+            const needle = input.query.toLowerCase()
+            const searched = await mapWithLimit(searchable, FIND_CONCURRENCY, async (d) => {
+                try {
+                    const listed = await within(proxy.listResources(input.cloud, d.service, {search: input.query}), FIND_SERVICE_TIMEOUT_MS)
+                    // Not every adapter filters on search, so the match is checked here too.
+                    const found = listed.filter((r) => r.name.toLowerCase().includes(needle) || r.id.toLowerCase().includes(needle))
+                    return {service: d.service, displayName: d.displayName, found}
+                } catch (err) {
+                    return {service: d.service, displayName: d.displayName, error: err instanceof Error ? err.message : String(err)}
+                }
+            })
+            return {
+                query: input.query,
+                servicesSearched: searchable.length,
+                matches: searched.flatMap((r) => (r.found && r.found.length > 0 ? [{
+                    service: r.service,
+                    displayName: r.displayName,
+                    resources: r.found.slice(0, FIND_MAX_PER_SERVICE).map(({id, name, type, region}) => ({id, name, type, region})),
+                    ...(r.found.length > FIND_MAX_PER_SERVICE ? {more: r.found.length - FIND_MAX_PER_SERVICE} : {}),
+                }] : [])),
+                failed: searched.flatMap((r) => (r.error ? [{service: r.service, error: r.error}] : [])),
+                ...(wanted ? {notSearched: [...wanted].filter((w) => !searchable.some((d) => d.service === w))} : {}),
+            }
         })
 
     tool('get_resource', 'read', 'Get a resource',

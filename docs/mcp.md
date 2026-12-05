@@ -54,7 +54,7 @@ args = ["run", "-i", "--rm", "--add-host=host.docker.internal:host-gateway", "fl
 To check it, ask the agent to call `floci_status`: it lists each cloud, its endpoint and whether the
 emulator answers.
 
-There are eleven tools, driven by each service's schema, so every service in the console is reachable with
+There are twelve tools, driven by each service's schema, so every service in the console is reachable with
 no per-service tool:
 
 | Tool | Does |
@@ -64,6 +64,7 @@ no per-service tool:
 | `list_services` | The services of one cloud |
 | `describe_service` | A service's create fields, filters, update fields and the `run_action` names it offers now |
 | `list_resources`, `get_resource` | Read resources |
+| `find_resources` | Search every available service of one cloud for a resource by name or id, at most six services at a time and ten seconds each |
 | `create_resource`, `update_resource`, `delete_resource`, `update_tags` | Change resources |
 | `run_action` | A service's own actions: `invoke`, `sendMessage`, `receiveMessages`, `object.upload`, `object.download`, `item.query`, `encrypt`, `start`, ... |
 

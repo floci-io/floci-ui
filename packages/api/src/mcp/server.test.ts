@@ -94,14 +94,14 @@ describe('Floci MCP server', () => {
         const {client} = await connect()
         const names = (await client.listTools()).tools.map((tool) => tool.name)
         expect(names).toEqual([
-            'floci_status', 'connection_info', 'list_services', 'describe_service', 'list_resources', 'get_resource',
+            'floci_status', 'connection_info', 'list_services', 'describe_service', 'list_resources', 'find_resources', 'get_resource',
             'create_resource', 'update_resource', 'delete_resource', 'update_tags', 'run_action',
         ])
 
         const readOnly = await connect({readOnly: true})
         const tools = (await readOnly.client.listTools()).tools
         expect(tools.map((tool) => tool.name)).toEqual([
-            'floci_status', 'connection_info', 'list_services', 'describe_service', 'list_resources', 'get_resource', 'run_action',
+            'floci_status', 'connection_info', 'list_services', 'describe_service', 'list_resources', 'find_resources', 'get_resource', 'run_action',
         ])
         expect(tools.every((tool) => tool.annotations?.readOnlyHint === true)).toBe(true)
     })
@@ -219,6 +219,44 @@ describe('Floci MCP server', () => {
         expect(actionOperation('object.upload')).toBe('Upload object')
         expect(actionOperation('collection.create')).toBe('Create collection')
         expect(actionOperation('invoke')).toBe('Invoke')
+    test('find_resources searches every available service and reports the ones that failed', async () => {
+        const bucketAdapter = {
+            cloud: 'aws',
+            service: 'storage',
+            schema: () => ({...queueSchema, service: 'storage', displayName: 'Buckets'}),
+            // Ignores the search, as some adapters do, so the tool filters too.
+            list: async () => [
+                {...queue('orders-archive'), service: 'storage', type: 'bucket'},
+                {...queue('logs'), service: 'storage', type: 'bucket'},
+            ],
+            get: async () => null,
+        } as unknown as CloudServiceAdapter
+        const brokenAdapter = {
+            cloud: 'aws',
+            service: 'nosql',
+            schema: () => ({...queueSchema, service: 'nosql', displayName: 'Tables'}),
+            list: async () => {
+                throw new Error('runtime down')
+            },
+            get: async () => null,
+        } as unknown as CloudServiceAdapter
+        const registry = new CloudAdapterRegistry([queueAdapter([]), bucketAdapter, brokenAdapter])
+        const service = new CloudProxyService(registry, stubProbes(), null)
+        const {client} = await connect({serviceFor: () => service})
+
+        const found = JSON.parse((await call(client, 'find_resources', {cloud: 'aws', query: 'ORDERS'})).text)
+        expect(found.servicesSearched).toBe(3)
+        const byService = [...found.matches].sort((a: {service: string}, b: {service: string}) => a.service.localeCompare(b.service))
+        expect(byService).toEqual([
+            {service: 'messaging', displayName: expect.any(String), resources: [{id: 'orders', name: 'orders', type: 'queue', region: 'us-east-1'}]},
+            {service: 'storage', displayName: expect.any(String), resources: [{id: 'orders-archive', name: 'orders-archive', type: 'bucket', region: 'us-east-1'}]},
+        ])
+        expect(found.failed).toEqual([{service: 'nosql', error: 'runtime down'}])
+
+        const narrowed = JSON.parse((await call(client, 'find_resources', {cloud: 'aws', query: 'orders', services: ['storage', 'kms']})).text)
+        expect(narrowed.servicesSearched).toBe(1)
+        expect(narrowed.matches.map((m: {service: string}) => m.service)).toEqual(['storage'])
+        expect(narrowed.notSearched).toEqual(['kms'])
     })
 
     test('a server scoped to one cloud offers no other', async () => {
