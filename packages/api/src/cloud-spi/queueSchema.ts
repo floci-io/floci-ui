@@ -5,6 +5,10 @@ const resourceActions: CapabilitySchema<ResourceActionName>[] = [
     {name: 'create', label: 'Create queue', enabled: true, status: 'available', runtimeRequired: true},
     {name: 'delete', label: 'Delete queue', enabled: true, status: 'available', runtimeRequired: true},
     {name: 'inspect', label: 'Inspect queue', enabled: true, status: 'available', runtimeRequired: true},
+    {name: 'sendMessage', label: 'Send Message', enabled: true, status: 'available', runtimeRequired: true},
+    {name: 'receiveMessages', label: 'Receive Messages', enabled: true, status: 'available', runtimeRequired: true},
+    {name: 'deleteMessage', label: 'Delete Message', enabled: true, status: 'available', runtimeRequired: true},
+    {name: 'purgeQueue', label: 'Clear Messages', enabled: true, status: 'available', runtimeRequired: true},
 ]
 
 export function azureQueueSchema(): ServiceSchema {

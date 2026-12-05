@@ -224,3 +224,70 @@ describe('AzureQueueAdapter', () => {
         expect((await (await app.request(`${path}/resources/orders`)).status)).toBe(404)
     })
 })
+
+const messagesXml = (text: string) => `<?xml version="1.0" encoding="utf-8"?>
+<QueueMessagesList>
+  <QueueMessage>
+    <MessageId>5974b586-0df3-4e2d-ad0c-18e3892bfca2</MessageId>
+    <InsertionTime>Fri, 04 Dec 2026 10:00:00 GMT</InsertionTime>
+    <ExpirationTime>Fri, 11 Dec 2026 10:00:00 GMT</ExpirationTime>
+    <PopReceipt>AgAAAAMAAAAAAAAA</PopReceipt>
+    <TimeNextVisible>Fri, 04 Dec 2026 10:00:01 GMT</TimeNextVisible>
+    <DequeueCount>1</DequeueCount>
+    <MessageText>${text}</MessageText>
+  </QueueMessage>
+</QueueMessagesList>`
+
+describe('AzureQueueAdapter messages', () => {
+    test('sends the body as escaped MessageText and answers the message id', async () => {
+        const calls = stubFetch(() => new Response(messagesXml('ignored'), {status: 201}))
+        const sent = await adapter().sendMessage('orders', '<order id="1"> & more')
+
+        expect(sent).toEqual({messageId: '5974b586-0df3-4e2d-ad0c-18e3892bfca2'})
+        expect(calls[0].url).toBe(`${ROOT}/orders/messages`)
+        expect(calls[0].init?.method).toBe('POST')
+        expect(calls[0].init?.body).toBe('<QueueMessage><MessageText>&lt;order id="1"&gt; &amp; more</MessageText></QueueMessage>')
+    })
+
+    test('keeps Windows line endings through a send and a receive', async () => {
+        const calls = stubFetch(() => new Response(messagesXml('ignored'), {status: 201}))
+        await adapter().sendMessage('orders', 'first\r\nsecond')
+        const sentBody = String(calls[0].init?.body)
+        expect(sentBody).toBe('<QueueMessage><MessageText>first&#13;\nsecond</MessageText></QueueMessage>')
+
+        const stored = sentBody.replace(/^.*<MessageText>|<\/MessageText>.*$/g, '')
+        stubFetch(() => new Response(messagesXml(stored), {status: 200}))
+        const [message] = await adapter().receiveMessages('orders', 1)
+        expect(message.body).toBe('first\r\nsecond')
+    })
+
+    test('refuses attributes, which Azure queue messages do not carry', async () => {
+        stubFetch(() => new Response('', {status: 201}))
+        await expect(adapter().sendMessage('orders', 'hi', {kind: 'x'})).rejects.toBeInstanceOf(ValidationError)
+    })
+
+    test('receives for one second, and the handle carries the id and pop receipt', async () => {
+        const calls = stubFetch(() => new Response(messagesXml('hello &amp; bye'), {status: 200}))
+        const [message] = await adapter().receiveMessages('orders', 5)
+
+        expect(calls[0].url).toBe(`${ROOT}/orders/messages?numofmessages=5&visibilitytimeout=1`)
+        expect(message).toEqual({
+            messageId: '5974b586-0df3-4e2d-ad0c-18e3892bfca2',
+            body: 'hello & bye',
+            receiptHandle: '5974b586-0df3-4e2d-ad0c-18e3892bfca2:AgAAAAMAAAAAAAAA',
+            attributes: {DequeueCount: '1', InsertionTime: 'Fri, 04 Dec 2026 10:00:00 GMT', ExpirationTime: 'Fri, 11 Dec 2026 10:00:00 GMT'},
+        })
+    })
+
+    test('deletes with the id and pop receipt from the handle, and clears the queue', async () => {
+        const calls = stubFetch(() => new Response(null, {status: 204}))
+        await adapter().deleteMessage('orders', '5974b586:Ag+A/A==')
+        await adapter().purgeQueue('orders')
+
+        expect(calls.map((c) => `${c.init?.method} ${c.url}`)).toEqual([
+            `DELETE ${ROOT}/orders/messages/5974b586?popreceipt=Ag%2BA%2FA%3D%3D`,
+            `DELETE ${ROOT}/orders/messages`,
+        ])
+        await expect(adapter().deleteMessage('orders', 'no-receipt')).rejects.toBeInstanceOf(ValidationError)
+    })
+})
