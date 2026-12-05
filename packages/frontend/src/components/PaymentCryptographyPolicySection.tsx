@@ -9,6 +9,7 @@ import type {CloudProvider} from "@/types/cloud";
 import type {CloudResource} from "@/types/resource";
 import type {CapabilitySchema, ResourceActionName} from "@/types/schema";
 import {capabilityEnabled} from "@/lib/capabilities";
+import { cloudQueryKeys } from "@/api/queries/cloudQueries";
 
 interface PaymentCryptographyPolicySectionProps {
   cloud: CloudProvider;
@@ -98,17 +99,10 @@ export function PaymentCryptographyPolicySection({
       // does not offer to write again over a policy it has not read, and a
       // draft the user starts in that window is not lost when the read lands.
       await queryClient.invalidateQueries({
-        queryKey: [
-          "cloud-resource",
-          context.accountId,
-          context.region,
-          cloud,
-          variables.target.service,
-          variables.target.id,
-        ],
+        queryKey: cloudQueryKeys.explorerResource(cloud, variables.target.service, context.accountId, context.region, variables.target.id),
       });
       await queryClient.invalidateQueries({
-        queryKey: ["cloud-resources", context.accountId, context.region, cloud, variables.target.service],
+        queryKey: cloudQueryKeys.explorer(cloud, variables.target.service, context.accountId, context.region),
       });
       setEditing(false);
     },
@@ -128,10 +122,10 @@ export function PaymentCryptographyPolicySection({
       // a write that is offered again over a policy that has not been read
       // back would leave the key holding whichever write landed last.
       await queryClient.invalidateQueries({
-        queryKey: ["cloud-resource", context.accountId, context.region, cloud, target.service, target.id],
+        queryKey: cloudQueryKeys.explorerResource(cloud, target.service, context.accountId, context.region, target.id),
       });
       await queryClient.invalidateQueries({
-        queryKey: ["cloud-resources", context.accountId, context.region, cloud, target.service],
+        queryKey: cloudQueryKeys.explorer(cloud, target.service, context.accountId, context.region),
       });
       setEditing(false);
     },

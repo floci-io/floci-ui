@@ -17,7 +17,7 @@ import type {CapabilitySchema, ObjectActionName} from '@/types/schema'
 import {formatBytes, objectIconKind, objectPreviewKind} from '@/lib/format'
 import {useAccountId} from '@/lib/accountStore'
 import {useRegion} from '@/lib/regionStore'
-import {useCloudQueryScope} from '@/api/queries/cloudQueries'
+import {cloudQueryKeys} from '@/api/queries/cloudQueries'
 import {storageObjectsKey, storageObjectWriteKey, storageTargetKey, type StorageTarget} from '@/lib/storageQueryKeys'
 import {ImagePreviewModal} from '@/components/ImagePreviewModal'
 import {ObjectThumbnail} from '@/components/ObjectThumbnail'
@@ -588,8 +588,8 @@ function MoveOrCopyModal({
 
     const accountId = useAccountId()
     const region = useRegion()
-    const scope = useCloudQueryScope(cloud)
-    const resourcesKey = ['cloud-resources', ...scope, cloud, 'storage'] as const
+    // The same key as the explorer's bucket list, so a bucket made here shows there too.
+    const resourcesKey = cloudQueryKeys.explorer(cloud, 'storage', accountId, region)
 
     const resourcesQuery = useQuery({
         queryKey: resourcesKey,
@@ -601,16 +601,11 @@ function MoveOrCopyModal({
             const nameField = cloud === 'azure' ? 'containerName' : 'bucketName'
             return createCloudResource(cloud, 'storage', {[nameField]: newResourceName.trim()})
         },
-        onMutate: () => ({
-            pickerKey: resourcesKey,
-            // The explorer list is keyed ['cloud-resources', account, region, cloud, service, ...].
-            explorerKey: ['cloud-resources', accountId, region, cloud, 'storage'] as const,
-        }),
+        onMutate: () => ({resourcesKey}),
         onSuccess: (created, _vars, keys) => {
             setDestResourceId(created.id)
             setNewResourceName('')
-            void qc.invalidateQueries({queryKey: keys.pickerKey})
-            void qc.invalidateQueries({queryKey: keys.explorerKey})
+            void qc.invalidateQueries({queryKey: keys.resourcesKey})
         },
     })
 

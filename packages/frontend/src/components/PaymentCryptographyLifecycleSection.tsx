@@ -7,6 +7,7 @@ import {getRegion} from "@/lib/regionStore";
 import type {CloudProvider} from "@/types/cloud";
 import type {CloudResource} from "@/types/resource";
 import type {CapabilitySchema, ResourceActionName} from "@/types/schema";
+import { cloudQueryKeys } from "@/api/queries/cloudQueries";
 
 interface PaymentCryptographyLifecycleSectionProps {
   cloud: CloudProvider;
@@ -98,10 +99,10 @@ function KeyUsage({
       setPaymentCryptographyKeyUsage(cloud, resource.service, resource.id, { enabled: next }),
     onSuccess: () => {
       void queryClient.invalidateQueries({
-        queryKey: ["cloud-resource", accountId, region, cloud, resource.service, resource.id],
+        queryKey: cloudQueryKeys.explorerResource(cloud, resource.service, accountId, region, resource.id),
       });
       void queryClient.invalidateQueries({
-        queryKey: ["cloud-resources", accountId, region, cloud, resource.service],
+        queryKey: cloudQueryKeys.explorer(cloud, resource.service, accountId, region),
       });
     },
   });

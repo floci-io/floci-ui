@@ -1,3 +1,4 @@
+import {cloudQueryScope} from '@/api/queries/cloudQueries'
 import type {CloudProvider} from '@/types/cloud'
 
 /** The account, region, cloud and bucket a storage request was made for, captured when it was made. */
@@ -10,13 +11,13 @@ export interface StorageTarget {
 }
 
 /**
- * Query key for a bucket's object listing. Bucket names repeat across accounts,
- * so the account is part of the key, with the region next to it as in every
- * other key. Without a prefix it matches every listing
+ * Query key for a bucket's object listing. AWS bucket names repeat across accounts,
+ * so an AWS key carries the account and region, as every other AWS key does;
+ * other clouds' buckets are cached once. Without a prefix it matches every listing
  * of the bucket, which is what an invalidation wants.
  */
 export function storageObjectsKey(target: StorageTarget, prefix?: string): unknown[] {
-    const key: unknown[] = ['storage-objects', target.accountId, target.region, target.cloud, target.bucketId]
+    const key: unknown[] = ['storage-objects', ...cloudQueryScope(target.cloud, target.accountId, target.region), target.cloud, target.bucketId]
     return prefix === undefined ? key : [...key, prefix]
 }
 

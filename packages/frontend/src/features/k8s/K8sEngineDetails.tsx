@@ -9,7 +9,7 @@ import {
     listKubernetesFargateProfiles,
     listKubernetesNodegroups,
 } from '@/api/cloudProxyClient'
-import {cloudQueryKeys, useCloudQueryScope} from '@/api/queries/cloudQueries'
+import {cloudQueryKeys, isExplorerListKey, useCloudQueryScope} from '@/api/queries/cloudQueries'
 import {
     type CreateKubernetesFargateProfileInput,
     type CreateKubernetesNodegroupInput,
@@ -344,9 +344,6 @@ function errorMessage(error: unknown) {
 
 function invalidateK8sQueries(queryClient: ReturnType<typeof useQueryClient>, cloud: CloudProvider, clusterName: string) {
     void queryClient.invalidateQueries({queryKey: ['k8s', cloud, clusterName]})
-    // The explorer list is keyed ['cloud-resources', account, region, cloud, service, ...].
-    void queryClient.invalidateQueries({
-        predicate: ({queryKey}) => queryKey[0] === 'cloud-resources' && queryKey[3] === cloud && queryKey[4] === 'k8s',
-    })
+    void queryClient.invalidateQueries({predicate: ({queryKey}) => isExplorerListKey(queryKey, cloud, 'k8s')})
     void queryClient.invalidateQueries({queryKey: cloudQueryKeys.resources(cloud, 'k8s')})
 }

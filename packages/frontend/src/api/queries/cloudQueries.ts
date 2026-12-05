@@ -23,7 +23,22 @@ export type CloudQueryScope = readonly [] | readonly [accountId: string, region:
 export function useCloudQueryScope(cloud: CloudProvider | undefined): CloudQueryScope {
     const accountId = useAccountId()
     const region = useRegion()
-    return useMemo(() => (cloud === 'aws' ? [accountId, region] : []), [cloud, accountId, region])
+    return useMemo(() => cloudQueryScope(cloud, accountId, region), [cloud, accountId, region])
+}
+
+/** The scope a cloud's data is cached under, for an account and region captured earlier. */
+export function cloudQueryScope(cloud: CloudProvider | undefined, accountId: string, region: string | null): CloudQueryScope {
+    return cloud === 'aws' ? [accountId, region] : []
+}
+
+/**
+ * Whether a query key is a Cloud Explorer list of this cloud's service, in any
+ * account and region: the scope comes before the cloud, so a prefix cannot say it.
+ */
+export function isExplorerListKey(queryKey: readonly unknown[], cloud: CloudProvider, service: CloudServiceType): boolean {
+    if (queryKey[0] !== 'cloud-resources') return false
+    const offset = cloud === 'aws' ? 3 : 1
+    return queryKey[offset] === cloud && queryKey[offset + 1] === service
 }
 
 /**
@@ -41,6 +56,15 @@ export const cloudQueryKeys = {
         ['cloud-service-status', cloud, service] as const,
     resources: (cloud: CloudProvider, service: CloudServiceType, scope: CloudQueryScope = []) =>
         ['cloud-console-resources', cloud, service, ...scope] as const,
+    /**
+     * A Cloud Explorer list. The list query appends its search and filters, so this
+     * key, used to invalidate, matches every search of the service.
+     */
+    explorer: (cloud: CloudProvider, service: CloudServiceType, accountId: string, region: string | null) =>
+        ['cloud-resources', ...cloudQueryScope(cloud, accountId, region), cloud, service] as const,
+    /** One resource's detail; without an id, every resource of the service. */
+    explorerResource: (cloud: CloudProvider, service: CloudServiceType, accountId: string, region: string | null, id?: string) =>
+        ['cloud-resource', ...cloudQueryScope(cloud, accountId, region), cloud, service, ...(id === undefined ? [] : [id])] as const,
 }
 
 export function useCloudsQuery() {

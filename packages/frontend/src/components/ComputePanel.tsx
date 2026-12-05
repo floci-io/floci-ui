@@ -45,6 +45,7 @@ import { useAccountId } from '@/lib/accountStore'
 import { useRegion } from '@/lib/regionStore'
 import { ModalOverlay } from './ModalOverlay'
 import {DateTime} from '@/components/DateTime'
+import {cloudQueryKeys} from '@/api/queries/cloudQueries'
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 
@@ -717,7 +718,7 @@ export function LaunchInstanceForm({
     const createMut = useMutation({
         mutationFn: (values: Record<string, unknown>) => createCloudResource(cloud, 'compute', values),
         onSuccess: (created) => {
-            void qc.invalidateQueries({ queryKey: ['cloud-resources', accountId, region, cloud, 'compute'] })
+            void qc.invalidateQueries({ queryKey: cloudQueryKeys.explorer(cloud, 'compute', accountId, region) })
             onSuccess(created)
         },
     })
