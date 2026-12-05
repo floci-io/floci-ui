@@ -336,6 +336,9 @@ export function ResourceInspector({
                 ))}
               </div>
             )}
+            {!canEditTags && resource?.unavailableActions?.updateTags && (
+              <p className="muted compact-text">{resource.unavailableActions.updateTags}</p>
+            )}
             {canEditTags && resource && (
               <ResourceTagsEditor
                 key={resource.id}

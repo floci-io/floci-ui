@@ -121,3 +121,29 @@ describe("ResourceTable empty state", () => {
     expect(screen.getByText("The connected runtime did not return any Buckets resources.")).toBeInTheDocument();
   });
 });
+
+describe("ResourceTable a resource that refuses delete", () => {
+  it("says the adapter's reason on its disabled checkbox", () => {
+    const managed: CloudResource = {
+      ...resource("aws/s3"),
+      unavailableActions: { delete: "An AWS managed key cannot be scheduled for deletion." },
+    };
+
+    render(
+      <ResourceTable
+        schema={schema}
+        resources={[managed, resource("ux-logs")]}
+        onSelect={vi.fn()}
+        onDelete={vi.fn()}
+        isDeleteMulti
+        selectedItems={[]}
+        onToggleSelect={vi.fn()}
+        canDeleteResource={(r) => r.unavailableActions?.delete === undefined}
+      />,
+    );
+
+    const boxes = screen.getAllByRole("checkbox").filter((box) => (box as HTMLInputElement).disabled);
+    expect(boxes).toHaveLength(1);
+    expect(boxes[0]).toHaveAttribute("title", "An AWS managed key cannot be scheduled for deletion.");
+  });
+});

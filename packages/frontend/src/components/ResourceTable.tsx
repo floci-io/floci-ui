@@ -108,7 +108,7 @@ export function ResourceTable({
                       aria-label={`Select ${displayNameOf(resource)}`}
                       checked={canDeleteRow && (selectedItems?.some((item) => item.id === resource.id) ?? false)}
                       disabled={!canDeleteRow}
-                      title={canDeleteRow ? undefined : `${displayNameOf(resource)} cannot be deleted`}
+                      title={canDeleteRow ? undefined : resource.unavailableActions?.delete ?? `${displayNameOf(resource)} cannot be deleted`}
                       onChange={() => {
                         onToggleSelect?.(resource);
                       }}
