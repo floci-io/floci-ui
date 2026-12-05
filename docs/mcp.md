@@ -24,6 +24,10 @@ With Podman, the same command with `podman run`.
 
     claude mcp add --transport http floci http://localhost:4500/api/mcp
 
+What an agent changes this way is recorded in the console's activity feed, with `AI agent (MCP)` as its
+source and `/api/mcp` as its path, so a search for `mcp` on the Activity page finds it. Reads are not
+recorded, as for the console itself. The standalone `floci-mcp` keeps no feed.
+
 Other clients take the same command in their MCP configuration. Cursor (`.cursor/mcp.json`), Claude
 Desktop (`claude_desktop_config.json`), Windsurf and Kiro use this shape (or `"command": "npx"`,
 `"args": ["-y", "@floci/mcp"]`):
