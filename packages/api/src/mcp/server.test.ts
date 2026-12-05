@@ -304,6 +304,28 @@ describe('Floci MCP server', () => {
         expect(found.matches.flatMap((m: {resources: Array<{id: string}>}) => m.resources.map((r) => r.id))).toEqual(['old-orders-query'])
     })
 
+    test('find_resources frees a service\'s slot only once both of its listings have settled', async () => {
+        let slowSettled = false
+        const failingAdapter = {
+            cloud: 'aws',
+            service: 'analytics',
+            schema: () => ({...queueSchema, service: 'analytics', displayName: 'Queries'}),
+            list: async (query?: {search?: string}) => {
+                if (query?.search) throw new Error('search refused')
+                await new Promise((r) => setTimeout(r, 50))
+                slowSettled = true
+                return []
+            },
+            get: async () => null,
+        } as unknown as CloudServiceAdapter
+        const service = new CloudProxyService(new CloudAdapterRegistry([failingAdapter]), stubProbes(), null)
+        const {client} = await connect({serviceFor: () => service})
+
+        const found = JSON.parse((await call(client, 'find_resources', {cloud: 'aws', query: 'x', services: ['analytics']})).text)
+        expect(found.failed).toEqual([{service: 'analytics', error: 'search refused'}])
+        expect(slowSettled).toBe(true)
+    })
+
     test('boundedMap answers a silent item late, keeps its slot until it settles, and never starts past the deadline', async () => {
         let running = 0
         let peak = 0
