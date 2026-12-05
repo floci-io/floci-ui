@@ -9,7 +9,7 @@ import {serviceForAccount} from '../cloudProxy'
 import type {CloudProxyService} from '../service/CloudProxyService'
 import {resolveScopedCloud} from '../service/defaultCloud'
 import {connectionInfo} from './connectionInfo'
-import {actionsFor, capabilityOf, capabilityUsable, MCP_ACTIONS, type ActionTarget, type McpAction, type McpActionKind} from './actions'
+import {actionOffered, actionsFor, capabilityOf, MCP_ACTIONS, type ActionTarget, type McpAction, type McpActionKind} from './actions'
 
 const CLOUDS = ['aws', 'azure', 'gcp', 'oci'] as const satisfies readonly CloudProvider[]
 
@@ -289,7 +289,7 @@ export function createMcpServer(options: McpServerOptions = {}): McpServer {
                 updateFields: schema.updateFields,
                 filters: schema.filters,
                 capabilities: schema.capabilities,
-                runActions: actionsFor(schema, readOnly).map((name) => ({
+                runActions: actionsFor(schema, readOnly, (method) => proxy.supports(c, serviceType, method)).map((name) => ({
                     name,
                     kind: MCP_ACTIONS.get(name)!.kind,
                     description: MCP_ACTIONS.get(name)!.description,
@@ -456,9 +456,9 @@ export function createMcpServer(options: McpServerOptions = {}): McpServer {
             const entry = MCP_ACTIONS.get(args.action)
             if (!entry) throw new ValidationError(`Unknown action "${args.action}"; describe_service lists the actions of ${c}/${serviceType}`)
             if (readOnly && entry.kind !== 'read') throw new NotSupportedError(`${args.action} changes the emulator, and this server is read-only`)
-            const capability = capabilityOf(requireSchema(proxy, c, serviceType), entry)
-            if (!capabilityUsable(capability)) {
-                throw new NotSupportedError(capability?.reason ?? `${c}/${serviceType} does not offer ${args.action}`)
+            const schema = requireSchema(proxy, c, serviceType)
+            if (!actionOffered(schema, entry, (method) => proxy.supports(c, serviceType, method))) {
+                throw new NotSupportedError(capabilityOf(schema, entry)?.reason ?? `${c}/${serviceType} does not offer ${args.action}`)
             }
             const parsed = entry.input.safeParse(args.input ?? {})
             if (!parsed.success) throw new ValidationError(z.prettifyError(parsed.error))

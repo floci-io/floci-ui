@@ -450,6 +450,9 @@ export interface SqlQueryResult {
 }
 
 /** Mirrors the real StartQuery contract: epoch seconds, inclusive range. */
+/** The most log groups one Logs Insights query may span. */
+export const MAX_QUERY_LOG_GROUPS = 50
+
 export interface LogsInsightsQueryInput {
     queryString: string
     startTime: number

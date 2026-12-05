@@ -949,6 +949,11 @@ export class CloudProxyService {
         await adapter.deleteLambdaTrigger(functionName, triggerId, options)
     }
 
+    /** Whether the service's adapter has this optional verb, for callers that offer it only then. */
+    supports(cloud: CloudProvider, service: CloudServiceType, method: keyof CloudServiceAdapter): boolean {
+        return typeof this.registry.get(cloud, service)?.[method] === 'function'
+    }
+
     private requireAdapter(cloud: CloudProvider, service: CloudServiceType) {
         const adapter = this.registry.get(cloud, service)
         if (!adapter) throw new NotSupportedError(`No adapter registered for ${cloud}/${service}`)

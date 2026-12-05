@@ -401,6 +401,61 @@ describe('run_action table', () => {
     })
 })
 
+describe('run_action adapter actions', () => {
+    const logsAdapter = (calls: unknown[]) => ({
+        cloud: 'aws',
+        service: 'logs',
+        schema: () => ({...queueSchema, service: 'logs', displayName: 'Logs', capabilities: {}}),
+        list: async () => [],
+        get: async () => null,
+        queryLogs: async (groups: string | string[], input: unknown) => {
+            calls.push({groups, input})
+            return {status: 'Complete', results: []}
+        },
+    } as unknown as CloudServiceAdapter)
+
+    test('are offered when the service\'s adapter has the verb, as the console\'s panels are', () => {
+        const registry = createCloudAdapterRegistry()
+        const service = new CloudProxyService(registry, stubProbes(), null)
+        const offered = (cloud: CloudProvider, svc: 'logs' | 'serverless' | 'database' | 'dsql' | 'messaging', readOnly = false) =>
+            actionsFor(registry.get(cloud, svc)!.schema(), readOnly, (method) => service.supports(cloud, svc, method))
+
+        expect(offered('aws', 'logs')).toContain('queryLogs')
+        expect(offered('aws', 'serverless')).toEqual(expect.arrayContaining(['listTriggers', 'createTrigger', 'deleteTrigger']))
+        expect(offered('azure', 'database')).toEqual(expect.arrayContaining(['listSqlDatabases', 'listSqlTables', 'querySql']))
+        expect(offered('aws', 'dsql')).toEqual(expect.arrayContaining(['listSqlDatabases', 'listSqlTables', 'querySql']))
+        // The RDS adapter has no SQL verbs, so its instances offer none.
+        expect(offered('aws', 'database')).not.toContain('querySql')
+        expect(offered('aws', 'messaging')).not.toContain('queryLogs')
+        // SQL can change data and a trigger changes the function, so a read-only server keeps to the reads.
+        expect(offered('azure', 'database', true)).toEqual(expect.arrayContaining(['listSqlDatabases', 'listSqlTables']))
+        expect(offered('azure', 'database', true)).not.toContain('querySql')
+        expect(offered('aws', 'serverless', true)).toEqual(expect.arrayContaining(['listTriggers']))
+        expect(offered('aws', 'serverless', true)).not.toContain('createTrigger')
+    })
+
+    test('queryLogs queries this group and the others named, over the last hour by default', async () => {
+        const calls: Array<{groups: string | string[]; input: {startTime: number; endTime: number; queryString: string; limit?: number}}> = []
+        const service = new CloudProxyService(new CloudAdapterRegistry([logsAdapter(calls)]), stubProbes(), null)
+        const {client} = await connect({serviceFor: () => service})
+
+        const described = JSON.parse((await call(client, 'describe_service', {cloud: 'aws', service: 'logs'})).text)
+        expect(described.runActions.map((a: {name: string}) => a.name)).toEqual(['queryLogs'])
+
+        await call(client, 'run_action', {cloud: 'aws', service: 'logs', id: '/aws/lambda/a', action: 'queryLogs', input: {queryString: 'fields @message'}})
+        await call(client, 'run_action', {
+            cloud: 'aws', service: 'logs', id: '/aws/lambda/a', action: 'queryLogs',
+            input: {queryString: 'fields @message', startTime: 10, endTime: 20, logGroupNames: ['/aws/lambda/b', '/aws/lambda/a']},
+        })
+        expect(calls[0].groups).toBe('/aws/lambda/a')
+        expect(calls[0].input.endTime - calls[0].input.startTime).toBe(3600)
+        expect(calls[1]).toEqual({groups: ['/aws/lambda/a', '/aws/lambda/b'], input: {queryString: 'fields @message', startTime: 10, endTime: 20, limit: undefined}})
+
+        const refused = await call(client, 'run_action', {cloud: 'aws', service: 'messaging', id: 'orders', action: 'queryLogs', input: {queryString: 'x'}})
+        expect(refused.isError).toBe(true)
+    })
+})
+
 describe('run_action inputs', () => {
     const target = (serviceType: string) => ({service: null as never, cloud: 'aws' as const, serviceType: serviceType as never, id: 't'})
 
