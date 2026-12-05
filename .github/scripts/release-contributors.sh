@@ -46,9 +46,31 @@ while read -r number; do
     add "$author"
 done < <(git log --format='%s' "$range" | grep -v '^chore(main): release ' | grep -oE '\(#[0-9]+\)$' | tr -d '(#)' | sort -un)
 
+# A co-author's address does not say whether the account is a Bot (Copilot commits with a
+# noreply address and no [bot] suffix), so each login is looked up as a PR author's type is.
+# A login with no account behind it is not credited; any other failed lookup stops the script.
+coauthor_type() {
+    local attempt out
+    for attempt in 1 2 3; do
+        if out="$(gh api "users/$1" --jq .type 2>&1)"; then
+            printf '%s\n' "$out"
+            return 0
+        fi
+        if [[ "$out" == *"HTTP 404"* ]]; then
+            return 0
+        fi
+        sleep $((attempt * 5))
+    done
+    echo "Could not read the account of co-author $1; release notes left as they are." >&2
+    return 1
+}
+
 # Co-authors with a GitHub noreply address name their login in it, in either form:
 # <id>+<login>@users.noreply.github.com or the older <login>@users.noreply.github.com.
 while read -r login; do
+    [[ -z "$login" ]] && continue
+    type="$(coauthor_type "$login")" || exit 1
+    [[ -z "$type" || "$type" == "Bot" ]] && continue
     add "$login"
 done < <(git log --format='%(trailers:key=Co-authored-by,valueonly)' "$range" \
     | grep -oE '<([0-9]+\+)?[A-Za-z0-9-]+@users\.noreply\.github\.com>' | sed -E 's/^<([0-9]+\+)?//; s/@.*//' | sort -u)
