@@ -1281,11 +1281,13 @@ export function DynamicResourceView({
           }}
         />
       )}
-      {service === "messaging" && (cloud === "aws" || cloud === "oci") && (
+      {capabilityFor(resourceCapabilities, "sendMessage") !== undefined && (
         <SqsMessagingPanel
           cloud={cloud}
+          service={service}
           resource={activeSelected}
           runtimeReachable={canUseRuntime}
+          canPurge={capabilityFor(resourceCapabilities, "purgeQueue") !== undefined}
           onMessagesChanged={() => {
             void qc.invalidateQueries({queryKey: cloudQueryKeys.explorer(cloud, service, accountId, region)});
             if (activeSelected) {
