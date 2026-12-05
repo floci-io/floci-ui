@@ -453,7 +453,7 @@ describe("DynamicResourceView GCP compute", () => {
     vi.mocked(getServiceSchema).mockResolvedValue(gcpSchema);
     vi.mocked(listCloudResources).mockResolvedValue([
       { ...summary, id: "z/vm1", name: "vm1", cloud: "gcp", service: "compute", type: "instance" },
-      { ...summary, id: "disk:z/d1", name: "d1", cloud: "gcp", service: "compute", type: "disk" },
+      { ...summary, id: "disk:z/d1", name: "d1", cloud: "gcp", service: "compute", type: "disk", unavailableActions: { delete: "Disks are read-only." } },
     ]);
   });
 
@@ -662,9 +662,9 @@ describe("DynamicResourceView AWS Athena", () => {
     vi.mocked(listCloudResources).mockImplementation(async (_cloud, service) =>
       service === "analytics"
         ? [
-            { ...summary, id: "workgroup:primary", name: "primary", service: "analytics", type: "athena-workgroup" },
+            { ...summary, id: "workgroup:primary", name: "primary", service: "analytics", type: "athena-workgroup", unavailableActions: { delete: "The primary workgroup cannot be deleted." } },
             { ...summary, id: "workgroup:etl", name: "etl", service: "analytics", type: "athena-workgroup" },
-            { ...summary, id: "query:q1", name: "SELECT 1", service: "analytics", type: "athena-query" },
+            { ...summary, id: "query:q1", name: "SELECT 1", service: "analytics", type: "athena-query", unavailableActions: { delete: "Queries are history." } },
           ]
         : [storageBucket("logs")],
     );
@@ -716,7 +716,7 @@ describe("DynamicResourceView AWS CodeBuild", () => {
     });
     vi.mocked(listCloudResources).mockResolvedValue([
       { ...summary, id: "project:web", name: "web", service: "cicd", type: "project" },
-      { ...summary, id: "build:web:1", name: "web:1", service: "cicd", type: "build" },
+      { ...summary, id: "build:web:1", name: "web:1", service: "cicd", type: "build", unavailableActions: { delete: "Builds cannot be deleted." } },
     ]);
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -756,8 +756,8 @@ describe("DynamicResourceView AWS KMS", () => {
     });
     vi.mocked(listCloudResources).mockResolvedValue([
       { ...summary, id: "customer-key", name: "customer-key", service: "kms", type: "key", metadata: { keyManager: "CUSTOMER" } },
-      { ...summary, id: "aws-key", name: "aws-key", service: "kms", type: "key", metadata: { keyManager: "AWS" } },
-      { ...summary, id: "pending-key", name: "pending-key", service: "kms", type: "key", status: "PendingDeletion", metadata: { keyManager: "CUSTOMER" } },
+      { ...summary, id: "aws-key", name: "aws-key", service: "kms", type: "key", unavailableActions: { delete: "An AWS managed key cannot be scheduled for deletion.", updateTags: "An AWS managed key cannot be tagged." }, metadata: { keyManager: "AWS" } },
+      { ...summary, id: "pending-key", name: "pending-key", service: "kms", type: "key", status: "PendingDeletion", unavailableActions: { delete: "The key is already scheduled for deletion.", updateTags: "The key is pending deletion." }, metadata: { keyManager: "CUSTOMER" } },
     ]);
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -783,8 +783,8 @@ describe("DynamicResourceView AWS KMS", () => {
   it("offers the tag editor on customer managed keys only, and none pending deletion, since KMS refuses to tag either", async () => {
     const user = userEvent.setup();
     const customerKey: CloudResource = { ...summary, id: "customer-key", name: "customer-key", service: "kms", type: "key", metadata: { keyManager: "CUSTOMER" } };
-    const awsKey: CloudResource = { ...summary, id: "aws-key", name: "aws-key", service: "kms", type: "key", metadata: { keyManager: "AWS" } };
-    const pendingKey: CloudResource = { ...summary, id: "pending-key", name: "pending-key", service: "kms", type: "key", status: "PendingDeletion", metadata: { keyManager: "CUSTOMER" } };
+    const awsKey: CloudResource = { ...summary, id: "aws-key", name: "aws-key", service: "kms", type: "key", unavailableActions: { delete: "An AWS managed key cannot be scheduled for deletion.", updateTags: "An AWS managed key cannot be tagged." }, metadata: { keyManager: "AWS" } };
+    const pendingKey: CloudResource = { ...summary, id: "pending-key", name: "pending-key", service: "kms", type: "key", status: "PendingDeletion", unavailableActions: { delete: "The key is already scheduled for deletion.", updateTags: "The key is pending deletion." }, metadata: { keyManager: "CUSTOMER" } };
     const keys = [customerKey, awsKey, pendingKey];
     vi.mocked(getServiceSchema).mockResolvedValue({
       cloud: "aws",
@@ -1914,7 +1914,7 @@ describe("DynamicResourceView the certificate of a payment key", () => {
 });
 
 describe("DynamicResourceView empty list", () => {
-  function renderEmpty(cloud: "aws" | "azure", service: "messaging" | "storage" | "email", displayName: string, status: CloudStatus) {
+  function renderEmpty(cloud: "aws" | "azure", service: "messaging" | "storage" | "email", displayName: string, status: CloudStatus, global = false) {
     vi.mocked(getServiceSchema).mockResolvedValue({
       cloud,
       service,
@@ -1932,6 +1932,7 @@ describe("DynamicResourceView empty list", () => {
           cloud={cloud}
           service={service}
           serviceAvailability="available"
+          serviceGlobal={global}
           cloudStatus={status}
           onOpenInfo={vi.fn()}
         />
@@ -1963,14 +1964,14 @@ describe("DynamicResourceView empty list", () => {
 
   it("names no region for the shared SES inbox", async () => {
     setRegion("eu-west-3");
-    renderEmpty("aws", "email", "Amazon SES", { ...cloudStatus, region: "eu-west-3" });
+    renderEmpty("aws", "email", "Amazon SES", { ...cloudStatus, region: "eu-west-3" }, true);
 
     expect(await screen.findByRole("heading", { name: "No Amazon SES found." })).toBeInTheDocument();
   });
 
   it("names no region for a global AWS service", async () => {
     setRegion("eu-west-3");
-    renderEmpty("aws", "storage", "Amazon S3", { ...cloudStatus, region: "eu-west-3" });
+    renderEmpty("aws", "storage", "Amazon S3", { ...cloudStatus, region: "eu-west-3" }, true);
 
     expect(await screen.findByRole("heading", { name: "No Amazon S3 found." })).toBeInTheDocument();
     expect(screen.getByText("The connected runtime did not return any Amazon S3 resources.")).toBeInTheDocument();

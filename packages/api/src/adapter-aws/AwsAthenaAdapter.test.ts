@@ -296,6 +296,15 @@ describe('AwsAthenaAdapter', () => {
         await expect(createAdapter().delete('query:a')).rejects.toBeInstanceOf(NotSupportedError)
     })
 
+    test('refuses to delete the primary workgroup, and its row and every query say so', async () => {
+        await expect(createAdapter().delete('workgroup:primary')).rejects.toBeInstanceOf(ValidationError)
+        const rows = await createAdapter(runtime()).list()
+        const refusal = (id: string) => rows.find((row) => row.id === id)?.unavailableActions?.delete
+        expect(refusal('workgroup:primary')).toBe('The primary workgroup cannot be deleted.')
+        expect(refusal('workgroup:etl')).toBeUndefined()
+        expect(refusal('query:a')).toBe('Only workgroups can be deleted: queries are history.')
+    })
+
     test('probes health with a one item workgroup list', async () => {
         const inputs: unknown[] = []
         await createAdapter(async (command) => {

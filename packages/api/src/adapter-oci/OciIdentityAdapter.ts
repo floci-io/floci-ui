@@ -288,6 +288,7 @@ export class OciIdentityAdapter implements CloudServiceAdapter {
             region: item.regionName ?? null,
             createdAt: null,
             status: item.status ?? null,
+            unavailableActions: {delete: 'A region subscription cannot be removed: OCI has no operation for it.'},
             metadata: compact({
                 provider: 'oci',
                 kind: OCI_IDENTITY_KIND_SINGULAR.regionSubscriptions,

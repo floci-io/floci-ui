@@ -166,6 +166,7 @@ export class CloudProxyService {
                 iconKey: entry.iconKey,
                 group: entry.group,
                 order: entry.order,
+                ...(entry.globalIn?.includes(cloud) ? {global: true} : {}),
             }
         }))
     }

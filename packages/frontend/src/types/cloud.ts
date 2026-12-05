@@ -62,6 +62,8 @@ export interface CloudServiceDescriptor {
     iconKey: string
     group: ServiceGroup
     order: number
+    /** Its resources belong to no region on this cloud, so the region picked does not narrow its list. */
+    global?: boolean
 }
 
 export type RuntimeReachability = 'reachable' | 'unavailable' | 'coming_soon'

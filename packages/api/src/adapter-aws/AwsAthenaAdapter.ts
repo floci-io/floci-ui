@@ -102,6 +102,7 @@ export class AwsAthenaAdapter implements CloudServiceAdapter {
         if (!id.startsWith(WORKGROUP_PREFIX)) {
             throw new NotSupportedError('Only workgroups can be deleted: queries are history.')
         }
+        if (id === `${WORKGROUP_PREFIX}primary`) throw new ValidationError('The primary workgroup cannot be deleted.')
         await this.athena.send(new DeleteWorkGroupCommand({WorkGroup: id.slice(WORKGROUP_PREFIX.length)}))
     }
 
@@ -180,6 +181,7 @@ function workGroupResource(workGroup: WorkGroup | WorkGroupSummary, includeDetai
         region: null,
         createdAt: workGroup.CreationTime?.toISOString() ?? null,
         status: workGroup.State ?? null,
+        ...(name === 'primary' ? {unavailableActions: {delete: 'The primary workgroup cannot be deleted.'}} : {}),
         metadata: {
             provider: 'aws',
             description: workGroup.Description,
@@ -209,6 +211,7 @@ function queryResource(execution: QueryExecution, includeDetails = false): Cloud
         region: null,
         createdAt: status?.SubmissionDateTime?.toISOString() ?? null,
         status: status?.State ?? null,
+        unavailableActions: {delete: 'Only workgroups can be deleted: queries are history.'},
         metadata: {
             provider: 'aws',
             queryExecutionId: id,

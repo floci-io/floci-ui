@@ -188,6 +188,7 @@ function buildResource(build: Build): CloudResource {
         region: regionFromArn(build.arn),
         createdAt: build.startTime?.toISOString() ?? null,
         status: build.buildStatus ?? null,
+        unavailableActions: {delete: 'CodeBuild builds cannot be deleted.'},
         metadata: {
             provider: 'aws',
             arn: build.arn,
