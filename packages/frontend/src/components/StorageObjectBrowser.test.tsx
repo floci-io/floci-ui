@@ -266,6 +266,140 @@ describe('StorageObjectBrowser storage cache', () => {
         expect(screen.getByTitle('Delete a.txt')).toHaveFocus()
     })
 
+    // The listing drops an object once its delete has run, as the runtime's does.
+    function liveListing(...keys: string[]) {
+        let current = [...keys]
+        vi.mocked(listStorageObjects).mockImplementation(async () => listing(...current))
+        vi.mocked(deleteStorageObject).mockImplementation(async (_target, _cloud, _bucket, key) => {
+            current = current.filter((k) => k !== key)
+        })
+        return {add: (key: string) => { current = [...current, key].sort() }}
+    }
+
+    test('after a confirmed delete, focus moves to the next object\'s Delete once the row is gone', async () => {
+        const user = userEvent.setup()
+        liveListing('a.txt', 'b.txt')
+        renderBrowser()
+        await screen.findByText('a.txt')
+
+        screen.getByTitle('Delete a.txt').focus()
+        await user.keyboard('{Enter}')
+        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        await waitFor(() => expect(screen.queryByText('a.txt')).not.toBeInTheDocument())
+        expect(screen.getByTitle('Delete b.txt')).toHaveFocus()
+    })
+
+    test('after deleting the last object in the list, focus moves to the previous one\'s Delete', async () => {
+        const user = userEvent.setup()
+        liveListing('a.txt', 'b.txt')
+        renderBrowser()
+        await screen.findByText('b.txt')
+
+        await user.click(screen.getByTitle('Delete b.txt'))
+        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        await waitFor(() => expect(screen.queryByText('b.txt')).not.toBeInTheDocument())
+        expect(screen.getByTitle('Delete a.txt')).toHaveFocus()
+    })
+
+    test('a second delete before the listing refreshes skips the row already deleted', async () => {
+        const user = userEvent.setup()
+        vi.mocked(deleteStorageObject).mockResolvedValue(undefined)
+        renderBrowser()
+        await screen.findByText('a.txt')
+        // Hold the refresh, so the deleted row still shows when the next delete is confirmed.
+        const refresh = deferred()
+        vi.mocked(listStorageObjects).mockImplementation(async () => {
+            await refresh.promise
+            return listing()
+        })
+
+        screen.getByTitle('Delete a.txt').focus()
+        await user.keyboard('{Enter}')
+        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        expect(screen.getByTitle('Delete b.txt')).toHaveFocus()
+
+        await user.keyboard('{Enter}')
+        await waitFor(() => expect(screen.getByRole('button', {name: 'Confirm'})).toBeEnabled())
+        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        const heading = screen.getByRole('heading', {name: 'logs'})
+        expect(heading).toHaveFocus()
+
+        refresh.resolve()
+        await waitFor(() => expect(screen.queryByText('a.txt')).not.toBeInTheDocument())
+        expect(screen.queryByText('b.txt')).not.toBeInTheDocument()
+        expect(heading).toHaveFocus()
+    })
+
+    test('an object deleted and written again is a focus target once the listing has refreshed', async () => {
+        const user = userEvent.setup()
+        const store = liveListing('a.txt', 'b.txt')
+        const {qc} = renderBrowser()
+        await screen.findByText('a.txt')
+
+        await user.click(screen.getByTitle('Delete a.txt'))
+        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        await waitFor(() => expect(screen.queryByText('a.txt')).not.toBeInTheDocument())
+
+        store.add('a.txt')
+        await act(() => qc.invalidateQueries())
+        await screen.findByText('a.txt')
+
+        await user.click(screen.getByTitle('Delete b.txt'))
+        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        await waitFor(() => expect(screen.queryByText('b.txt')).not.toBeInTheDocument())
+        expect(screen.getByTitle('Delete a.txt')).toHaveFocus()
+    })
+
+    test('a refresh while a delete runs does not make its row a focus target again', async () => {
+        const user = userEvent.setup()
+        let current = ['a.txt', 'b.txt']
+        const slowDelete = deferred()
+        vi.mocked(listStorageObjects).mockImplementation(async () => listing(...current))
+        vi.mocked(deleteStorageObject).mockImplementation(async (_target, _cloud, _bucket, key) => {
+            if (key === 'a.txt') await slowDelete.promise
+            current = current.filter((k) => k !== key)
+        })
+        const {qc} = renderBrowser()
+        await screen.findByText('a.txt')
+
+        screen.getByTitle('Delete a.txt').focus()
+        await user.keyboard('{Enter}')
+        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        // A refresh lands while the delete still runs, and still lists a.txt.
+        await act(() => qc.invalidateQueries())
+        // The delete finishes, and its own refresh is held back.
+        const refresh = deferred()
+        vi.mocked(listStorageObjects).mockImplementation(async () => {
+            await refresh.promise
+            return listing(...current)
+        })
+        await act(async () => slowDelete.resolve())
+
+        screen.getByTitle('Delete b.txt').focus()
+        await user.keyboard('{Enter}')
+        await waitFor(() => expect(screen.getByRole('button', {name: 'Confirm'})).toBeEnabled())
+        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        const heading = screen.getByRole('heading', {name: 'logs'})
+        expect(heading).toHaveFocus()
+
+        refresh.resolve()
+        await waitFor(() => expect(screen.queryByText('b.txt')).not.toBeInTheDocument())
+        expect(screen.queryByText('a.txt')).not.toBeInTheDocument()
+        expect(heading).toHaveFocus()
+    })
+
+    test('after deleting the only object, focus moves to the bucket heading', async () => {
+        const user = userEvent.setup()
+        liveListing('a.txt')
+        renderBrowser()
+        await screen.findByText('a.txt')
+
+        await user.click(screen.getByTitle('Delete a.txt'))
+        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        await waitFor(() => expect(screen.queryByText('a.txt')).not.toBeInTheDocument())
+        expect(screen.getByRole('heading', {name: 'logs'})).toHaveFocus()
+    })
+
     test('cancelling one object delete is not blocked by another delete in flight', async () => {
         const user = userEvent.setup()
         const gate = deferred()
