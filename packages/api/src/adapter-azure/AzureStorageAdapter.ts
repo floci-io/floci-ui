@@ -78,7 +78,7 @@ export class AzureStorageAdapter implements CloudServiceAdapter {
         const res = await this.client.fetch(`${containerPath(this.client, resourceId)}/${encodePath(key)}`, {method: 'GET'})
         if (!res) throw new NotFoundError('Azure blob not found')
         return {
-            body: await res.arrayBuffer(),
+            body: res.body ?? new Uint8Array(),
             contentType: res.headers.get('content-type') ?? 'application/octet-stream',
             contentLength: numberHeader(res.headers.get('content-length')),
         }

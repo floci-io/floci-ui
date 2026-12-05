@@ -23,6 +23,22 @@ describe('AzureStorageAdapter', () => {
         await expect(adapter.listObjects('container')).resolves.toEqual({prefix: '', objects: []})
     })
 
+    test('streams a blob with the runtime content type and length', async () => {
+        const paths: string[] = []
+        globalThis.fetch = (async (path: RequestInfo | URL) => {
+            paths.push(String(path))
+            return new Response('hello', {status: 200, headers: {'content-type': 'text/plain', 'content-length': '5'}})
+        }) as unknown as typeof fetch
+
+        const download = await new AzureStorageAdapter(testClient()).getObject('container', 'a.txt')
+
+        expect(paths).toEqual(['/devstoreaccount1/container/a.txt'])
+        expect(download.body).toBeInstanceOf(ReadableStream)
+        expect(await new Response(download.body).text()).toBe('hello')
+        expect(download.contentType).toBe('text/plain')
+        expect(download.contentLength).toBe(5)
+    })
+
     test('creates folder placeholders with an internal marker blob', async () => {
         const paths: string[] = []
         globalThis.fetch = (async (path: RequestInfo | URL) => {

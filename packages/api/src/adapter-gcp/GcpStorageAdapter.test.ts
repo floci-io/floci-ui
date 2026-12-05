@@ -275,6 +275,7 @@ describe('GcpStorageAdapter', () => {
             const download = await adapter().getObject('assets', 'dir/a.txt')
 
             expect(calls[0]?.url).toBe(`${ENDPOINT}/storage/v1/b/assets/o/dir%2Fa.txt?alt=media`)
+            expect(download.body).toBeInstanceOf(ReadableStream)
             expect(await new Response(download.body).text()).toBe('hello')
             expect(download.contentType).toBe('text/plain')
             expect(download.contentLength).toBe(5)

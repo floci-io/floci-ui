@@ -133,7 +133,7 @@ export class GcpStorageAdapter implements CloudServiceAdapter {
         )
         if (!res) throw new NotFoundError(`Object ${key} not found in bucket ${resourceId}`)
         return {
-            body: await res.arrayBuffer(),
+            body: res.body ?? new Uint8Array(),
             contentType: res.headers.get('content-type') ?? 'application/octet-stream',
             contentLength: numberValue(res.headers.get('content-length')),
         }

@@ -158,7 +158,7 @@ export class OciStorageAdapter implements CloudServiceAdapter {
         const res = await this.client.fetch(await this.objectPath(resourceId, key), {method: 'GET'}, {emptyOnNotFound: true})
         if (!res) throw new NotFoundError(`Object ${key} not found in bucket ${resourceId}`)
         return {
-            body: await res.arrayBuffer(),
+            body: res.body ?? new Uint8Array(),
             contentType: res.headers.get('content-type') ?? 'application/octet-stream',
             contentLength: numberValue(res.headers.get('content-length')),
         }
