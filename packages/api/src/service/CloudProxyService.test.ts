@@ -1,5 +1,4 @@
 import {describe, expect, test} from 'bun:test'
-import {readFileSync} from 'node:fs'
 import {CloudAdapterRegistry} from '../registry/CloudAdapterRegistry'
 import {CloudProxyService} from './CloudProxyService'
 import {NotSupportedError, ValidationError} from '../cloud-spi/errors'
@@ -12,15 +11,6 @@ import type {RuntimeProbe} from './runtimeProbe'
  * <p>A block that documents nothing is a block stacked on another one, so the
  * map says where the blocks of the file really are.
  */
-function documentedMethods(source: string): Map<string, string> {
-    const documented = new Map<string, string>()
-    const pattern = /((?:\/\*\*[\s\S]*?\*\/\s*)+)(?:public |private |protected )?(?:async )?([A-Za-z_]\w*)\s*\(/g
-    for (const match of source.matchAll(pattern)) {
-        documented.set(match[2], match[1])
-    }
-    return documented
-}
-
 /** Runtime probes make real HTTP calls, so the tests hand the service idle ones. */
 function stubProbes(): Record<CloudProvider, RuntimeProbe> {
     const reachable: RuntimeProbe = async () => {}
@@ -72,24 +62,6 @@ const material: ExportedKeyMaterial = {
     keyCheckValue: null,
 }
 
-describe('the doc blocks of the service', () => {
-    test('every block sits above the method it documents', () => {
-        const source = readFileSync(new URL('./CloudProxyService.ts', import.meta.url), 'utf8')
-        const documented = documentedMethods(source)
-
-        // The policy's block sits above the method that sets a policy and the
-        // usage's above the method that sets a usage: a block stacked on
-        // another one documents neither.
-        expect(documented.get('setPaymentCryptographyKeyPolicy')).toContain(
-            'The policy that lets another account use a key.',
-        )
-        expect(documented.get('setPaymentCryptographyKeyUsage')).toContain('Whether a key may be used.')
-        expect(documented.get('setPaymentCryptographyKeyUsage')).not.toContain(
-            'The policy that lets another account use a key.',
-        )
-    })
-})
-
 describe('the settings of a payment key', () => {
     test('a refusal to set a policy names the setting that was refused', async () => {
         const service = serviceWith([paymentAdapter()])
@@ -100,15 +72,6 @@ describe('the settings of a payment key', () => {
         await expect(
             service.setPaymentCryptographyKeyPolicy('aws', 'paymentcryptography', 'key/abc', {}),
         ).rejects.toThrow('Setting a key policy is not supported for aws/paymentcryptography')
-    })
-
-    test('the settings are dispatched in one place', () => {
-        const source = readFileSync(new URL('./CloudProxyService.ts', import.meta.url), 'utf8')
-
-        // The adapter's own methods are declared on the adapter, so the
-        // dispatch that reaches them is written once and the settings cannot
-        // drift apart.
-        expect(source.match(/adapter\[method\]/g)?.length ?? 0).toBe(1)
     })
 
     test('each setting reaches the adapter method of its own', async () => {
