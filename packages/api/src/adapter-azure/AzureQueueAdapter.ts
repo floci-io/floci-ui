@@ -137,7 +137,8 @@ export class AzureQueueAdapter implements CloudServiceAdapter {
 }
 
 function escapeXml(text: string): string {
-    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    // An XML reader turns a raw \r (and \r\n) into \n, so a carriage return goes as a character reference.
+    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r/g, '&#13;')
 }
 
 interface ListedMessage {

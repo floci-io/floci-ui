@@ -249,6 +249,18 @@ describe('AzureQueueAdapter messages', () => {
         expect(calls[0].init?.body).toBe('<QueueMessage><MessageText>&lt;order id="1"&gt; &amp; more</MessageText></QueueMessage>')
     })
 
+    test('keeps Windows line endings through a send and a receive', async () => {
+        const calls = stubFetch(() => new Response(messagesXml('ignored'), {status: 201}))
+        await adapter().sendMessage('orders', 'first\r\nsecond')
+        const sentBody = String(calls[0].init?.body)
+        expect(sentBody).toBe('<QueueMessage><MessageText>first&#13;\nsecond</MessageText></QueueMessage>')
+
+        const stored = sentBody.replace(/^.*<MessageText>|<\/MessageText>.*$/g, '')
+        stubFetch(() => new Response(messagesXml(stored), {status: 200}))
+        const [message] = await adapter().receiveMessages('orders', 1)
+        expect(message.body).toBe('first\r\nsecond')
+    })
+
     test('refuses attributes, which Azure queue messages do not carry', async () => {
         stubFetch(() => new Response('', {status: 201}))
         await expect(adapter().sendMessage('orders', 'hi', {kind: 'x'})).rejects.toBeInstanceOf(ValidationError)
