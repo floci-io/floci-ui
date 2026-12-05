@@ -1,8 +1,10 @@
 import {z} from 'zod'
 import {KEY_CONDITION_OPERATORS, MAX_PAGE_LIMIT, parseKeyQuery, type CollectionActionName, type ItemActionName} from '../cloud-spi/childCollections'
 import {NotSupportedError, ValidationError} from '../cloud-spi/errors'
+import {MAX_QUERY_LOG_GROUPS} from '../cloud-spi/types'
 import type {
     CapabilitySchema,
+    CloudServiceAdapter,
     CloudProvider,
     CloudServiceType,
     ObjectActionName,
@@ -38,6 +40,11 @@ export interface McpAction {
      * refuses the call when it answers false.
      */
     readsOnly?(target: ActionTarget, input: Record<string, unknown>): boolean
+    /**
+     * For an action no schema capability names: the adapter verb it needs. It
+     * is offered when the service's adapter has it, as the console's panel is.
+     */
+    method?: keyof CloudServiceAdapter
 }
 
 /** Above this an object download returns its metadata only, so one call cannot flood an agent's context. */
@@ -448,6 +455,91 @@ const PREFIX: Record<CapabilityLevel, string> = {
     itemActions: 'item.',
 }
 
+/** An action offered when the adapter has `method`, rather than by a schema capability. */
+function adapterAction<S extends z.ZodRawShape>(
+    method: keyof CloudServiceAdapter,
+    name: string,
+    kind: McpActionKind,
+    description: string,
+    shape: S,
+    run: (target: ActionTarget, input: z.infer<z.ZodObject<S>>) => Promise<unknown>,
+): McpAction {
+    return {...action('resourceActions', name, kind, description, shape, run), method}
+}
+
+const sqlConnection = {
+    username: z.string().optional().describe('Omit for an engine that signs in with an IAM token, as Aurora DSQL does.'),
+    password: z.string().optional(),
+    database: z.string().optional(),
+    engine: z.enum(['azure-sql', 'postgresql']).optional(),
+}
+
+/** Epoch seconds, defaulting to the last hour. */
+function queryWindow(input: {startTime?: number; endTime?: number}): {startTime: number; endTime: number} {
+    const endTime = input.endTime ?? Math.floor(Date.now() / 1000)
+    return {startTime: input.startTime ?? endTime - 3600, endTime}
+}
+
+/**
+ * Actions the console offers as panels of their own (Logs Insights, a
+ * function's triggers, the SQL explorer) rather than as schema capabilities.
+ */
+const ADAPTER_ACTIONS: McpAction[] = [
+    adapterAction('queryLogs', 'queryLogs', 'read',
+        'Run a CloudWatch Logs Insights query on this log group (and any others named), by default over the last hour. Times are epoch seconds.', {
+            queryString: z.string().min(1).describe('A Logs Insights query, such as: fields @timestamp, @message | sort @timestamp desc | limit 20'),
+            startTime: z.number().int().optional(),
+            endTime: z.number().int().optional(),
+            limit: z.number().int().positive().optional(),
+            logGroupNames: z.array(z.string().min(1)).max(MAX_QUERY_LOG_GROUPS - 1).optional().describe('More log groups to query with this one.'),
+        }, (t, i) => {
+            const groups = [t.id, ...(i.logGroupNames ?? []).filter((name) => name !== t.id)]
+            return t.service.queryLogs(t.cloud, groups.length === 1 ? t.id : groups, {queryString: i.queryString, ...queryWindow(i), limit: i.limit})
+        }),
+
+    adapterAction('listLambdaTriggers', 'listTriggers', 'read', 'List the event sources that invoke this function: S3, DynamoDB, SQS and Kinesis.', {},
+        (t) => t.service.listLambdaTriggers(t.cloud, t.id)),
+
+    adapterAction('createLambdaTrigger', 'createTrigger', 'write',
+        'Make an event source invoke this function: an S3 bucket (with events, prefix, suffix), a DynamoDB table stream, an SQS queue or a Kinesis stream.', {
+            type: z.enum(['s3', 'dynamodb', 'sqs', 'kinesis']),
+            bucketName: z.string().optional().describe('For s3.'),
+            events: z.array(z.string()).optional().describe('For s3, such as s3:ObjectCreated:*.'),
+            prefix: z.string().optional(),
+            suffix: z.string().optional(),
+            tableName: z.string().optional().describe('For dynamodb; the table needs a stream.'),
+            queueNameOrUrl: z.string().optional().describe('For sqs.'),
+            streamName: z.string().optional().describe('For kinesis.'),
+            batchSize: z.number().int().positive().optional(),
+            startingPosition: z.enum(['LATEST', 'TRIM_HORIZON', 'AT_TIMESTAMP']).optional(),
+            enabled: z.boolean().optional(),
+            filterCriteria: z.record(z.string(), z.unknown()).optional(),
+        }, (t, i) => t.service.createLambdaTrigger(t.cloud, t.id, i)),
+
+    adapterAction('deleteLambdaTrigger', 'deleteTrigger', 'destructive',
+        'Stop an event source invoking this function. Pass the id, type and (for s3) bucket listTriggers answered.', {
+            triggerId: z.string().min(1),
+            type: z.string().optional(),
+            bucket: z.string().optional(),
+        }, async (t, i) => {
+            await t.service.deleteLambdaTrigger(t.cloud, t.id, i.triggerId, {type: i.type, bucket: i.bucket})
+            return {ok: true}
+        }),
+
+    adapterAction('listSqlDatabases', 'listSqlDatabases', 'read', 'List the databases of this server or cluster, signed in with the credentials given.', sqlConnection,
+        (t, i) => t.service.listSqlDatabases(t.cloud, t.serviceType, t.id, i)),
+
+    adapterAction('listSqlTables', 'listSqlTables', 'read', 'List the tables of one database of this server or cluster.', sqlConnection,
+        (t, i) => t.service.listSqlTables(t.cloud, t.serviceType, t.id, i)),
+
+    // The query runs as given, and SQL can change data, so a read-only server never offers it.
+    adapterAction('querySql', 'querySql', 'write',
+        'Run one SQL statement on this server or cluster as given, signed in with the credentials given, and answer its rows. It can change data.', {
+            ...sqlConnection,
+            query: z.string().min(1),
+        }, (t, {query, ...connection}) => t.service.querySql(t.cloud, t.serviceType, t.id, connection, query)),
+]
+
 function entries(table: Record<string, McpAction | null>): Array<[string, McpAction]> {
     return Object.values(table)
         .filter((entry): entry is McpAction => entry !== null)
@@ -460,6 +552,7 @@ export const MCP_ACTIONS: ReadonlyMap<string, McpAction> = new Map([
     ...entries(OBJECT_ACTIONS),
     ...entries(COLLECTION_ACTIONS),
     ...entries(ITEM_ACTIONS),
+    ...ADAPTER_ACTIONS.map((entry): [string, McpAction] => [entry.capability, entry]),
 ])
 
 /** Whether a capability can be used now, the rule the console's controls follow. */
@@ -473,10 +566,19 @@ export function capabilityOf(schema: ServiceSchema, action: McpAction): Capabili
     return list?.find((capability) => capability.name === action.capability)
 }
 
+/** Whether a service offers an action now: by its schema, or by its adapter for an adapter action. */
+export function actionOffered(schema: ServiceSchema, action: McpAction, supports: (method: keyof CloudServiceAdapter) => boolean): boolean {
+    return action.method ? supports(action.method) : capabilityUsable(capabilityOf(schema, action))
+}
+
 /** The run_action names a service offers now, for describe_service. */
-export function actionsFor(schema: ServiceSchema, readOnly: boolean): string[] {
+export function actionsFor(
+    schema: ServiceSchema,
+    readOnly: boolean,
+    supports: (method: keyof CloudServiceAdapter) => boolean = () => false,
+): string[] {
     return [...MCP_ACTIONS]
         .filter(([, entry]) => !(readOnly && entry.kind !== 'read'))
-        .filter(([, entry]) => capabilityUsable(capabilityOf(schema, entry)))
+        .filter(([, entry]) => actionOffered(schema, entry, supports))
         .map(([name]) => name)
 }

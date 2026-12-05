@@ -9,7 +9,7 @@ import {serviceForAccount} from '../cloudProxy'
 import type {CloudProxyService} from '../service/CloudProxyService'
 import {resolveScopedCloud} from '../service/defaultCloud'
 import {connectionInfo} from './connectionInfo'
-import {actionsFor, capabilityOf, capabilityUsable, MCP_ACTIONS, type ActionTarget, type McpAction, type McpActionKind} from './actions'
+import {actionOffered, actionsFor, capabilityOf, MCP_ACTIONS, type ActionTarget, type McpAction, type McpActionKind} from './actions'
 
 const CLOUDS = ['aws', 'azure', 'gcp', 'oci'] as const satisfies readonly CloudProvider[]
 
@@ -109,14 +109,14 @@ export function actionChanges(entry: McpAction, target: ActionTarget, input: Rec
 }
 
 /**
- * The resource a run_action call changed, down to the child it acted on (`bucket/key`, `table/item`),
+ * The resource a run_action call changed, down to the child it acted on (`bucket/key`, `table/item`, `function/trigger`),
  * as the console's activity recorder names it. A copy names its destination.
  */
 export function actionResourceName(id: string, input: Record<string, unknown>): string {
     const text = (key: string) => (typeof input[key] === 'string' && input[key] ? input[key] as string : undefined)
     const destination = text('destinationKey')
     if (destination) return `${text('destinationResourceId') ?? id}/${destination}`
-    return [id, text('collectionId'), text('key') ?? text('itemId') ?? text('name')].filter(Boolean).join('/')
+    return [id, text('collectionId'), text('key') ?? text('itemId') ?? text('triggerId') ?? text('name')].filter(Boolean).join('/')
 }
 
 /** `FLOCI_MCP_READ_ONLY=true` (or 1) keeps an agent to reads. */
@@ -289,7 +289,7 @@ export function createMcpServer(options: McpServerOptions = {}): McpServer {
                 updateFields: schema.updateFields,
                 filters: schema.filters,
                 capabilities: schema.capabilities,
-                runActions: actionsFor(schema, readOnly).map((name) => ({
+                runActions: actionsFor(schema, readOnly, (method) => proxy.supports(c, serviceType, method)).map((name) => ({
                     name,
                     kind: MCP_ACTIONS.get(name)!.kind,
                     description: MCP_ACTIONS.get(name)!.description,
@@ -456,9 +456,9 @@ export function createMcpServer(options: McpServerOptions = {}): McpServer {
             const entry = MCP_ACTIONS.get(args.action)
             if (!entry) throw new ValidationError(`Unknown action "${args.action}"; describe_service lists the actions of ${c}/${serviceType}`)
             if (readOnly && entry.kind !== 'read') throw new NotSupportedError(`${args.action} changes the emulator, and this server is read-only`)
-            const capability = capabilityOf(requireSchema(proxy, c, serviceType), entry)
-            if (!capabilityUsable(capability)) {
-                throw new NotSupportedError(capability?.reason ?? `${c}/${serviceType} does not offer ${args.action}`)
+            const schema = requireSchema(proxy, c, serviceType)
+            if (!actionOffered(schema, entry, (method) => proxy.supports(c, serviceType, method))) {
+                throw new NotSupportedError(capabilityOf(schema, entry)?.reason ?? `${c}/${serviceType} does not offer ${args.action}`)
             }
             const parsed = entry.input.safeParse(args.input ?? {})
             if (!parsed.success) throw new ValidationError(z.prettifyError(parsed.error))

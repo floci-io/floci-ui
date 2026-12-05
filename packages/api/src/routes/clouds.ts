@@ -14,7 +14,7 @@ import type {
     SqlConnectionInput,
     StreamCursorType,
 } from '../cloud-spi/types'
-import {COMPUTE_POWER_ACTIONS} from '../cloud-spi/types'
+import {COMPUTE_POWER_ACTIONS, MAX_QUERY_LOG_GROUPS} from '../cloud-spi/types'
 import {clampLimit, parseKeyQuery, type PageQuery} from '../cloud-spi/childCollections'
 import {CloudError, NotFoundError, NotSupportedError, RefusalError, RuntimeError, toHttpError, ValidationError} from '../cloud-spi/errors'
 import {isServiceType} from '../cloud-spi/serviceCatalog'
@@ -69,7 +69,6 @@ const KMS_SIGNING_ALGORITHMS = new Set<KmsSigningAlgorithm>([
 const MAX_PLAINTEXT_BASE64_LENGTH = 5_464
 const MAX_CIPHERTEXT_BASE64_LENGTH = 8_192
 /** Real StartQuery's own limit — matched here so the error surfaces before the runtime round-trip. */
-const MAX_QUERY_LOG_GROUPS = 50
 /**
  * Emptying a bucket lists and deletes every version, so it can outlast Bun's
  * 10-second idle default. The operation stops starting new requests at the

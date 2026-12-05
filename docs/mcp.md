@@ -66,7 +66,7 @@ no per-service tool:
 | `list_resources`, `get_resource` | Read resources |
 | `find_resources` | Search every available service of one cloud for a resource by name or id, at most six services at a time and ten seconds each |
 | `create_resource`, `update_resource`, `delete_resource`, `update_tags` | Change resources |
-| `run_action` | A service's own actions: `invoke`, `sendMessage`, `receiveMessages`, `object.upload`, `object.download`, `item.query`, `encrypt`, `start`, ... |
+| `run_action` | A service's own actions: `invoke`, `sendMessage`, `receiveMessages`, `object.upload`, `object.download`, `item.query`, `encrypt`, `start`, ... Also what the console has panels for: `queryLogs` (Logs Insights), `listTriggers`, `createTrigger` and `deleteTrigger` on a function, and `listSqlDatabases`, `listSqlTables` and `querySql` where the console has a SQL explorer. `querySql` runs the statement as given, so a read-only server does not offer it |
 
 The server reads the [configuration](configuration.md) variables. The ones that matter most here:
 
