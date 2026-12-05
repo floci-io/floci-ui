@@ -58,9 +58,9 @@ export function StorageObjectBrowser({cloud, resource, capabilities = [], runtim
     const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null)
     const returnFocusToKey = useRef<string | null>(null)
     const headingRef = useRef<HTMLHeadingElement | null>(null)
-    // Confirmed deletes whose rows the listing may still show, never a focus target. Each is tied to its
-    // bucket and to the listing it was confirmed against, so it stops counting once that listing refreshes.
-    const pendingDeletes = useRef(new Map<string, {scope: string; listedAt: number}>())
+    // Confirmed deletes whose rows the listing may still show, never a focus target. An entry is tied to its
+    // bucket and lasts until its delete has finished and a listing without the key has arrived.
+    const pendingDeletes = useRef(new Map<string, {scope: string; done: boolean}>())
     const [copyObject, setCopyObject] = useState<StorageObject | null>(null)
     const [search, setSearch] = useState('')
     const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set())
@@ -121,6 +121,8 @@ export function StorageObjectBrowser({cloud, resource, capabilities = [], runtim
             const next = new Set([...prev].filter((key) => present.has(key)))
             return next.size === prev.size ? prev : next
         })
+        // A finished delete is forgotten once a listing without its key arrives, so a new object of that name can take focus.
+        for (const [key, entry] of pendingDeletes.current) if (entry.done && !present.has(key)) pendingDeletes.current.delete(key)
     }, [query.data])
 
     const uploadMut = useMutation({
@@ -154,6 +156,8 @@ export function StorageObjectBrowser({cloud, resource, capabilities = [], runtim
         },
         onSuccess: (_, {object, target}) => {
             if (isCurrent(target) && selectedObjectKey === object.key) onSelectObject(undefined)
+            const pending = pendingDeletes.current.get(object.key)
+            if (pending) pending.done = true
             void qc.invalidateQueries({queryKey: storageObjectsKey(target)})
         },
         onError: (_, {object}) => {
@@ -492,10 +496,8 @@ export function StorageObjectBrowser({cloud, resource, capabilities = [], runtim
                                                     // The row is about to go, so focus lands on a neighbour that stays,
                                                     // skipping rows already deleted that this listing still shows.
                                                     const scope = target ? JSON.stringify(storageObjectsKey(target)) : ''
-                                                    for (const [key, entry] of pendingDeletes.current) {
-                                                        if (entry.scope !== scope || entry.listedAt !== query.dataUpdatedAt) pendingDeletes.current.delete(key)
-                                                    }
-                                                    pendingDeletes.current.set(object.key, {scope, listedAt: query.dataUpdatedAt})
+                                                    for (const [key, entry] of pendingDeletes.current) if (entry.scope !== scope) pendingDeletes.current.delete(key)
+                                                    pendingDeletes.current.set(object.key, {scope, done: false})
                                                     const stays = (file: StorageObject) => !pendingDeletes.current.has(file.key)
                                                     const index = filteredFiles.findIndex((file) => file.key === object.key)
                                                     const neighbour = filteredFiles.slice(index + 1).find(stays)

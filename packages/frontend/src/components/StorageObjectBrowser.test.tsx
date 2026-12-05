@@ -350,6 +350,44 @@ describe('StorageObjectBrowser storage cache', () => {
         expect(screen.getByTitle('Delete a.txt')).toHaveFocus()
     })
 
+    test('a refresh while a delete runs does not make its row a focus target again', async () => {
+        const user = userEvent.setup()
+        let current = ['a.txt', 'b.txt']
+        const slowDelete = deferred()
+        vi.mocked(listStorageObjects).mockImplementation(async () => listing(...current))
+        vi.mocked(deleteStorageObject).mockImplementation(async (_target, _cloud, _bucket, key) => {
+            if (key === 'a.txt') await slowDelete.promise
+            current = current.filter((k) => k !== key)
+        })
+        const {qc} = renderBrowser()
+        await screen.findByText('a.txt')
+
+        screen.getByTitle('Delete a.txt').focus()
+        await user.keyboard('{Enter}')
+        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        // A refresh lands while the delete still runs, and still lists a.txt.
+        await act(() => qc.invalidateQueries())
+        // The delete finishes, and its own refresh is held back.
+        const refresh = deferred()
+        vi.mocked(listStorageObjects).mockImplementation(async () => {
+            await refresh.promise
+            return listing(...current)
+        })
+        await act(async () => slowDelete.resolve())
+
+        screen.getByTitle('Delete b.txt').focus()
+        await user.keyboard('{Enter}')
+        await waitFor(() => expect(screen.getByRole('button', {name: 'Confirm'})).toBeEnabled())
+        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        const heading = screen.getByRole('heading', {name: 'logs'})
+        expect(heading).toHaveFocus()
+
+        refresh.resolve()
+        await waitFor(() => expect(screen.queryByText('b.txt')).not.toBeInTheDocument())
+        expect(screen.queryByText('a.txt')).not.toBeInTheDocument()
+        expect(heading).toHaveFocus()
+    })
+
     test('after deleting the only object, focus moves to the bucket heading', async () => {
         const user = userEvent.setup()
         liveListing('a.txt')
