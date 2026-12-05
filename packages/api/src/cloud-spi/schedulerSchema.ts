@@ -7,7 +7,7 @@ const schedulerColumns: TableColumnSchema[] = [
     {name: 'target', label: 'Target URI', path: 'metadata.target'},
     {name: 'status', label: 'State'},
     {name: 'region', label: 'Region'},
-    {name: 'createdAt', label: 'Created / Updated At'},
+    {name: 'createdAt', label: 'Created / Updated At', format: 'datetime'},
 ]
 
 const schedulerFilters: FieldSchema[] = [

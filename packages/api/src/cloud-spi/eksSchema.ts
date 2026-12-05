@@ -4,7 +4,7 @@ const eksColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Name'},
     {name: 'status', label: 'Status'},
     {name: 'version', label: 'Version'},
-    {name: 'createdAt', label: 'Created At'},
+    {name: 'createdAt', label: 'Created At', format: 'datetime'},
 ]
 
 /** GKE reports an API endpoint and node pools, which the EKS list does not. */

@@ -1,5 +1,6 @@
 import {RefreshCw} from 'lucide-react'
 import type {CloudResource} from '@/types/resource'
+import {DateTime} from '@/components/DateTime'
 
 interface SageMakerDashboardPanelProps {
     resources: CloudResource[]
@@ -26,7 +27,7 @@ export function SageMakerDashboardPanel({resources, isRefreshing, updatedAt, onR
                     <p>A current view of your SageMaker AI resources.</p>
                 </div>
                 <div className="sagemaker-refresh">
-                    <span>Last updated<br/>{updatedAt ? new Date(updatedAt).toLocaleString() : 'Never'}</span>
+                    <span>Last updated<br/>{/* React Query reports 0 before the first fetch: that is never, not 1970. */}<DateTime value={updatedAt || undefined} fallback="Never"/></span>
                     <button className="icon-button" type="button" disabled={isRefreshing} onClick={onRefresh} aria-label="Refresh SageMaker AI resources">
                         <RefreshCw size={18}/>
                     </button>

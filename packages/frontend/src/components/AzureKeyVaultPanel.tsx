@@ -10,8 +10,8 @@ import {
   rotateKmsResource,
 } from "@/api/cloudProxyClient";
 import {useAccountId} from "@/lib/accountStore";
-import {formatDateTime} from "@/lib/format";
 import type {CloudResource} from "@/types/resource";
+import {DateTime} from "@/components/DateTime";
 
 interface AzureKeyVaultPanelProps {
   resource?: CloudResource;
@@ -117,8 +117,8 @@ export function AzureKeyVaultPanel({resource, runtimeReachable, onChanged}: Azur
       {deleted ? (
         <div className="resource-create-inline">
           <p className="muted compact-text">
-            Deleted {formatDateTime(resource.metadata.deletedAt) ?? "-"}. It is purged automatically on{" "}
-            {formatDateTime(resource.metadata.scheduledPurgeAt) ?? "-"}.
+            Deleted <DateTime value={resource.metadata.deletedAt}/>. It is purged automatically on{" "}
+            <DateTime value={resource.metadata.scheduledPurgeAt}/>.
           </p>
           {confirmPurge ? (
             <>
@@ -160,7 +160,7 @@ export function AzureKeyVaultPanel({resource, runtimeReachable, onChanged}: Azur
                     {version.current ? <span className="badge neutral"> current</span> : null}
                   </td>
                   <td>{version.enabled ? "enabled" : "disabled"}</td>
-                  <td>{formatDateTime(version.createdAt) ?? "-"}</td>
+                  <td><DateTime value={version.createdAt}/></td>
                   {isSecret && <td>{version.contentType ?? "-"}</td>}
                 </tr>
               ))}

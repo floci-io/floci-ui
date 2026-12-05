@@ -4,7 +4,7 @@ const dynamodbColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Table'},
     {name: 'status', label: 'Status'},
     {name: 'region', label: 'Region'},
-    {name: 'createdAt', label: 'Created At'},
+    {name: 'createdAt', label: 'Created At', format: 'datetime'},
 ]
 
 const dynamodbFilters: FieldSchema[] = [

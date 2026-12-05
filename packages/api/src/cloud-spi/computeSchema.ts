@@ -5,7 +5,7 @@ const computeColumns: TableColumnSchema[] = [
     {name: 'type', label: 'Type'},
     {name: 'status', label: 'State'},
     {name: 'region', label: 'AZ'},
-    {name: 'createdAt', label: 'Created'},
+    {name: 'createdAt', label: 'Created', format: 'datetime'},
 ]
 
 const computeFilters: FieldSchema[] = [
