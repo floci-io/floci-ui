@@ -17,7 +17,8 @@ import {
     UntagResourceCommand,
 } from '@aws-sdk/client-payment-cryptography'
 import {setKeyUsage} from './paymentCryptographyLifecycle'
-import {deleteKeyPolicy, getKeyPolicy, isKeyArn, isPolicyRemoval, putKeyPolicy, type KeyPolicyLookup} from './paymentCryptographyPolicies'
+import {deleteKeyPolicy, getKeyPolicy, isKeyArn, putKeyPolicy, type KeyPolicyLookup} from './paymentCryptographyPolicies'
+import {isPolicyRemoval} from '../cloud-spi/keyPolicy'
 import {isNotFound} from './paymentCryptographyErrors'
 import {
     addReplicationRegions,

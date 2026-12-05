@@ -217,6 +217,12 @@ describe('run_action table', () => {
         const usage = MCP_ACTIONS.get('setKeyUsage')!.input
         expect(usage.safeParse({enabled: false}).success).toBe(true)
         expect(usage.safeParse({enabled: 'maybe'}).success).toBe(false)
+        for (const name of ['setKeyPolicy', 'setKeyReplication']) {
+            expect(actionsFor(payment, false)).toContain(name)
+            expect(actionsFor(payment, true)).not.toContain(name)
+        }
+        expect(MCP_ACTIONS.get('setKeyPolicy')!.input.safeParse({policy: null}).success).toBe(true)
+        expect(MCP_ACTIONS.get('setKeyReplication')!.input.safeParse({addReplicationRegions: ['us-west-2']}).success).toBe(true)
 
         const s3 = registry.get('aws', 'storage')!.schema()
         expect(actionsFor(s3, false)).toContain('object.download')

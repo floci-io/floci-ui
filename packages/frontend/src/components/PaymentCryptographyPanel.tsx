@@ -69,12 +69,14 @@ export function PaymentCryptographyPanel({
         resource={resource}
         keyUnreadable={keyUnreadable}
         runtimeReachable={runtimeReachable}
+        policyCapability={capabilityFor(capabilities, "setKeyPolicy")}
       />
       <PaymentCryptographyReplicationSection
         cloud={cloud}
         resource={resource}
         keyUnreadable={keyUnreadable}
         runtimeReachable={runtimeReachable}
+        replicationCapability={capabilityFor(capabilities, "setKeyReplication")}
       />
       <PaymentCryptographyExportSection
         cloud={cloud}

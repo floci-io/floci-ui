@@ -42,6 +42,7 @@ function renderSection(resource: CloudResource | undefined, keyUnreadable?: bool
         resource={current}
         keyUnreadable={keyUnreadable}
         runtimeReachable={true}
+        replicationCapability={{name: "setKeyReplication", label: "x", enabled: true, status: "available"}}
       />
     </QueryClientProvider>
   );
@@ -314,6 +315,7 @@ describe("the replication of a payment key", () => {
           cloud="aws"
           resource={key}
           runtimeReachable={true}
+          replicationCapability={{name: "setKeyReplication", label: "x", enabled: true, status: "available"}}
         />
       </QueryClientProvider>,
     );

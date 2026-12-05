@@ -521,6 +521,8 @@ const paymentCryptographyResourceActions: CapabilitySchema<ResourceActionName>[]
     // key's, so the alias row does not offer it.
     {name: 'updateTags', label: 'Edit tags', enabled: true, status: 'available', runtimeRequired: true, excludedTypes: ['alias']},
     {name: 'setKeyUsage', label: 'Enable or disable key', enabled: true, status: 'available', runtimeRequired: true},
+    {name: 'setKeyPolicy', label: 'Edit key policy', enabled: true, status: 'available', runtimeRequired: true, excludedTypes: ['alias']},
+    {name: 'setKeyReplication', label: 'Edit replication Regions', enabled: true, status: 'available', runtimeRequired: true, excludedTypes: ['alias']},
 ]
 
 export function awsPaymentCryptographySchema(): ServiceSchema {

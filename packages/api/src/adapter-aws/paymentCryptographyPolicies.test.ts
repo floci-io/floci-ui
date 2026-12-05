@@ -8,7 +8,8 @@ import {
     type PaymentCryptographyClient,
 } from '@aws-sdk/client-payment-cryptography'
 import {AwsPaymentCryptographyAdapter} from './AwsPaymentCryptographyAdapter'
-import {getKeyPolicy, putKeyPolicy, deleteKeyPolicy, isKeyArn, isPolicyRemoval, type KeyPolicyLookup} from './paymentCryptographyPolicies'
+import {getKeyPolicy, putKeyPolicy, deleteKeyPolicy, isKeyArn, type KeyPolicyLookup} from './paymentCryptographyPolicies'
+import {isPolicyRemoval} from '../cloud-spi/keyPolicy'
 import {NotFoundError, ValidationError} from '../cloud-spi/errors'
 
 type SendResult = Record<string, unknown>

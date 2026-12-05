@@ -18,6 +18,8 @@ export type ResourceActionName =
     | 'reboot'
     | 'updateTags'
     | 'setKeyUsage'
+    | 'setKeyPolicy'
+    | 'setKeyReplication'
     | 'sendMessage'
     | 'receiveMessages'
     | 'deleteMessage'

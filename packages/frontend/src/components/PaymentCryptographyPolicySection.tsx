@@ -7,6 +7,8 @@ import {getRegion} from "@/lib/regionStore";
 import {publishedPolicy, type PublishedPolicyState} from "@/lib/paymentCryptography";
 import type {CloudProvider} from "@/types/cloud";
 import type {CloudResource} from "@/types/resource";
+import type {CapabilitySchema, ResourceActionName} from "@/types/schema";
+import {capabilityEnabled} from "@/lib/capabilities";
 
 interface PaymentCryptographyPolicySectionProps {
   cloud: CloudProvider;
@@ -15,6 +17,8 @@ interface PaymentCryptographyPolicySectionProps {
   /** The key itself could not be read, so nothing is known of its policy. */
   keyUnreadable?: boolean;
   runtimeReachable: boolean;
+  /** The schema's setKeyPolicy capability; without it the changes are not offered. */
+  policyCapability?: CapabilitySchema<ResourceActionName>;
 }
 
 /**
@@ -52,8 +56,10 @@ export function PaymentCryptographyPolicySection({
   resource,
   keyUnreadable,
   runtimeReachable,
+  policyCapability,
 }: PaymentCryptographyPolicySectionProps) {
   const queryClient = useQueryClient();
+  const writable = runtimeReachable && capabilityEnabled(policyCapability);
   // The policy the key holds is read through the rule the console keeps in
   // one place, so the draft the editor opens with and the sentence the
   // section picks cannot disagree about it.
@@ -154,7 +160,7 @@ export function PaymentCryptographyPolicySection({
           <button
             className="button small primary"
             type="button"
-            disabled={!runtimeReachable || writing || policy.trim() === ""}
+            disabled={!writable || writing || policy.trim() === ""}
             onClick={() => {
               if (!resource) return;
               save.mutate({policy, target: resource});
@@ -185,7 +191,7 @@ export function PaymentCryptographyPolicySection({
             <button
               className="button small"
               type="button"
-              disabled={!runtimeReachable || writing}
+              disabled={!writable || writing}
               onClick={() => setEditing(true)}
             >
               <ShieldCheck size={12} />
@@ -196,7 +202,7 @@ export function PaymentCryptographyPolicySection({
             <button
               className="button small"
               type="button"
-              disabled={!runtimeReachable || writing}
+              disabled={!writable || writing}
               onClick={() => {
                 if (!resource) return;
                 remove.mutate(resource);
