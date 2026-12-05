@@ -454,6 +454,94 @@ describe('run_action adapter actions', () => {
         const refused = await call(client, 'run_action', {cloud: 'aws', service: 'messaging', id: 'orders', action: 'queryLogs', input: {queryString: 'x'}})
         expect(refused.isError).toBe(true)
     })
+    const triggersAdapter = (calls: unknown[]) => ({
+        cloud: 'aws',
+        service: 'serverless',
+        schema: () => ({...queueSchema, service: 'serverless', displayName: 'Functions', capabilities: {}}),
+        list: async () => [],
+        get: async () => null,
+        listLambdaTriggers: async (fn: string) => {
+            calls.push(['list', fn])
+            return []
+        },
+        createLambdaTrigger: async (fn: string, input: unknown) => {
+            calls.push(['create', fn, input])
+            return {id: 'uuid-1', type: 'sqs'}
+        },
+        deleteLambdaTrigger: async (fn: string, triggerId: string, options: unknown) => {
+            calls.push(['delete', fn, triggerId, options])
+        },
+    } as unknown as CloudServiceAdapter)
+
+    const sqlAdapter = (calls: unknown[]) => ({
+        cloud: 'aws',
+        service: 'database',
+        schema: () => ({...queueSchema, service: 'database', displayName: 'Databases', capabilities: {}}),
+        list: async () => [],
+        get: async () => null,
+        listSqlDatabases: async (serverId: string, connection: unknown) => {
+            calls.push(['databases', serverId, connection])
+            return [{name: 'app'}]
+        },
+        listSqlTables: async (serverId: string, connection: unknown) => {
+            calls.push(['tables', serverId, connection])
+            return []
+        },
+        querySql: async (serverId: string, connection: unknown, query: string) => {
+            calls.push(['query', serverId, connection, query])
+            return {columns: ['n'], rows: [[1]]}
+        },
+    } as unknown as CloudServiceAdapter)
+
+    test('trigger actions pass the function, trigger and options through, and record only the changes', async () => {
+        const calls: unknown[] = []
+        const changes: McpChange[] = []
+        const service = new CloudProxyService(new CloudAdapterRegistry([triggersAdapter(calls)]), stubProbes(), null)
+        const {client} = await connect({serviceFor: () => service, onChange: (change) => changes.push(change)})
+        const run = (action: string, input?: Record<string, unknown>) =>
+            call(client, 'run_action', {cloud: 'aws', service: 'serverless', id: 'orders-fn', action, ...(input ? {input} : {})})
+
+        expect((await run('listTriggers')).isError).toBe(false)
+        expect((await run('createTrigger', {type: 'sqs', queueNameOrUrl: 'orders', batchSize: 5})).isError).toBe(false)
+        expect((await run('deleteTrigger', {triggerId: 'uuid-1', type: 'sqs'})).isError).toBe(false)
+        expect((await run('createTrigger', {type: 'ftp'})).isError).toBe(true)
+
+        expect(calls).toEqual([
+            ['list', 'orders-fn'],
+            ['create', 'orders-fn', {type: 'sqs', queueNameOrUrl: 'orders', batchSize: 5}],
+            ['delete', 'orders-fn', 'uuid-1', {type: 'sqs', bucket: undefined}],
+        ])
+        expect(changes.map((c) => [c.operation, c.resourceName, c.status])).toEqual([
+            ['Create trigger', 'orders-fn', 'success'],
+            ['Delete trigger', 'orders-fn/uuid-1', 'success'],
+        ])
+    })
+
+    test('SQL actions sign in with the credentials given, and a read-only server lists but never queries', async () => {
+        const calls: unknown[] = []
+        const changes: McpChange[] = []
+        const service = new CloudProxyService(new CloudAdapterRegistry([sqlAdapter(calls)]), stubProbes(), null)
+        const connection = {username: 'admin', password: 'secret', database: 'app', engine: 'postgresql'}
+        const full = await connect({serviceFor: () => service, onChange: (change) => changes.push(change)})
+        const run = (client: typeof full.client, action: string, input: Record<string, unknown>) =>
+            call(client, 'run_action', {cloud: 'aws', service: 'database', id: 'cluster-1', action, input})
+
+        expect((await run(full.client, 'listSqlDatabases', connection)).isError).toBe(false)
+        expect((await run(full.client, 'listSqlTables', connection)).isError).toBe(false)
+        expect(JSON.parse((await run(full.client, 'querySql', {...connection, query: 'SELECT 1'})).text)).toEqual({columns: ['n'], rows: [[1]]})
+        expect(calls).toEqual([
+            ['databases', 'cluster-1', connection],
+            ['tables', 'cluster-1', connection],
+            ['query', 'cluster-1', connection, 'SELECT 1'],
+        ])
+        expect(changes.map((c) => [c.operation, c.resourceName, c.status])).toEqual([['Query sql', 'cluster-1', 'success']])
+
+        const readOnly = await connect({serviceFor: () => service, readOnly: true})
+        expect((await run(readOnly.client, 'listSqlDatabases', connection)).isError).toBe(false)
+        const refused = await run(readOnly.client, 'querySql', {...connection, query: 'SELECT 1'})
+        expect(refused.isError).toBe(true)
+        expect(calls).toHaveLength(4)
+    })
 })
 
 describe('run_action inputs', () => {

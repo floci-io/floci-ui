@@ -109,14 +109,14 @@ export function actionChanges(entry: McpAction, target: ActionTarget, input: Rec
 }
 
 /**
- * The resource a run_action call changed, down to the child it acted on (`bucket/key`, `table/item`),
+ * The resource a run_action call changed, down to the child it acted on (`bucket/key`, `table/item`, `function/trigger`),
  * as the console's activity recorder names it. A copy names its destination.
  */
 export function actionResourceName(id: string, input: Record<string, unknown>): string {
     const text = (key: string) => (typeof input[key] === 'string' && input[key] ? input[key] as string : undefined)
     const destination = text('destinationKey')
     if (destination) return `${text('destinationResourceId') ?? id}/${destination}`
-    return [id, text('collectionId'), text('key') ?? text('itemId') ?? text('name')].filter(Boolean).join('/')
+    return [id, text('collectionId'), text('key') ?? text('itemId') ?? text('triggerId') ?? text('name')].filter(Boolean).join('/')
 }
 
 /** `FLOCI_MCP_READ_ONLY=true` (or 1) keeps an agent to reads. */
