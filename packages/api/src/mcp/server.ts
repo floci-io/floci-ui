@@ -336,10 +336,15 @@ export function createMcpServer(options: McpServerOptions = {}): McpServer {
                     try {
                         const descriptor = await proxy.serviceDescriptor(input.cloud, service)
                         if (descriptor.availability !== 'available') return {service, skipped: true}
-                        // Listed without the search: an adapter's own search can be narrower than "contains"
-                        // (CloudWatch Logs takes it as a name prefix), and would hide a match.
-                        const listed = await proxy.listResources(input.cloud, service, {})
-                        const found = listed.filter((r) => r.name.toLowerCase().includes(needle) || r.id.toLowerCase().includes(needle))
+                        // Listed with and without the search, and merged: an adapter's own search can be narrower
+                        // than "contains" (CloudWatch Logs takes it as a name prefix), while a capped listing keeps
+                        // only the newest entries unless the search narrows it first (Athena's last 100 queries).
+                        const [searchedList, fullList] = await Promise.all([
+                            proxy.listResources(input.cloud, service, {search: input.query}),
+                            proxy.listResources(input.cloud, service, {}),
+                        ])
+                        const byId = new Map([...fullList, ...searchedList].map((r) => [r.id, r]))
+                        const found = [...byId.values()].filter((r) => r.name.toLowerCase().includes(needle) || r.id.toLowerCase().includes(needle))
                         return {service, displayName: descriptor.displayName, found}
                     } catch (err) {
                         return {service, error: err instanceof Error ? err.message : String(err)}

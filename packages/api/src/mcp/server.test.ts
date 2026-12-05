@@ -286,6 +286,24 @@ describe('Floci MCP server', () => {
         expect(found.failed).toEqual([])
     })
 
+    test('find_resources keeps a match that only a searched listing returns, as a capped one would drop it', async () => {
+        const athenaAdapter = {
+            cloud: 'aws',
+            service: 'analytics',
+            schema: () => ({...queueSchema, service: 'analytics', displayName: 'Queries'}),
+            // Keeps the newest entries only, unless the search narrows the list first.
+            list: async (query?: {search?: string}) => (query?.search
+                ? [{...queue('old-orders-query'), service: 'analytics', type: 'query'}]
+                : [{...queue('newest-query'), service: 'analytics', type: 'query'}]),
+            get: async () => null,
+        } as unknown as CloudServiceAdapter
+        const service = new CloudProxyService(new CloudAdapterRegistry([athenaAdapter]), stubProbes(), null)
+        const {client} = await connect({serviceFor: () => service})
+
+        const found = JSON.parse((await call(client, 'find_resources', {cloud: 'aws', query: 'orders', services: ['analytics']})).text)
+        expect(found.matches.flatMap((m: {resources: Array<{id: string}>}) => m.resources.map((r) => r.id))).toEqual(['old-orders-query'])
+    })
+
     test('boundedMap answers a silent item late, keeps its slot until it settles, and never starts past the deadline', async () => {
         let running = 0
         let peak = 0
