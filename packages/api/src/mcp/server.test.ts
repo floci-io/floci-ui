@@ -12,8 +12,7 @@ import type {RuntimeProbe} from '../service/runtimeProbe'
 import {actionsFor, MCP_ACTIONS} from './actions'
 import {MCP_REQUEST_TIMEOUT_SECONDS, mcpOriginAllowed} from './http'
 import {activityLog} from '../service/activityLog'
-import {actionChanges, actionOperation, actionResourceName, createMcpServer, mcpReadOnlyFromEnv, type McpChange, type McpServerOptions} from './server'
-import {boundedMap, createMcpServer, mcpReadOnlyFromEnv, type McpServerOptions} from './server'
+import {actionChanges, actionOperation, actionResourceName, boundedMap, createMcpServer, mcpReadOnlyFromEnv, type McpChange, type McpServerOptions} from './server'
 
 function stubProbes(): Record<CloudProvider, RuntimeProbe> {
     const reachable: RuntimeProbe = async () => {}
@@ -220,6 +219,8 @@ describe('Floci MCP server', () => {
         expect(actionOperation('object.upload')).toBe('Upload object')
         expect(actionOperation('collection.create')).toBe('Create collection')
         expect(actionOperation('invoke')).toBe('Invoke')
+    })
+
     test('find_resources searches every available service and reports the ones that failed', async () => {
         const bucketAdapter = {
             cloud: 'aws',
