@@ -5,12 +5,6 @@ import {NotSupportedError, ValidationError} from '../cloud-spi/errors'
 import type {CloudProvider, CloudServiceAdapter, ExportedKeyMaterial} from '../cloud-spi/types'
 import type {RuntimeProbe} from './runtimeProbe'
 
-/**
- * The doc block that sits above each method of a file, by the method's name.
- *
- * <p>A block that documents nothing is a block stacked on another one, so the
- * map says where the blocks of the file really are.
- */
 /** Runtime probes make real HTTP calls, so the tests hand the service idle ones. */
 function stubProbes(): Record<CloudProvider, RuntimeProbe> {
     const reachable: RuntimeProbe = async () => {}
