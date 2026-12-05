@@ -231,6 +231,18 @@ const RESOURCE_ACTIONS: Record<ResourceActionName, McpAction | null> = {
         enabled: z.boolean().describe('true to let the key be used, false to stop it.'),
     }, (t, i) => t.service.setPaymentCryptographyKeyUsage(t.cloud, t.serviceType, t.id, {enabled: i.enabled})),
 
+    setKeyPolicy: action('resourceActions', 'setKeyPolicy', 'write', 'Attach or replace the resource policy that lets another account use a payment key; an empty policy or null removes it.', {
+        policy: z.string().nullable().describe('The policy document as JSON text, or "" or null to remove the policy.'),
+    }, (t, i) => t.service.setPaymentCryptographyKeyPolicy(t.cloud, t.serviceType, t.id, {policy: i.policy})),
+
+    setKeyReplication: action('resourceActions', 'setKeyReplication', 'write', 'Add or remove the Regions a payment key is replicated to.', {
+        addReplicationRegions: z.array(z.string()).optional().describe('Regions to replicate the key to.'),
+        removeReplicationRegions: z.array(z.string()).optional().describe('Regions to stop replicating the key to.'),
+    }, (t, i) => t.service.setPaymentCryptographyKeyReplication(t.cloud, t.serviceType, t.id, {
+        ...(i.addReplicationRegions ? {addReplicationRegions: i.addReplicationRegions} : {}),
+        ...(i.removeReplicationRegions ? {removeReplicationRegions: i.removeReplicationRegions} : {}),
+    })),
+
     recover: action('resourceActions', 'recover', 'write', 'Recover a soft-deleted resource.', {}, (t) => {
         switch (t.serviceType) {
             case 'kms': return t.service.recoverKms(t.cloud, t.id)

@@ -8,6 +8,7 @@ import {PaymentCryptographyReplicationSection} from "@/components/PaymentCryptog
 import {DEFAULT_ACCOUNT_ID, setAccountId} from "@/lib/accountStore";
 import {setRegion} from "@/lib/regionStore";
 import type {CloudResource} from "@/types/resource";
+import type {CapabilitySchema, ResourceActionName} from "@/types/schema";
 
 vi.mock("@/api/cloudProxyClient", () => ({
   setPaymentCryptographyKeyReplication: vi.fn(),
@@ -27,7 +28,13 @@ const key: CloudResource = {
   metadata: {enabled: true, replicationRegions: ["us-east-2"]},
 };
 
-function renderSection(resource: CloudResource | undefined, keyUnreadable?: boolean) {
+const replicationAvailable: CapabilitySchema<ResourceActionName> = {name: "setKeyReplication", label: "x", enabled: true, status: "available"};
+
+function renderSection(
+  resource: CloudResource | undefined,
+  keyUnreadable?: boolean,
+  replicationCapability: CapabilitySchema<ResourceActionName> | undefined = replicationAvailable,
+) {
   const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
   const invalidated: unknown[][] = [];
   client.invalidateQueries = vi.fn(async (filters: unknown) => {
@@ -42,6 +49,7 @@ function renderSection(resource: CloudResource | undefined, keyUnreadable?: bool
         resource={current}
         keyUnreadable={keyUnreadable}
         runtimeReachable={true}
+        replicationCapability={replicationCapability}
       />
     </QueryClientProvider>
   );
@@ -69,6 +77,21 @@ describe("the replication of a payment key", () => {
       addReplicationRegions: ["us-west-2"],
       removeReplicationRegions: [],
     });
+  });
+
+  it("offers no replication change where the replication capability is blocked", async () => {
+    const user = userEvent.setup();
+    renderSection(key, false, {...replicationAvailable, enabled: false, status: "blocked", reason: "Not on this runtime"});
+
+    await user.type(screen.getByLabelText("Region to replicate to"), "us-west-2");
+    const replicate = screen.getByRole("button", {name: /Replicate to/i});
+    const stop = screen.getByRole("button", {name: /Stop replicating to us-east-2/i});
+    expect(replicate).toBeDisabled();
+    expect(stop).toBeDisabled();
+    await user.click(replicate);
+    await user.click(stop);
+
+    expect(setReplication).not.toHaveBeenCalled();
   });
 
   it("stops replicating to a Region that is taken away", async () => {
@@ -314,6 +337,7 @@ describe("the replication of a payment key", () => {
           cloud="aws"
           resource={key}
           runtimeReachable={true}
+          replicationCapability={{name: "setKeyReplication", label: "x", enabled: true, status: "available"}}
         />
       </QueryClientProvider>,
     );

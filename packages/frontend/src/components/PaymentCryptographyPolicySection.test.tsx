@@ -49,6 +49,8 @@ function renderSection(
   options: {
     keyUnreadable?: boolean;
     runtimeReachable?: boolean;
+    /** The schema advertises no setKeyPolicy capability. */
+    noCapability?: boolean;
     /** The refresh that follows a write does not answer until it is released. */
     refreshPending?: boolean;
   } = {},
@@ -73,6 +75,7 @@ function renderSection(
         resource={target}
         keyUnreadable={options.keyUnreadable}
         runtimeReachable={reachable}
+        policyCapability={options.noCapability ? undefined : {name: "setKeyPolicy", label: "x", enabled: true, status: "available"}}
       />
     </QueryClientProvider>
   );
@@ -355,6 +358,12 @@ describe("the policy of a payment key", () => {
     rerender(key, false);
 
     expect(screen.getByRole("button", {name: "Save policy"})).toBeDisabled();
+  });
+
+  it("does not offer a policy change where the schema advertises no policy capability", () => {
+    renderSection(key, {noCapability: true});
+
+    expect(screen.getByRole("button", {name: /Attach a policy|Edit policy/i})).toBeDisabled();
   });
 
   it("keeps the editor still while it saves", async () => {    let release: (() => void) | undefined;

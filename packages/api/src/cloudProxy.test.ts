@@ -39,6 +39,8 @@ const METHOD_FOR_ACTION: Record<ResourceActionName, keyof CloudServiceAdapter> =
     reboot: 'reboot',
     updateTags: 'updateTags',
     setKeyUsage: 'setUsage',
+    setKeyPolicy: 'setPolicy',
+    setKeyReplication: 'setReplication',
     sendMessage: 'sendMessage',
     receiveMessages: 'receiveMessages',
     deleteMessage: 'deleteMessage',

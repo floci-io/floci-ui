@@ -23,6 +23,8 @@ const actionLabels: Record<CapabilityActionName, string> = {
     reboot: 'Reboot',
     updateTags: 'Edit tags',
     setKeyUsage: 'Enable or disable key',
+    setKeyPolicy: 'Edit key policy',
+    setKeyReplication: 'Edit replication Regions',
     listSnapshots: 'List DB snapshots',
     createSnapshot: 'Create DB snapshot',
     listNodegroups: 'List nodegroups',

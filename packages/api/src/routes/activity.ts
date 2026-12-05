@@ -3,7 +3,7 @@ import type {HonoRequest, MiddlewareHandler} from 'hono'
 import {clampLimit} from '../cloud-spi/childCollections'
 import {CloudError, toHttpError, ValidationError} from '../cloud-spi/errors'
 import type {CloudProvider} from '../cloud-spi/types'
-import {isPolicyRemoval} from '../adapter-aws/paymentCryptographyPolicies'
+import {isPolicyRemoval} from '../cloud-spi/keyPolicy'
 import {ACCOUNT_HEADER, REGION_HEADER} from './clouds'
 import {
     activityLog,

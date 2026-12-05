@@ -6,6 +6,8 @@ import {getAccountId} from "@/lib/accountStore";
 import {getRegion} from "@/lib/regionStore";
 import type {CloudProvider} from "@/types/cloud";
 import type {CloudResource} from "@/types/resource";
+import type {CapabilitySchema, ResourceActionName} from "@/types/schema";
+import {capabilityEnabled} from "@/lib/capabilities";
 
 export interface PaymentCryptographyReplicationSectionProps {
   cloud: CloudProvider;
@@ -14,6 +16,8 @@ export interface PaymentCryptographyReplicationSectionProps {
   /** The key itself could not be read, so nothing is known of its Regions. */
   keyUnreadable?: boolean;
   runtimeReachable: boolean;
+  /** The schema's setKeyReplication capability; without it the changes are not offered. */
+  replicationCapability?: CapabilitySchema<ResourceActionName>;
 }
 
 /**
@@ -51,8 +55,10 @@ export function PaymentCryptographyReplicationSection({
   resource,
   keyUnreadable,
   runtimeReachable,
+  replicationCapability,
 }: PaymentCryptographyReplicationSectionProps) {
   const queryClient = useQueryClient();
+  const writable = runtimeReachable && capabilityEnabled(replicationCapability);
   const reported = reportedRegions(resource);
   const kind = typeof resource?.metadata.multiRegionKeyType === "string"
     ? resource.metadata.multiRegionKeyType
@@ -201,7 +207,7 @@ export function PaymentCryptographyReplicationSection({
                 className="icon-btn"
                 type="button"
                 aria-label={`Stop replicating to ${each}`}
-                disabled={!runtimeReachable || save.isPending}
+                disabled={!writable || save.isPending}
                 onClick={() => change(regions.filter((other) => other !== each))}
               >
                 <Trash2 size={12} />
@@ -231,7 +237,7 @@ export function PaymentCryptographyReplicationSection({
           // cleared and the queries refreshed for a write that never
           // happened.
           disabled={
-            !runtimeReachable ||
+            !writable ||
             save.isPending ||
             chosen === "" ||
             regions.includes(chosen)
