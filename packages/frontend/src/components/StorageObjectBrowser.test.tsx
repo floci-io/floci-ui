@@ -273,6 +273,7 @@ describe('StorageObjectBrowser storage cache', () => {
         vi.mocked(deleteStorageObject).mockImplementation(async (_target, _cloud, _bucket, key) => {
             current = current.filter((k) => k !== key)
         })
+        return {add: (key: string) => { current = [...current, key].sort() }}
     }
 
     test('after a confirmed delete, focus moves to the next object\'s Delete once the row is gone', async () => {
@@ -327,6 +328,26 @@ describe('StorageObjectBrowser storage cache', () => {
         await waitFor(() => expect(screen.queryByText('a.txt')).not.toBeInTheDocument())
         expect(screen.queryByText('b.txt')).not.toBeInTheDocument()
         expect(heading).toHaveFocus()
+    })
+
+    test('an object deleted and written again is a focus target once the listing has refreshed', async () => {
+        const user = userEvent.setup()
+        const store = liveListing('a.txt', 'b.txt')
+        const {qc} = renderBrowser()
+        await screen.findByText('a.txt')
+
+        await user.click(screen.getByTitle('Delete a.txt'))
+        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        await waitFor(() => expect(screen.queryByText('a.txt')).not.toBeInTheDocument())
+
+        store.add('a.txt')
+        await act(() => qc.invalidateQueries())
+        await screen.findByText('a.txt')
+
+        await user.click(screen.getByTitle('Delete b.txt'))
+        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        await waitFor(() => expect(screen.queryByText('b.txt')).not.toBeInTheDocument())
+        expect(screen.getByTitle('Delete a.txt')).toHaveFocus()
     })
 
     test('after deleting the only object, focus moves to the bucket heading', async () => {
