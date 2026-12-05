@@ -4,7 +4,6 @@ import {azureServiceBusSchema} from '../cloud-spi/servicebusSchema'
 import type {
     CloudResource,
     CloudServiceAdapter,
-    CloudServiceDescriptorOverride,
     CreateResourceInput,
     ResourceQuery,
     ServiceSchema,
@@ -30,11 +29,6 @@ export class AzureServiceBusAdapter implements CloudServiceAdapter {
 
     schema(): ServiceSchema {
         return azureServiceBusSchema()
-    }
-
-    // The catalog category is the cloud-neutral 'Messaging'; on Azure it is Service Bus.
-    descriptorOverride(): CloudServiceDescriptorOverride {
-        return {displayName: 'Service Bus'}
     }
 
     async list(query: ResourceQuery = {}): Promise<CloudResource[]> {

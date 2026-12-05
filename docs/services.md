@@ -24,7 +24,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Networking | Load Balancing (AWS: ELB) | ✅ | – | – | – |
 | Networking | CDN (AWS: CloudFront) | ✅ | – | – | – |
 | Networking | DNS (AWS: Route 53) | ✅ | – | – | – |
-| Integration | Messaging (AWS: SQS, GCP: Pub/Sub, OCI: Queue) | ✅ | ✅ | ✅ | ✅ |
+| Integration | Messaging (AWS: SQS, Azure: Service Bus, GCP: Pub/Sub, OCI: Queue) | ✅ | ✅ | ✅ | ✅ |
 | Integration | API Gateway (Azure: API Management) | ✅ | 👁 | – | – |
 | Integration | Notifications (AWS: SNS) | ✅ | – | – | – |
 | Integration | Storage Queues (Azure: Queue Storage) | – | ✅ | – | – |
