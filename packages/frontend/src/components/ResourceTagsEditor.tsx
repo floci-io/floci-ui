@@ -7,6 +7,7 @@ import { getAccountId } from '@/lib/accountStore'
 import { getRegion } from '@/lib/regionStore'
 import type { CloudProvider } from '@/types/cloud'
 import type { CloudResource } from '@/types/resource'
+import {cloudQueryKeys} from '@/api/queries/cloudQueries'
 
 interface ResourceTagsEditorProps {
   resource: CloudResource
@@ -49,10 +50,10 @@ export function ResourceTagsEditor({ resource, cloud, tags, runtimeReachable }: 
       // The inspector shows the resource's own query and the list shows the row, and
       // both carry the tags, so both are asked again.
       void queryClient.invalidateQueries({
-        queryKey: ['cloud-resource', accountId, region, cloud, resource.service, resource.id],
+        queryKey: cloudQueryKeys.explorerResource(cloud, resource.service, accountId, region, resource.id),
       })
       void queryClient.invalidateQueries({
-        queryKey: ['cloud-resources', accountId, region, cloud, resource.service],
+        queryKey: cloudQueryKeys.explorer(cloud, resource.service, accountId, region),
       })
     },
     onError: (failure) => setError(errorMessage(failure)),

@@ -13,6 +13,7 @@ import { useAccountId } from "@/lib/accountStore";
 import { useRegion } from "@/lib/regionStore";
 import type { CloudProvider } from "@/types/cloud";
 import type { CloudResource } from "@/types/resource";
+import { cloudQueryKeys, cloudQueryScope } from "@/api/queries/cloudQueries";
 
 const IDENTIFIER_PATTERN = /^(?!.*--)[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
@@ -49,7 +50,7 @@ export function CreateRdsInstanceForm({
 
   // Fetch available instance classes from AWS SDK via backend
   const classesQuery = useQuery({
-    queryKey: ["cloud-database-orderable-classes", cloud, engine],
+    queryKey: ["cloud-database-orderable-classes", ...cloudQueryScope(cloud, accountId, region), cloud, engine],
     queryFn: ({ signal }) => listDatabaseOrderableClasses(cloud, engine, signal),
     enabled: Boolean(engine),
   });
@@ -78,7 +79,7 @@ export function CreateRdsInstanceForm({
       createCloudResource(cloud, "database", values),
     onSuccess: (created) => {
       void qc.invalidateQueries({
-        queryKey: ["cloud-resources", accountId, region, cloud, "database"],
+        queryKey: cloudQueryKeys.explorer(cloud, "database", accountId, region),
       });
       onSuccess(created);
     },

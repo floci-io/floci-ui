@@ -21,7 +21,9 @@ import {
   listCloudResources,
   listLambdaTriggers,
 } from "@/api/cloudProxyClient";
-import { useCloudQueryScope } from "@/api/queries/cloudQueries";
+import { cloudQueryKeys, useCloudQueryScope } from "@/api/queries/cloudQueries";
+import { useAccountId } from "@/lib/accountStore";
+import { useRegion } from "@/lib/regionStore";
 import type { CloudProvider } from "@/types/cloud";
 import type { CloudResource, CreateLambdaTriggerInput, LambdaTrigger } from "@/types/resource";
 
@@ -60,6 +62,8 @@ export function LambdaTriggerPanel({
 }: LambdaTriggerPanelProps) {
   const qc = useQueryClient();
   const scope = useCloudQueryScope(cloud);
+  const accountId = useAccountId();
+  const region = useRegion();
   const [isRegisterOpen, setIsRegisterOpen] = useState(initialRegisterOpen);
   const [selectedType, setSelectedType] = useState<TriggerType>("s3");
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -107,25 +111,25 @@ export function LambdaTriggerPanel({
 
   // Query resources for dropdown helpers
   const storageBucketsQuery = useQuery({
-    queryKey: ["cloud-resources", ...scope, cloud, "storage"],
+    queryKey: cloudQueryKeys.explorer(cloud, "storage", accountId, region),
     queryFn: ({ signal }) => listCloudResources(cloud, "storage", undefined, signal),
     enabled: cloud === "aws" && isRegisterOpen && selectedType === "s3",
   });
 
   const dynamoTablesQuery = useQuery({
-    queryKey: ["cloud-resources", ...scope, cloud, "nosql"],
+    queryKey: cloudQueryKeys.explorer(cloud, "nosql", accountId, region),
     queryFn: ({ signal }) => listCloudResources(cloud, "nosql", undefined, signal),
     enabled: cloud === "aws" && isRegisterOpen && selectedType === "dynamodb",
   });
 
   const sqsQueuesQuery = useQuery({
-    queryKey: ["cloud-resources", ...scope, cloud, "messaging"],
+    queryKey: cloudQueryKeys.explorer(cloud, "messaging", accountId, region),
     queryFn: ({ signal }) => listCloudResources(cloud, "messaging", undefined, signal),
     enabled: cloud === "aws" && isRegisterOpen && selectedType === "sqs",
   });
 
   const kinesisStreamsQuery = useQuery({
-    queryKey: ["cloud-resources", ...scope, cloud, "streams"],
+    queryKey: cloudQueryKeys.explorer(cloud, "streams", accountId, region),
     queryFn: ({ signal }) => listCloudResources(cloud, "streams", undefined, signal),
     enabled: cloud === "aws" && isRegisterOpen && selectedType === "kinesis",
   });

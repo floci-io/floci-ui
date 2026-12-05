@@ -8,6 +8,7 @@ import type {CloudProvider} from "@/types/cloud";
 import type {CloudResource} from "@/types/resource";
 import type {CapabilitySchema, ResourceActionName} from "@/types/schema";
 import {capabilityEnabled} from "@/lib/capabilities";
+import { cloudQueryKeys } from "@/api/queries/cloudQueries";
 
 export interface PaymentCryptographyReplicationSectionProps {
   cloud: CloudProvider;
@@ -106,10 +107,10 @@ export function PaymentCryptographyReplicationSection({
       setRegion("");
       if (!context) return;
       void queryClient.invalidateQueries({
-        queryKey: ["cloud-resource", context.accountId, context.region, cloud, change.service, change.id],
+        queryKey: cloudQueryKeys.explorerResource(cloud, change.service, context.accountId, context.region, change.id),
       });
       void queryClient.invalidateQueries({
-        queryKey: ["cloud-resources", context.accountId, context.region, cloud, change.service],
+        queryKey: cloudQueryKeys.explorer(cloud, change.service, context.accountId, context.region),
       });
     },
   });
