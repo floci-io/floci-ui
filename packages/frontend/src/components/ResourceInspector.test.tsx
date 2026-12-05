@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import type {ReactElement} from 'react'
 import {beforeEach, describe, expect, test, vi} from 'vitest'
 import {ResourceInspector} from './ResourceInspector'
+import {COPY_REFUSED_MESSAGE} from '@/lib/useCopyToClipboard'
 import type {CloudResource, LambdaTrigger, StorageObject} from '@/types/resource'
 
 const {listLambdaTriggers, listCloudResources, createLambdaTrigger, deleteLambdaTrigger} = vi.hoisted(() => ({
@@ -267,8 +268,70 @@ describe('ResourceInspector Lambda Header and Triggers', () => {
         await user.click(copyButton)
 
         expect(writeTextMock).toHaveBeenCalled()
+        expect(await screen.findByRole('alert')).toHaveTextContent(COPY_REFUSED_MESSAGE)
         expect(screen.queryByText('Copied')).not.toBeInTheDocument()
         expect(screen.getByRole('button', {name: /Copy/i})).toBeInTheDocument()
+    })
+
+    test('says so when the clipboard refuses the JSON of a storage object', async () => {
+        const user = userEvent.setup()
+        Object.defineProperty(navigator, 'clipboard', {
+            value: {writeText: vi.fn().mockRejectedValue(new Error('Clipboard permission denied'))},
+            configurable: true,
+        })
+
+        const bucket: CloudResource = {...longNamedLambda, id: 'bucket', name: 'bucket', service: 'storage'}
+        const object: StorageObject = {
+            name: 'first.txt', key: 'first.txt', type: 'object', size: 1,
+            lastModified: null, metadata: {contentType: 'text/plain'},
+        }
+        renderWithClient(<ResourceInspector resource={bucket} object={object} />)
+        await user.click(screen.getByRole('tab', {name: 'JSON'}))
+        await user.click(screen.getByRole('button', {name: 'Copy'}))
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(COPY_REFUSED_MESSAGE)
+    })
+
+    test('clears the refusal when another resource is selected', async () => {
+        const user = userEvent.setup()
+        Object.defineProperty(navigator, 'clipboard', {
+            value: {writeText: vi.fn().mockRejectedValue(new Error('Clipboard permission denied'))},
+            configurable: true,
+        })
+
+        const {rerender} = renderWithClient(<ResourceInspector resource={longNamedLambda} />)
+        await user.click(screen.getByRole('tab', {name: 'JSON'}))
+        await user.click(screen.getByRole('button', {name: 'Copy'}))
+        expect(await screen.findByRole('alert')).toHaveTextContent(COPY_REFUSED_MESSAGE)
+
+        rerender(
+            <QueryClientProvider client={new QueryClient()}>
+                <ResourceInspector resource={{...longNamedLambda, id: 'next-lambda', name: 'next-lambda'}} />
+            </QueryClientProvider>,
+        )
+
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    test('clears the refusal when a later copy succeeds', async () => {
+        const user = userEvent.setup()
+        const writeTextMock = vi.fn()
+            .mockRejectedValueOnce(new Error('Clipboard permission denied'))
+            .mockResolvedValueOnce(undefined)
+        Object.defineProperty(navigator, 'clipboard', {
+            value: {writeText: writeTextMock},
+            configurable: true,
+        })
+
+        renderWithClient(<ResourceInspector resource={longNamedLambda} />)
+        await user.click(screen.getByRole('tab', {name: 'JSON'}))
+        await user.click(screen.getByRole('button', {name: 'Copy'}))
+        expect(await screen.findByRole('alert')).toHaveTextContent(COPY_REFUSED_MESSAGE)
+
+        await user.click(screen.getByRole('button', {name: 'Copy'}))
+
+        expect(await screen.findByText('Copied')).toBeInTheDocument()
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
 
     test('resets copied state when resource selection changes', async () => {

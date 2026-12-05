@@ -11,7 +11,7 @@ import { formatBytes } from "@/lib/format";
 import { InspectorTabs, type InspectorTab } from "@/components/InspectorTabs";
 import { ResourceTagsEditor } from "@/components/ResourceTagsEditor";
 import { resourceTags } from "@/lib/resourceTags";
-import { useCopyToClipboard } from "@/lib/useCopyToClipboard";
+import { COPY_REFUSED_MESSAGE, useCopyToClipboard } from "@/lib/useCopyToClipboard";
 import { lazyPanel } from "@/lib/lazyPanel";
 
 const LogsExplorerPanel = lazyPanel(() => import("@/components/LogsExplorerPanel").then((m) => m.LogsExplorerPanel));
@@ -46,7 +46,7 @@ export function ResourceInspector({
   inspectNotice,
 }: ResourceInspectorProps) {
   const [activeTab, setActiveTab] = useState<InspectorTab>('plain');
-  const {copied: copiedJson, copy: copyJson, reset: resetCopyJson} = useCopyToClipboard();
+  const {copied: copiedJson, copyFailed: copyJsonFailed, copy: copyJson, reset: resetCopyJson} = useCopyToClipboard();
   const [showTriggers, setShowTriggers] = useState(false);
   const isLambda = Boolean(
     resource && (resource.service === "serverless" || resource.type === "lambda")
@@ -118,44 +118,13 @@ export function ResourceInspector({
           </div>
         )}
         {activeTab === 'json' && (
-          <div
-            role="tabpanel"
-            id="object-tabpanel-json"
-            aria-labelledby="object-tab-json"
-            style={{ position: "relative" }}
-          >
-            <button
-              className="button compact"
-              type="button"
-              title="Copy JSON data"
-              style={{
-                position: "absolute",
-                top: "8px",
-                right: "8px",
-                zIndex: 2,
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "4px",
-                fontSize: "11px",
-                padding: "2px 8px",
-                height: "24px",
-              }}
-              onClick={() => handleCopyJson(object.metadata)}
-            >
-              {copiedJson ? (
-                <Check size={12} style={{ color: "var(--status-ok)" }} />
-              ) : (
-                <Copy size={12} />
-              )}
-              <span>{copiedJson ? "Copied" : "Copy"}</span>
-            </button>
-            <pre
-              className="metadata-block"
-              style={{ borderTop: "none", paddingTop: "36px" }}
-            >
-              {JSON.stringify(object.metadata, null, 2)}
-            </pre>
-          </div>
+          <InspectorJsonPanel
+            idPrefix="object"
+            metadata={object.metadata}
+            copied={copiedJson}
+            copyFailed={copyJsonFailed}
+            onCopy={handleCopyJson}
+          />
         )}
         {activeTab === 'table' && (
           <div
@@ -494,44 +463,13 @@ export function ResourceInspector({
       )}
 
       {activeTab === 'json' && (
-        <div
-          role="tabpanel"
-          id="inspector-tabpanel-json"
-          aria-labelledby="inspector-tab-json"
-          style={{ position: "relative" }}
-        >
-          <button
-            className="button compact"
-            type="button"
-            title="Copy JSON data"
-            style={{
-              position: "absolute",
-              top: "8px",
-              right: "8px",
-              zIndex: 2,
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "4px",
-              fontSize: "11px",
-              padding: "2px 8px",
-              height: "24px",
-            }}
-            onClick={() => handleCopyJson(resource.metadata)}
-          >
-            {copiedJson ? (
-              <Check size={12} style={{ color: "var(--status-ok)" }} />
-            ) : (
-              <Copy size={12} />
-            )}
-            <span>{copiedJson ? "Copied" : "Copy"}</span>
-          </button>
-          <pre
-            className="metadata-block"
-            style={{ borderTop: "none", paddingTop: "36px" }}
-          >
-            {JSON.stringify(resource.metadata, null, 2)}
-          </pre>
-        </div>
+        <InspectorJsonPanel
+          idPrefix="inspector"
+          metadata={resource.metadata}
+          copied={copiedJson}
+          copyFailed={copyJsonFailed}
+          onCopy={handleCopyJson}
+        />
       )}
 
       {activeTab === 'table' && (
@@ -702,6 +640,70 @@ function InspectorItem({ label, value }: { label: string; value: string }) {
     <div>
       <p className="metric-label">{label}</p>
       <p className="metric-value mono">{value}</p>
+    </div>
+  );
+}
+
+function InspectorJsonPanel({
+  idPrefix,
+  metadata,
+  copied,
+  copyFailed,
+  onCopy,
+}: {
+  idPrefix: "object" | "inspector";
+  metadata: Record<string, unknown>;
+  copied: boolean;
+  copyFailed: boolean;
+  onCopy: (metadata: Record<string, unknown>) => void;
+}) {
+  return (
+    <div
+      role="tabpanel"
+      id={`${idPrefix}-tabpanel-json`}
+      aria-labelledby={`${idPrefix}-tab-json`}
+      style={{ position: "relative" }}
+    >
+      <button
+        className="button compact"
+        type="button"
+        title="Copy JSON data"
+        style={{
+          position: "absolute",
+          top: "8px",
+          right: "8px",
+          zIndex: 2,
+          display: "inline-flex",
+          alignItems: "center",
+          gap: "4px",
+          fontSize: "11px",
+          padding: "2px 8px",
+          height: "24px",
+        }}
+        onClick={() => onCopy(metadata)}
+      >
+        {copied ? (
+          <Check size={12} style={{ color: "var(--status-ok)" }} />
+        ) : (
+          <Copy size={12} />
+        )}
+        <span>{copied ? "Copied" : "Copy"}</span>
+      </button>
+      {/* The button sits over the top of the JSON, so the alert takes its place
+          below the button and the JSON closes up under it. */}
+      {copyFailed && (
+        <div style={{ padding: "40px 8px 0" }}>
+          <p className="form-error" role="alert" style={{ margin: 0 }}>
+            {COPY_REFUSED_MESSAGE}
+          </p>
+        </div>
+      )}
+      <pre
+        className="metadata-block"
+        style={{ borderTop: "none", paddingTop: copyFailed ? "8px" : "36px" }}
+      >
+        {JSON.stringify(metadata, null, 2)}
+      </pre>
     </div>
   );
 }
