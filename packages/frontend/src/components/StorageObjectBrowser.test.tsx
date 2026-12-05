@@ -266,6 +266,34 @@ describe('StorageObjectBrowser storage cache', () => {
         expect(screen.getByTitle('Delete a.txt')).toHaveFocus()
     })
 
+    test('after a confirmed delete, focus moves to the next object\'s Delete, else the previous one', async () => {
+        const user = userEvent.setup()
+        vi.mocked(deleteStorageObject).mockResolvedValue(undefined)
+        renderBrowser()
+        await screen.findByText('a.txt')
+
+        screen.getByTitle('Delete a.txt').focus()
+        await user.keyboard('{Enter}')
+        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        expect(screen.getByTitle('Delete b.txt')).toHaveFocus()
+
+        await user.keyboard('{Enter}')
+        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        expect(screen.getByTitle('Delete a.txt')).toHaveFocus()
+    })
+
+    test('after deleting the only object, focus moves to the bucket heading', async () => {
+        const user = userEvent.setup()
+        vi.mocked(listStorageObjects).mockResolvedValue(listing('a.txt'))
+        vi.mocked(deleteStorageObject).mockResolvedValue(undefined)
+        renderBrowser()
+        await screen.findByText('a.txt')
+
+        await user.click(screen.getByTitle('Delete a.txt'))
+        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        expect(screen.getByRole('heading', {name: 'logs'})).toHaveFocus()
+    })
+
     test('cancelling one object delete is not blocked by another delete in flight', async () => {
         const user = userEvent.setup()
         const gate = deferred()

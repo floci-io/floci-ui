@@ -57,6 +57,7 @@ export function StorageObjectBrowser({cloud, resource, capabilities = [], runtim
     const [createFolderOpen, setCreateFolderOpen] = useState(false)
     const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null)
     const returnFocusToKey = useRef<string | null>(null)
+    const headingRef = useRef<HTMLHeadingElement | null>(null)
     const [copyObject, setCopyObject] = useState<StorageObject | null>(null)
     const [search, setSearch] = useState('')
     const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set())
@@ -270,7 +271,7 @@ export function StorageObjectBrowser({cloud, resource, capabilities = [], runtim
             <div className="object-browser-header">
                 <div>
                     <p className="eyebrow">Objects</p>
-                    <h2>{resource.name}</h2>
+                    <h2 ref={headingRef} tabIndex={-1}>{resource.name}</h2>
                     <div className="object-browser-subtitle">
                         <ObjectBreadcrumb prefix={prefix} onNavigate={navigate}/>
                         <span>{totalFolders} folders, {totalFiles} {objectLabel}</span>
@@ -482,6 +483,11 @@ export function StorageObjectBrowser({cloud, resource, capabilities = [], runtim
                                                 <span>Delete {object.name}?</span>
                                                 <button className="button danger compact" type="button" disabled={deleteMut.isPending} onClick={() => {
                                                     if (target) deleteMut.mutate({object, target})
+                                                    // The row is about to go, so focus lands on a neighbour that stays.
+                                                    const index = filteredFiles.findIndex((file) => file.key === object.key)
+                                                    const neighbour = filteredFiles[index + 1] ?? filteredFiles[index - 1]
+                                                    if (neighbour) returnFocusToKey.current = neighbour.key
+                                                    else headingRef.current?.focus()
                                                     setDeleteConfirm(null)
                                                 }}>
                                                     Confirm
