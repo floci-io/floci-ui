@@ -35,8 +35,9 @@ function crudCapabilities(noun: string): CapabilitySchema<ResourceActionName>[] 
 }
 
 /**
- * Queue message verbs shared by SQS and OCI Queue. Pub/Sub's pull semantics
- * (acks, subscriptions) differ, so these are not offered on the GCP schema.
+ * Queue message verbs shared by SQS, OCI Queue and Pub/Sub. On a Pub/Sub topic a
+ * send publishes, a receive pulls from the topic's subscriptions and a delete
+ * acknowledges; there is no purge.
  */
 const queueMessageCapabilities: CapabilitySchema<ResourceActionName>[] = [
     {name: 'sendMessage', label: 'Send Message', enabled: true, status: 'available', runtimeRequired: true},
@@ -264,6 +265,6 @@ export function gcpMessagingSchema(): ServiceSchema {
         actions: ['list', 'create', 'inspect', 'delete'],
         filters: messagingFilters,
         columns: pubSubColumns,
-        capabilities: {resourceActions: crudCapabilities('topic')},
+        capabilities: {resourceActions: [...crudCapabilities('topic'), ...queueMessageCapabilities]},
     }
 }
