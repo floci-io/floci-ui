@@ -1,7 +1,7 @@
 # @floci/mcp
 
 An [MCP](https://modelcontextprotocol.io) server for [Floci](https://floci.io), the free local emulators
-for AWS, Azure, GCP and OCI. One set of eleven tools reaches every service the
+for AWS, Azure, GCP and OCI. One set of twelve tools reaches every service the
 [Floci console](https://github.com/floci-io/floci-ui) shows: list, create, inspect and delete resources,
 and run each service's own actions (invoke a function, send and receive messages, upload and download
 objects, query a table, encrypt with a key, start an instance, ...).

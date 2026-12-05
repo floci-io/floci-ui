@@ -12,7 +12,7 @@ import type {RuntimeProbe} from '../service/runtimeProbe'
 import {actionsFor, MCP_ACTIONS} from './actions'
 import {MCP_REQUEST_TIMEOUT_SECONDS, mcpOriginAllowed} from './http'
 import {activityLog} from '../service/activityLog'
-import {actionChanges, actionOperation, actionResourceName, createMcpServer, mcpReadOnlyFromEnv, type McpChange, type McpServerOptions} from './server'
+import {actionChanges, actionOperation, actionResourceName, boundedMap, createMcpServer, mcpReadOnlyFromEnv, type McpChange, type McpServerOptions} from './server'
 
 function stubProbes(): Record<CloudProvider, RuntimeProbe> {
     const reachable: RuntimeProbe = async () => {}
@@ -94,14 +94,14 @@ describe('Floci MCP server', () => {
         const {client} = await connect()
         const names = (await client.listTools()).tools.map((tool) => tool.name)
         expect(names).toEqual([
-            'floci_status', 'connection_info', 'list_services', 'describe_service', 'list_resources', 'get_resource',
+            'floci_status', 'connection_info', 'list_services', 'describe_service', 'list_resources', 'find_resources', 'get_resource',
             'create_resource', 'update_resource', 'delete_resource', 'update_tags', 'run_action',
         ])
 
         const readOnly = await connect({readOnly: true})
         const tools = (await readOnly.client.listTools()).tools
         expect(tools.map((tool) => tool.name)).toEqual([
-            'floci_status', 'connection_info', 'list_services', 'describe_service', 'list_resources', 'get_resource', 'run_action',
+            'floci_status', 'connection_info', 'list_services', 'describe_service', 'list_resources', 'find_resources', 'get_resource', 'run_action',
         ])
         expect(tools.every((tool) => tool.annotations?.readOnlyHint === true)).toBe(true)
     })
@@ -219,6 +219,131 @@ describe('Floci MCP server', () => {
         expect(actionOperation('object.upload')).toBe('Upload object')
         expect(actionOperation('collection.create')).toBe('Create collection')
         expect(actionOperation('invoke')).toBe('Invoke')
+    })
+
+    test('find_resources searches every available service and reports the ones that failed', async () => {
+        const bucketAdapter = {
+            cloud: 'aws',
+            service: 'storage',
+            schema: () => ({...queueSchema, service: 'storage', displayName: 'Buckets'}),
+            // Ignores the search, as some adapters do, so the tool filters too.
+            list: async () => [
+                {...queue('orders-archive'), service: 'storage', type: 'bucket'},
+                {...queue('logs'), service: 'storage', type: 'bucket'},
+            ],
+            get: async () => null,
+        } as unknown as CloudServiceAdapter
+        const brokenAdapter = {
+            cloud: 'aws',
+            service: 'nosql',
+            schema: () => ({...queueSchema, service: 'nosql', displayName: 'Tables'}),
+            list: async () => {
+                throw new Error('runtime down')
+            },
+            get: async () => null,
+        } as unknown as CloudServiceAdapter
+        const registry = new CloudAdapterRegistry([queueAdapter([]), bucketAdapter, brokenAdapter])
+        const service = new CloudProxyService(registry, stubProbes(), null)
+        const {client} = await connect({serviceFor: () => service})
+
+        const found = JSON.parse((await call(client, 'find_resources', {cloud: 'aws', query: 'ORDERS'})).text)
+        expect(found.servicesSearched).toBe(3)
+        const byService = [...found.matches].sort((a: {service: string}, b: {service: string}) => a.service.localeCompare(b.service))
+        expect(byService).toEqual([
+            {service: 'messaging', displayName: expect.any(String), resources: [{id: 'orders', name: 'orders', type: 'queue', region: 'us-east-1'}]},
+            {service: 'storage', displayName: expect.any(String), resources: [{id: 'orders-archive', name: 'orders-archive', type: 'bucket', region: 'us-east-1'}]},
+        ])
+        expect(found.failed).toEqual([{service: 'nosql', error: 'runtime down'}])
+
+        const narrowed = JSON.parse((await call(client, 'find_resources', {cloud: 'aws', query: 'orders', services: ['storage', 'kms']})).text)
+        expect(narrowed.servicesSearched).toBe(1)
+        expect(narrowed.matches.map((m: {service: string}) => m.service)).toEqual(['storage'])
+        expect(narrowed.notSearched).toEqual(['kms'])
+    })
+
+    test('find_resources finds what an adapter\'s narrower search would hide, and a narrowed search skips a stalled probe', async () => {
+        const logsAdapter = {
+            cloud: 'aws',
+            service: 'logs',
+            schema: () => ({...queueSchema, service: 'logs', displayName: 'Log groups'}),
+            // CloudWatch Logs takes the search as a name prefix.
+            list: async (query?: {search?: string}) => [{...queue('/aws/lambda/orders'), service: 'logs', type: 'log-group'}]
+                .filter((r) => !query?.search || r.name.startsWith(query.search)),
+            get: async () => null,
+        } as unknown as CloudServiceAdapter
+        const stalledAdapter = {
+            cloud: 'aws',
+            service: 'xray',
+            schema: () => ({...queueSchema, service: 'xray', displayName: 'Traces'}),
+            resolveDescriptorOverride: () => new Promise(() => {}),
+            list: async () => [],
+            get: async () => null,
+        } as unknown as CloudServiceAdapter
+        const service = new CloudProxyService(new CloudAdapterRegistry([logsAdapter, stalledAdapter]), stubProbes(), null)
+        const {client} = await connect({serviceFor: () => service})
+
+        const found = JSON.parse((await call(client, 'find_resources', {cloud: 'aws', query: 'lambda', services: ['logs']})).text)
+        expect(found.matches).toEqual([{service: 'logs', displayName: expect.any(String), resources: [{id: '/aws/lambda/orders', name: '/aws/lambda/orders', type: 'log-group', region: 'us-east-1'}]}])
+        expect(found.failed).toEqual([])
+    })
+
+    test('find_resources keeps a match that only a searched listing returns, as a capped one would drop it', async () => {
+        const athenaAdapter = {
+            cloud: 'aws',
+            service: 'analytics',
+            schema: () => ({...queueSchema, service: 'analytics', displayName: 'Queries'}),
+            // Keeps the newest entries only, unless the search narrows the list first.
+            list: async (query?: {search?: string}) => (query?.search
+                ? [{...queue('old-orders-query'), service: 'analytics', type: 'query'}]
+                : [{...queue('newest-query'), service: 'analytics', type: 'query'}]),
+            get: async () => null,
+        } as unknown as CloudServiceAdapter
+        const service = new CloudProxyService(new CloudAdapterRegistry([athenaAdapter]), stubProbes(), null)
+        const {client} = await connect({serviceFor: () => service})
+
+        const found = JSON.parse((await call(client, 'find_resources', {cloud: 'aws', query: 'orders', services: ['analytics']})).text)
+        expect(found.matches.flatMap((m: {resources: Array<{id: string}>}) => m.resources.map((r) => r.id))).toEqual(['old-orders-query'])
+    })
+
+    test('find_resources frees a service\'s slot only once both of its listings have settled', async () => {
+        let slowSettled = false
+        const failingAdapter = {
+            cloud: 'aws',
+            service: 'analytics',
+            schema: () => ({...queueSchema, service: 'analytics', displayName: 'Queries'}),
+            list: async (query?: {search?: string}) => {
+                if (query?.search) throw new Error('search refused')
+                await new Promise((r) => setTimeout(r, 50))
+                slowSettled = true
+                return []
+            },
+            get: async () => null,
+        } as unknown as CloudServiceAdapter
+        const service = new CloudProxyService(new CloudAdapterRegistry([failingAdapter]), stubProbes(), null)
+        const {client} = await connect({serviceFor: () => service})
+
+        const found = JSON.parse((await call(client, 'find_resources', {cloud: 'aws', query: 'x', services: ['analytics']})).text)
+        expect(found.failed).toEqual([{service: 'analytics', error: 'search refused'}])
+        expect(slowSettled).toBe(true)
+    })
+
+    test('boundedMap answers a silent item late, keeps its slot until it settles, and never starts past the deadline', async () => {
+        let running = 0
+        let peak = 0
+        const started: number[] = []
+        const hang = new Set([0, 1])
+        const results = await boundedMap([0, 1, 2, 3, 4], 2, 20, 120, async (n) => {
+            started.push(n)
+            running++
+            peak = Math.max(peak, running)
+            await new Promise((r) => setTimeout(r, hang.has(n) ? 1_000 : 5))
+            running--
+            return `ok ${n}`
+        }, (n, wasStarted) => (wasStarted ? `late ${n}` : `skipped ${n}`))
+
+        expect(peak).toBe(2)
+        expect(started).toEqual([0, 1])
+        expect(results).toEqual(['late 0', 'late 1', 'skipped 2', 'skipped 3', 'skipped 4'])
     })
 
     test('a server scoped to one cloud offers no other', async () => {

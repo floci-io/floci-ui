@@ -17,7 +17,7 @@ import {spawn} from 'node:child_process'
 import {createInterface} from 'node:readline'
 
 const EXPECTED_TOOLS = [
-    'connection_info', 'create_resource', 'delete_resource', 'describe_service', 'floci_status', 'get_resource',
+    'connection_info', 'create_resource', 'delete_resource', 'describe_service', 'find_resources', 'floci_status', 'get_resource',
     'list_resources', 'list_services', 'run_action', 'update_resource', 'update_tags',
 ]
 const TIMEOUT_MS = 60_000

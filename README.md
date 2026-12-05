@@ -90,7 +90,7 @@ Start the emulators you need (`floci aws start`, or `docker compose up`), then r
 | Node 20 or later | `claude mcp add floci -- npx -y @floci/mcp` |
 | The console running | `claude mcp add --transport http floci http://localhost:4500/api/mcp` |
 
-Ask the agent to call `floci_status` to check it. Cursor, Claude Desktop, Codex, Windsurf and Kiro configuration, the eleven tools and the variables are in the [MCP guide](docs/mcp.md).
+Ask the agent to call `floci_status` to check it. Cursor, Claude Desktop, Codex, Windsurf and Kiro configuration, the twelve tools and the variables are in the [MCP guide](docs/mcp.md).
 
 ## Features
 
