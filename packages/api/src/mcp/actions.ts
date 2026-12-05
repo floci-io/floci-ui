@@ -82,6 +82,34 @@ function action<S extends z.ZodRawShape>(
     }
 }
 
+/**
+ * Reads a body up to maxBytes, or answers null and stops reading once it is
+ * longer, so a runtime that sends no length cannot fill the API's memory.
+ */
+async function readAtMost(body: BodyInit, maxBytes: number): Promise<Uint8Array | null> {
+    const reader = new Response(body).body?.getReader()
+    if (!reader) return new Uint8Array()
+    const chunks: Uint8Array[] = []
+    let length = 0
+    for (;;) {
+        const {done, value} = await reader.read()
+        if (done) break
+        length += value.length
+        if (length > maxBytes) {
+            await reader.cancel()
+            return null
+        }
+        chunks.push(value)
+    }
+    const bytes = new Uint8Array(length)
+    let offset = 0
+    for (const chunk of chunks) {
+        bytes.set(chunk, offset)
+        offset += chunk.length
+    }
+    return bytes
+}
+
 function base64Bytes(value: string, field: string, maxBytes: number): Uint8Array {
     if (!/^[A-Za-z0-9+/]*={0,2}$/.test(value) || value.length % 4 !== 0) {
         throw new ValidationError(`${field} must be base64`)
@@ -291,9 +319,9 @@ const OBJECT_ACTIONS: Record<ObjectActionName, McpAction | null> = {
                 await new Response(object.body).body?.cancel()
                 return {key: i.key, contentType: object.contentType, contentLength: object.contentLength, truncated: true}
             }
-            const bytes = new Uint8Array(await new Response(object.body).arrayBuffer())
-            if (bytes.length > MAX_OBJECT_DOWNLOAD_BYTES) {
-                return {key: i.key, contentType: object.contentType, contentLength: bytes.length, truncated: true}
+            const bytes = await readAtMost(object.body, MAX_OBJECT_DOWNLOAD_BYTES)
+            if (bytes === null) {
+                return {key: i.key, contentType: object.contentType, contentLength: object.contentLength, truncated: true}
             }
             const meta = {key: i.key, contentType: object.contentType, contentLength: bytes.length}
             return TEXT_CONTENT_TYPE.test(object.contentType)

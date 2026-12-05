@@ -168,6 +168,7 @@ describe('OciStorageAdapter', () => {
         stubFetch(() => new Response('hello', {status: 200, headers: {'content-type': 'text/plain', 'content-length': '5'}}))
         const download = await adapter().getObject('app', 'a.txt')
 
+        expect(download.body).toBeInstanceOf(ReadableStream)
         expect(await new Response(download.body).text()).toBe('hello')
         expect(download.contentType).toBe('text/plain')
         expect(download.contentLength).toBe(5)

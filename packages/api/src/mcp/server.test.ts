@@ -421,6 +421,36 @@ describe('run_action inputs', () => {
         expect(keyQuery.safeParse({partitionKey: 'p', sortKey: {operator: '=', value: '1'}}).success).toBe(false)
     })
 
+    test('a download with no length stops reading once it passes the cap', async () => {
+        const chunk = new Uint8Array(256 * 1024)
+        let pulled = 0
+        let cancelled = false
+        const body = new ReadableStream<Uint8Array>({
+            pull(controller) {
+                pulled++
+                controller.enqueue(chunk)
+            },
+            cancel() {
+                cancelled = true
+            },
+        })
+        const service = {getObject: async () => ({body, contentType: 'application/octet-stream', contentLength: null})}
+        const download = MCP_ACTIONS.get('object.download')!
+        const result = await download.run({...target('storage'), service: service as never}, {key: 'big.bin'})
+
+        expect(result).toEqual({key: 'big.bin', contentType: 'application/octet-stream', contentLength: null, truncated: true})
+        expect(cancelled).toBe(true)
+        expect(pulled).toBeLessThan(10)
+    })
+
+    test('a small download comes back as text', async () => {
+        const service = {getObject: async () => ({body: new Response('hello').body!, contentType: 'text/plain', contentLength: null})}
+        const download = MCP_ACTIONS.get('object.download')!
+        const result = await download.run({...target('storage'), service: service as never}, {key: 'a.txt'})
+
+        expect(result).toEqual({key: 'a.txt', contentType: 'text/plain', contentLength: 5, text: 'hello'})
+    })
+
     test('creating a collection names it', () => {
         const create = MCP_ACTIONS.get('collection.create')!.input
         expect(create.safeParse({name: 'app-2026-12-03'}).success).toBe(true)
