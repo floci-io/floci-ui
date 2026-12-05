@@ -9,7 +9,7 @@ import {serviceForAccount} from '../cloudProxy'
 import type {CloudProxyService} from '../service/CloudProxyService'
 import {resolveScopedCloud} from '../service/defaultCloud'
 import {connectionInfo} from './connectionInfo'
-import {actionsFor, capabilityOf, capabilityUsable, MCP_ACTIONS, type McpActionKind} from './actions'
+import {actionsFor, capabilityOf, capabilityUsable, MCP_ACTIONS, type ActionTarget, type McpAction, type McpActionKind} from './actions'
 
 const CLOUDS = ['aws', 'azure', 'gcp', 'oci'] as const satisfies readonly CloudProvider[]
 
@@ -45,6 +45,25 @@ export function actionOperation(action: string): string {
     const words = verb.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase()
     const phrase = level ? `${words} ${level}` : words
     return phrase.charAt(0).toUpperCase() + phrase.slice(1)
+}
+
+/**
+ * Whether a run_action call changes the emulator. An action's own readsOnly check wins over its kind:
+ * item.query is a read, but a DynamoDB INSERT, UPDATE or DELETE statement run through it is not.
+ */
+export function actionChanges(entry: McpAction, target: ActionTarget, input: Record<string, unknown>): boolean {
+    return !(entry.readsOnly?.(target, input) ?? entry.kind === 'read')
+}
+
+/**
+ * The resource a run_action call changed, down to the child it acted on (`bucket/key`, `table/item`),
+ * as the console's activity recorder names it. A copy names its destination.
+ */
+export function actionResourceName(id: string, input: Record<string, unknown>): string {
+    const text = (key: string) => (typeof input[key] === 'string' && input[key] ? input[key] as string : undefined)
+    const destination = text('destinationKey')
+    if (destination) return `${text('destinationResourceId') ?? id}/${destination}`
+    return [id, text('collectionId'), text('key') ?? text('itemId') ?? text('name')].filter(Boolean).join('/')
 }
 
 /** `FLOCI_MCP_READ_ONLY=true` (or 1) keeps an agent to reads. */
@@ -335,9 +354,8 @@ export function createMcpServer(options: McpServerOptions = {}): McpServer {
                 throw new NotSupportedError(`This ${args.action} can change the emulator, and this server is read-only`)
             }
             // A read changes nothing, so it is not reported, as the console records only changes.
-            const changes = entry.kind !== 'read' && !(entry.readsOnly?.(actionTarget, parsed.data) ?? false)
-            if (!changes) return entry.run(actionTarget, parsed.data)
-            return recorded({cloud: c, service: serviceType, operation: actionOperation(args.action), resourceName: args.id},
+            if (!actionChanges(entry, actionTarget, parsed.data)) return entry.run(actionTarget, parsed.data)
+            return recorded({cloud: c, service: serviceType, operation: actionOperation(args.action), resourceName: actionResourceName(args.id, parsed.data)},
                 () => entry.run(actionTarget, parsed.data))
         })
 

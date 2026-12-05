@@ -12,7 +12,7 @@ import type {RuntimeProbe} from '../service/runtimeProbe'
 import {actionsFor, MCP_ACTIONS} from './actions'
 import {MCP_REQUEST_TIMEOUT_SECONDS, mcpOriginAllowed} from './http'
 import {activityLog} from '../service/activityLog'
-import {actionOperation, createMcpServer, mcpReadOnlyFromEnv, type McpChange, type McpServerOptions} from './server'
+import {actionChanges, actionOperation, actionResourceName, createMcpServer, mcpReadOnlyFromEnv, type McpChange, type McpServerOptions} from './server'
 
 function stubProbes(): Record<CloudProvider, RuntimeProbe> {
     const reachable: RuntimeProbe = async () => {}
@@ -194,6 +194,24 @@ describe('Floci MCP server', () => {
                 status: 'failed', statusCode: 404, detail: 'Resource not found: Queue "missing" does not exist',
             },
         ])
+    })
+
+    test('records a query that writes, and not one that reads', () => {
+        const query = MCP_ACTIONS.get('item.query')!
+        const table = {service: null as never, cloud: 'aws' as const, serviceType: 'nosql' as never, id: 'orders'}
+        expect(actionChanges(query, table, {query: 'DELETE FROM "orders" WHERE pk = \'1\''})).toBe(true)
+        expect(actionChanges(query, table, {query: 'SELECT * FROM "orders"'})).toBe(false)
+        expect(actionChanges(MCP_ACTIONS.get('sendMessage')!, table, {body: 'hi'})).toBe(true)
+        expect(actionChanges(MCP_ACTIONS.get('object.list')!, table, {})).toBe(false)
+    })
+
+    test('names the child an action changed, and the destination of a copy', () => {
+        expect(actionResourceName('bucket-a', {sourceKey: 'report.txt', destinationKey: 'copy.txt', destinationResourceId: 'bucket-b'})).toBe('bucket-b/copy.txt')
+        expect(actionResourceName('bucket-a', {sourceKey: 'report.txt', destinationKey: 'copy.txt'})).toBe('bucket-a/copy.txt')
+        expect(actionResourceName('bucket-a', {key: 'logs/today.txt', text: 'x'})).toBe('bucket-a/logs/today.txt')
+        expect(actionResourceName('db', {collectionId: 'users', itemId: '7'})).toBe('db/users/7')
+        expect(actionResourceName('group', {name: 'stream-1'})).toBe('group/stream-1')
+        expect(actionResourceName('orders', {body: 'hi'})).toBe('orders')
     })
 
     test('names an action the way the activity feed names operations', () => {
