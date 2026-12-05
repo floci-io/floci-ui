@@ -117,3 +117,61 @@ describe('GcpPubSubAdapter', () => {
         await expect(adapter().delete('nope')).rejects.toBeInstanceOf(NotFoundError)
     })
 })
+
+describe('GcpPubSubAdapter messages', () => {
+    const SUBS = '/v1/projects/floci-local/subscriptions'
+    const json = (body: unknown) => new Response(JSON.stringify(body), {status: 200, headers: {'content-type': 'application/json'}})
+
+    test('publishes the body as base64 data with its attributes', async () => {
+        const calls = stubFetch(() => json({messageIds: ['42']}))
+        const sent = await adapter().sendMessage('events', 'héllo', {kind: 'order'})
+
+        expect(sent).toEqual({messageId: '42'})
+        expect(calls[0].url).toBe(`${ENDPOINT}${TOPICS_PATH}/events:publish`)
+        expect(JSON.parse(String(calls[0].init?.body))).toEqual({messages: [{data: Buffer.from('héllo').toString('base64'), attributes: {kind: 'order'}}]})
+    })
+
+    test('pulls from the topic\'s own subscriptions, across pages, and acknowledges on the one a message came from', async () => {
+        const calls = stubFetch((url) => {
+            if (url === `${ENDPOINT}${SUBS}`) {
+                return json({
+                    subscriptions: [
+                        {name: 'projects/floci-local/subscriptions/workers', topic: 'projects/floci-local/topics/events'},
+                        {name: 'projects/floci-local/subscriptions/other', topic: 'projects/floci-local/topics/audit'},
+                    ],
+                    nextPageToken: 'p2',
+                })
+            }
+            if (url === `${ENDPOINT}${SUBS}?pageToken=p2`) {
+                return json({subscriptions: [{name: 'projects/floci-local/subscriptions/audit-copy', topic: 'projects/floci-local/topics/events'}]})
+            }
+            if (url.endsWith('/workers:pull')) {
+                return json({receivedMessages: [{ackId: 'ack:1', message: {messageId: '7', data: Buffer.from('hi').toString('base64'), attributes: {kind: 'order'}}}]})
+            }
+            return json({})
+        })
+
+        const messages = await adapter().receiveMessages('events', 5)
+        expect(messages).toEqual([{
+            messageId: '7',
+            body: 'hi',
+            receiptHandle: 'workers:ack:1',
+            attributes: {Subscription: 'workers'},
+            messageAttributes: {kind: {dataType: 'String', value: 'order'}},
+        }])
+        expect(calls.filter((c) => c.url.endsWith(':pull')).map((c) => [c.url.split('/').pop(), JSON.parse(String(c.init?.body))])).toEqual([
+            ['workers:pull', {maxMessages: 5}],
+            ['audit-copy:pull', {maxMessages: 4}],
+        ])
+
+        await adapter().deleteMessage('events', messages[0].receiptHandle)
+        const ack = calls[calls.length - 1]
+        expect(ack.url).toBe(`${ENDPOINT}${SUBS}/workers:acknowledge`)
+        expect(JSON.parse(String(ack.init?.body))).toEqual({ackIds: ['ack:1']})
+    })
+
+    test('a topic with no subscription has nothing to receive from', async () => {
+        stubFetch(() => json({subscriptions: []}))
+        await expect(adapter().receiveMessages('events')).rejects.toBeInstanceOf(ValidationError)
+    })
+})
