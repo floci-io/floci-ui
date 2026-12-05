@@ -160,14 +160,24 @@ describe('GcpPubSubAdapter messages', () => {
             messageAttributes: {kind: {dataType: 'String', value: 'order'}},
         }])
         expect(calls.filter((c) => c.url.endsWith(':pull')).map((c) => [c.url.split('/').pop(), JSON.parse(String(c.init?.body))])).toEqual([
-            ['workers:pull', {maxMessages: 5}],
-            ['audit-copy:pull', {maxMessages: 4}],
+            ['workers:pull', {maxMessages: 5, returnImmediately: true}],
+            ['audit-copy:pull', {maxMessages: 4, returnImmediately: true}],
         ])
 
         await adapter().deleteMessage('events', messages[0].receiptHandle)
         const ack = calls[calls.length - 1]
         expect(ack.url).toBe(`${ENDPOINT}${SUBS}/workers:acknowledge`)
         expect(JSON.parse(String(ack.init?.body))).toEqual({ackIds: ['ack:1']})
+    })
+
+    test('refuses a receipt handle from another topic\'s subscription', async () => {
+        const calls = stubFetch(() => json({subscriptions: [
+            {name: 'projects/floci-local/subscriptions/workers', topic: 'projects/floci-local/topics/events'},
+            {name: 'projects/floci-local/subscriptions/other', topic: 'projects/floci-local/topics/audit'},
+        ]}))
+
+        await expect(adapter().deleteMessage('events', 'other:ack:9')).rejects.toBeInstanceOf(ValidationError)
+        expect(calls.some((c) => c.url.endsWith(':acknowledge'))).toBe(false)
     })
 
     test('a topic with no subscription has nothing to receive from', async () => {

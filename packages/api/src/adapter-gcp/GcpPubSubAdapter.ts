@@ -131,7 +131,9 @@ export class GcpPubSubAdapter implements CloudServiceAdapter {
             const pulled = await this.client.json<PubSubPullResponse>(`${this.subscriptionsPath()}/${encodeURIComponent(subscription)}:pull`, {
                 method: 'POST',
                 headers: {'content-type': 'application/json'},
-                body: JSON.stringify({maxMessages: maxMessages - received.length}),
+                // Without returnImmediately a pull on an empty subscription waits for a message, and the ack
+                // deadline of what earlier subscriptions answered runs while it does.
+                body: JSON.stringify({maxMessages: maxMessages - received.length, returnImmediately: true}),
             })
             for (const item of pulled?.receivedMessages ?? []) {
                 if (!item.ackId || !item.message) continue
@@ -156,12 +158,15 @@ export class GcpPubSubAdapter implements CloudServiceAdapter {
     }
 
     /** Acknowledges the message on the subscription it was pulled from. */
-    async deleteMessage(_id: string, receiptHandle: string): Promise<void> {
+    async deleteMessage(id: string, receiptHandle: string): Promise<void> {
         const separator = receiptHandle.indexOf(':')
         if (separator <= 0 || separator === receiptHandle.length - 1) {
             throw new ValidationError('The receipt handle is not one this topic answered')
         }
         const subscription = receiptHandle.slice(0, separator)
+        if (!(await this.subscriptionsOf(id)).includes(subscription)) {
+            throw new ValidationError(`The receipt handle comes from ${subscription}, which is not a subscription of topic ${id}`)
+        }
         await this.client.json(`${this.subscriptionsPath()}/${encodeURIComponent(subscription)}:acknowledge`, {
             method: 'POST',
             headers: {'content-type': 'application/json'},
