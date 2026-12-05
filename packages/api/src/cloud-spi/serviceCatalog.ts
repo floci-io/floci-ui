@@ -218,7 +218,7 @@ export const SERVICE_CATALOG = {
     },
     messaging: {
         displayName: 'Messaging',
-        displayNameByCloud: {aws: 'SQS', gcp: 'Pub/Sub', oci: 'Queue'},
+        displayNameByCloud: {aws: 'SQS', azure: 'Service Bus', gcp: 'Pub/Sub', oci: 'Queue'},
         description: 'Exchange messages between applications.',
         descriptionByCloud: {
             aws: 'Queue messages between applications.',
