@@ -17,6 +17,7 @@ import {
     awsOpenSearchSchema,
 } from '../cloud-spi/openSearchSchema'
 import type {CloudResource, CloudServiceAdapter, CreateResourceInput, ResourceQuery, ServiceSchema} from '../cloud-spi/types'
+import {regionFromArn} from './arnRegion'
 
 const DETAIL_CONCURRENCY = 5
 
@@ -182,10 +183,6 @@ function filterBySearch(resources: CloudResource[], search?: string): CloudResou
     return resources.filter((resource) =>
         resource.name.toLowerCase().includes(normalized)
         || (resource.metadata.engineVersion as string | undefined)?.toLowerCase().includes(normalized))
-}
-
-function regionFromArn(arn?: string): string | null {
-    return arn?.split(':')[3] || null
 }
 
 function isNotFound(error: unknown): boolean {

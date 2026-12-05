@@ -35,6 +35,7 @@ import type {
     ResourceQuery,
     ServiceSchema,
 } from '../cloud-spi/types'
+import {regionFromArn} from './arnRegion'
 
 const DESCRIBE_BATCH_SIZE = 10
 // ExecuteStatement rejects a Statement longer than this with a ValidationException.
@@ -495,10 +496,6 @@ function filterNamesBySearch(names: string[], search?: string): string[] {
     const normalized = search?.trim().toLowerCase()
     if (!normalized) return names
     return names.filter((name) => name.toLowerCase().includes(normalized))
-}
-
-function regionFromArn(arn?: string): string | null {
-    return arn?.split(':')[3] || null
 }
 
 function isValidTableName(value: string): boolean {

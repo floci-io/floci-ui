@@ -10,6 +10,7 @@ import {
 import {awsSchedulerSchema} from '../cloud-spi/schedulerSchema'
 import {ValidationError} from '../cloud-spi/errors'
 import type {CloudResource, CloudServiceAdapter, CreateResourceInput, ResourceQuery, ServiceSchema} from '../cloud-spi/types'
+import {regionFromArn} from './arnRegion'
 
 const SCHEDULE_PREFIX = 'schedule:'
 const DEFAULT_GROUP = 'default'
@@ -183,10 +184,6 @@ function requiredValue(value: unknown, field: string): string {
 
 function stringValue(value: unknown): string {
     return typeof value === 'string' ? value.trim() : ''
-}
-
-function regionFromArn(arn?: string): string | null {
-    return arn?.split(':')[3] || null
 }
 
 function isNotFound(error: unknown): boolean {

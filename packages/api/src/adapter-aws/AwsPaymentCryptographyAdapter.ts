@@ -62,6 +62,7 @@ import type {
     ResourceQuery,
     ServiceSchema,
 } from '../cloud-spi/types'
+import {regionFromArn} from './arnRegion'
 
 type KeyTag = {key: string; value: string}
 
@@ -1161,11 +1162,6 @@ function requiredAliasName(value: unknown): string {
         )
     }
     return name
-}
-
-/** `arn:aws:payment-cryptography:us-east-1:000000000000:key/<id>`: the region is the 4th field. */
-function regionFromArn(arn: string | undefined): string | null {
-    return arn?.split(':')[3] || null
 }
 
 function isoDate(value: Date | undefined): string | null {

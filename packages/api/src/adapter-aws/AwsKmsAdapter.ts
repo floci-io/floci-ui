@@ -31,6 +31,7 @@ import type {
     ResourceQuery,
     ServiceSchema,
 } from '../cloud-spi/types'
+import {regionFromArn} from './arnRegion'
 
 type KeyTag = {key: string; value: string}
 
@@ -396,11 +397,6 @@ function toResource(metadata: KeyMetadata, tagLookup: TagLookup): CloudResource 
             ...(tagLookup.unavailable ? {tagsUnavailable: true} : {}),
         },
     }
-}
-
-/** `arn:aws:kms:us-east-1:000000000000:key/<uuid>` — the region is the 4th field. */
-function regionFromArn(arn: string | undefined): string | null {
-    return arn?.split(':')[3] || null
 }
 
 /** Matches on the id and the description, because the id alone is an opaque uuid. */

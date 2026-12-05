@@ -28,6 +28,7 @@ import type {
 } from '../cloud-spi/types'
 import type {SqlDataClient, SqlDataConnection} from '../adapter-azure/MssqlDataClient'
 import {PostgresDataClient} from '../adapter-azure/PostgresDataClient'
+import {regionFromArn} from './arnRegion'
 
 /** DSQL serves every cluster on 5432, with one database, signed in as admin with an IAM token. */
 const DSQL_PORT = 5432
@@ -301,10 +302,6 @@ function filterBySearch(resources: CloudResource[], search?: string): CloudResou
     if (!normalized) return resources
     return resources.filter((resource) =>
         resource.name.toLowerCase().includes(normalized) || resource.id.toLowerCase().includes(normalized))
-}
-
-function regionFromArn(arn?: string): string | null {
-    return arn?.split(':')[3] || null
 }
 
 function isNotFound(error: unknown): boolean {
