@@ -5,6 +5,7 @@ import {CloudError, toHttpError, ValidationError} from '../cloud-spi/errors'
 import type {CloudProvider} from '../cloud-spi/types'
 import {isPolicyRemoval} from '../cloud-spi/keyPolicy'
 import {ACCOUNT_HEADER, REGION_HEADER} from './clouds'
+import type {McpChange} from '../mcp/server'
 import {
     activityLog,
     ActivityLog,
@@ -313,6 +314,20 @@ function sourceFor(userAgent: string): string {
     if (ua.includes('terraform') || ua.includes('opentofu')) return 'Terraform/OpenTofu'
     if (BROWSER_USER_AGENT.test(ua)) return 'Floci UI'
     return 'API client'
+}
+
+/** The source an agent's changes through the console's MCP route are recorded under. */
+export const MCP_SOURCE = 'AI agent (MCP)'
+
+/**
+ * Records what an agent changes through the console's `/api/mcp`. Every MCP
+ * call is one POST to that path, so the request recorder below cannot tell
+ * what it did; the MCP server reports each change itself.
+ */
+export function mcpChangeRecorder(log: ActivityLog = activityLog, path = '/api/mcp'): (change: McpChange) => void {
+    return (change) => {
+        log.record({...change, source: MCP_SOURCE, httpMethod: 'POST', path})
+    }
 }
 
 /**

@@ -9,7 +9,7 @@ import { scopedAwsRoutes } from "./routes/scoped";
 import { createEc2Service } from "./services/ec2";
 import { createEksService } from "./services/eks";
 import clouds, { EXPORT_ACTION } from "./routes/clouds";
-import { activityRecorder, createActivityRoutes } from "./routes/activity";
+import { activityRecorder, createActivityRoutes, mcpChangeRecorder } from "./routes/activity";
 import { activityLog } from "./service/activityLog";
 import { createHealthRoutes } from "./routes/health";
 import { NotFoundError, toHttpError } from "./cloud-spi/errors";
@@ -121,10 +121,12 @@ export function createApiApp(
   app.route("/api/activity", createActivityRoutes(activityLog));
   // The same adapters as MCP tools, for AI agents (Streamable HTTP, stateless).
   if (mcpEnabledFromEnv()) {
+    // An agent's changes land in the same feed as the console's own.
+    const recordMcpChange = mcpChangeRecorder(activityLog, MCP_PATH);
     app.on(["GET", "POST", "DELETE"], MCP_PATH, (c) => {
       if (!mcpOriginAllowed(c.req.raw, trustedOrigins)) return c.json({ error: "Forbidden" }, 403);
       c.env?.server?.timeout(c.req.raw, MCP_REQUEST_TIMEOUT_SECONDS);
-      return handleMcpRequest(c.req.raw, { scope, ...mcpOptions });
+      return handleMcpRequest(c.req.raw, { scope, onChange: recordMcpChange, ...mcpOptions });
     });
   }
 

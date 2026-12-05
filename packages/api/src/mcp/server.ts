@@ -21,6 +21,30 @@ export interface McpServerOptions {
     /** Offer only the tools and actions that change nothing. */
     readOnly?: boolean
     version?: string
+    /** Told of every change a tool makes, whether it worked or not; reads are not reported. */
+    onChange?: (change: McpChange) => void
+}
+
+/** One change an agent made, in the words the console's activity feed uses. */
+export interface McpChange {
+    cloud: CloudProvider
+    service: CloudServiceType
+    /** Create, Update, Delete, Tag, or the action in words: Send message, Upload object, ... */
+    operation: string
+    resourceType: string | null
+    resourceName: string | null
+    status: 'success' | 'failed'
+    statusCode: number
+    /** The failure as the tool reported it. */
+    detail: string | null
+}
+
+/** `object.upload` reads as "Upload object", `sendMessage` as "Send message". */
+export function actionOperation(action: string): string {
+    const [level, verb] = action.includes('.') ? action.split('.', 2) : [null, action]
+    const words = verb.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase()
+    const phrase = level ? `${words} ${level}` : words
+    return phrase.charAt(0).toUpperCase() + phrase.slice(1)
 }
 
 /** `FLOCI_MCP_READ_ONLY=true` (or 1) keeps an agent to reads. */
@@ -44,9 +68,18 @@ function ok(value: unknown): CallToolResult {
  */
 function failure(err: unknown): CallToolResult {
     if (!(err instanceof CloudError) && !(err instanceof Error)) console.error(err)
+    const {status, code, text} = describeFailure(err)
+    return {isError: true, content: [{type: 'text', text: `${text} (${code}, HTTP ${status})`}]}
+}
+
+function describeFailure(err: unknown): {status: number; code: string; text: string} {
     const {status, body} = toHttpError(err, mapAwsSdkError)
-    const text = body.detail ? `${body.message}: ${body.detail}` : body.message
-    return {isError: true, content: [{type: 'text', text: `${text} (${body.code}, HTTP ${status})`}]}
+    return {status, code: body.code, text: body.detail ? `${body.message}: ${body.detail}` : body.message}
+}
+
+function stringField(value: unknown, key: string): string | null {
+    const field = value !== null && typeof value === 'object' ? (value as Record<string, unknown>)[key] : undefined
+    return typeof field === 'string' && field.length > 0 ? field : null
 }
 
 /**
@@ -88,6 +121,29 @@ export function createMcpServer(options: McpServerOptions = {}): McpServer {
             proxy: serviceFor(input.account, input.region),
             cloud: input.cloud,
             serviceType: input.service as CloudServiceType,
+        }
+    }
+
+    /** Runs one change and reports it, worked or failed, to onChange. */
+    const recorded = async <T>(
+        change: {cloud: CloudProvider; service: CloudServiceType; operation: string; resourceName: string | null},
+        run: () => Promise<T>,
+    ): Promise<T> => {
+        try {
+            const result = await run()
+            options.onChange?.({
+                ...change,
+                resourceType: stringField(result, 'type'),
+                resourceName: change.resourceName ?? stringField(result, 'name') ?? stringField(result, 'id'),
+                status: 'success',
+                statusCode: 200,
+                detail: null,
+            })
+            return result
+        } catch (err) {
+            const {status, text} = describeFailure(err)
+            options.onChange?.({...change, resourceType: null, status: 'failed', statusCode: status, detail: text})
+            throw err
         }
     }
 
@@ -204,7 +260,9 @@ export function createMcpServer(options: McpServerOptions = {}): McpServer {
         },
         async (input) => {
             const {proxy, cloud: c, serviceType} = target(input)
-            return proxy.createResource(c, serviceType, {values: input.values})
+            const named = stringField(input.values, 'name')
+            return recorded({cloud: c, service: serviceType, operation: 'Create', resourceName: named},
+                () => proxy.createResource(c, serviceType, {values: input.values}))
         })
 
     tool('update_resource', 'write', 'Update a resource',
@@ -217,15 +275,18 @@ export function createMcpServer(options: McpServerOptions = {}): McpServer {
         },
         async (input) => {
             const {proxy, cloud: c, serviceType} = target(input)
-            return proxy.updateResource(c, serviceType, input.id, {values: input.values})
+            return recorded({cloud: c, service: serviceType, operation: 'Update', resourceName: input.id},
+                () => proxy.updateResource(c, serviceType, input.id, {values: input.values}))
         })
 
     tool('delete_resource', 'destructive', 'Delete a resource',
         'Delete a resource.', {cloud, service, id, ...scoped},
         async (input) => {
             const {proxy, cloud: c, serviceType} = target(input)
-            await proxy.deleteResource(c, serviceType, input.id)
-            return {ok: true}
+            return recorded({cloud: c, service: serviceType, operation: 'Delete', resourceName: input.id}, async () => {
+                await proxy.deleteResource(c, serviceType, input.id)
+                return {ok: true}
+            })
         })
 
     tool('update_tags', 'write', 'Update tags',
@@ -238,8 +299,10 @@ export function createMcpServer(options: McpServerOptions = {}): McpServer {
         },
         async (input) => {
             const {proxy, cloud: c, serviceType} = target(input)
-            await proxy.updateTags(c, serviceType, input.id, input.tags)
-            return {ok: true}
+            return recorded({cloud: c, service: serviceType, operation: 'Tag', resourceName: input.id}, async () => {
+                await proxy.updateTags(c, serviceType, input.id, input.tags)
+                return {ok: true}
+            })
         })
 
     // In a read-only server run_action is itself a read tool, and refuses any action that writes.
@@ -271,7 +334,11 @@ export function createMcpServer(options: McpServerOptions = {}): McpServer {
             if (readOnly && entry.readsOnly && !entry.readsOnly(actionTarget, parsed.data)) {
                 throw new NotSupportedError(`This ${args.action} can change the emulator, and this server is read-only`)
             }
-            return entry.run(actionTarget, parsed.data)
+            // A read changes nothing, so it is not reported, as the console records only changes.
+            const changes = entry.kind !== 'read' && !(entry.readsOnly?.(actionTarget, parsed.data) ?? false)
+            if (!changes) return entry.run(actionTarget, parsed.data)
+            return recorded({cloud: c, service: serviceType, operation: actionOperation(args.action), resourceName: args.id},
+                () => entry.run(actionTarget, parsed.data))
         })
 
     return server

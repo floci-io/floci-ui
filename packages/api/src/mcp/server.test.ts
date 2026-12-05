@@ -11,7 +11,8 @@ import {CloudProxyService} from '../service/CloudProxyService'
 import type {RuntimeProbe} from '../service/runtimeProbe'
 import {actionsFor, MCP_ACTIONS} from './actions'
 import {MCP_REQUEST_TIMEOUT_SECONDS, mcpOriginAllowed} from './http'
-import {createMcpServer, mcpReadOnlyFromEnv, type McpServerOptions} from './server'
+import {activityLog} from '../service/activityLog'
+import {actionOperation, createMcpServer, mcpReadOnlyFromEnv, type McpChange, type McpServerOptions} from './server'
 
 function stubProbes(): Record<CloudProvider, RuntimeProbe> {
     const reachable: RuntimeProbe = async () => {}
@@ -175,6 +176,33 @@ describe('Floci MCP server', () => {
         expect(calls).toEqual([])
     })
 
+    test('reports each change, worked or failed, and no read', async () => {
+        const changes: McpChange[] = []
+        const {client} = await connect({onChange: (change) => changes.push(change)})
+        await call(client, 'list_resources', {cloud: 'aws', service: 'messaging'})
+        await call(client, 'get_resource', {cloud: 'aws', service: 'messaging', id: 'orders'})
+        await call(client, 'create_resource', {cloud: 'aws', service: 'messaging', values: {queueName: 'jobs'}})
+        await call(client, 'run_action', {cloud: 'aws', service: 'messaging', id: 'orders', action: 'sendMessage', input: {body: 'hi'}})
+        await call(client, 'run_action', {cloud: 'aws', service: 'messaging', id: 'orders', action: 'purgeQueue'})
+        await call(client, 'delete_resource', {cloud: 'aws', service: 'messaging', id: 'missing'})
+
+        expect(changes).toEqual([
+            {cloud: 'aws', service: 'messaging', operation: 'Create', resourceType: 'queue', resourceName: 'jobs', status: 'success', statusCode: 200, detail: null},
+            {cloud: 'aws', service: 'messaging', operation: 'Send message', resourceType: null, resourceName: 'orders', status: 'success', statusCode: 200, detail: null},
+            {
+                cloud: 'aws', service: 'messaging', operation: 'Delete', resourceType: null, resourceName: 'missing',
+                status: 'failed', statusCode: 404, detail: 'Resource not found: Queue "missing" does not exist',
+            },
+        ])
+    })
+
+    test('names an action the way the activity feed names operations', () => {
+        expect(actionOperation('sendMessage')).toBe('Send message')
+        expect(actionOperation('object.upload')).toBe('Upload object')
+        expect(actionOperation('collection.create')).toBe('Create collection')
+        expect(actionOperation('invoke')).toBe('Invoke')
+    })
+
     test('a server scoped to one cloud offers no other', async () => {
         const {client} = await connect({scope: 'azure'})
         const result = await call(client, 'describe_service', {cloud: 'aws', service: 'messaging'})
@@ -279,6 +307,18 @@ describe('the console API\'s /api/mcp route', () => {
         const list = await rpc({jsonrpc: '2.0', id: 2, method: 'tools/list'})
         const tools = (await list.json()).result.tools.map((tool: {name: string}) => tool.name)
         expect(tools).toContain('describe_service')
+    })
+
+    test('records an agent\'s changes in the console\'s activity feed', async () => {
+        await rpc({
+            jsonrpc: '2.0', id: 1, method: 'tools/call',
+            params: {name: 'create_resource', arguments: {cloud: 'aws', service: 'messaging', values: {queueName: 'agent-made'}}},
+        })
+        const entry = activityLog.query({search: 'agent-made'}).items[0]
+        expect(entry).toMatchObject({
+            cloud: 'aws', service: 'messaging', operation: 'Create', resourceName: 'agent-made',
+            status: 'success', source: 'AI agent (MCP)', httpMethod: 'POST', path: '/api/mcp',
+        })
     })
 
     test('raises the request timeout, so a long emptyBucket still answers', async () => {
