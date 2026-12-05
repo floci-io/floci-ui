@@ -115,7 +115,6 @@ export function DynamicResourceView({
   >();
   const [createOpen, setCreateOpen] = useState(false);
   const [clearConfirm, setClearConfirm] = useState(false);
-  const [isDeleteMulti, setIsDeleteMulti] = useState(false);
   const [selectedItems, setSelectedItems] = useState<CloudResource[]>([]);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   // Kept with the account, region, cloud and service it was for, like the
@@ -142,7 +141,6 @@ export function DynamicResourceView({
   const changeFilter = (name: string, value: string) => {
     setChosenFilters((current) => ({ ...current, [name]: value }));
     selectResource(undefined);
-    setIsDeleteMulti(false);
     setSelectedItems([]);
   };
 
@@ -478,7 +476,6 @@ export function DynamicResourceView({
         });
       } else {
         setBulkDeleteError(null);
-        setIsDeleteMulti(false);
         setSuccessToast(
           `Successfully deleted ${succeededIds.size} resource(s).`,
         );
@@ -616,7 +613,6 @@ export function DynamicResourceView({
     setUpdateError(null);
     setSearch("");
     setDatabaseTab("instances");
-    setIsDeleteMulti(false);
     setSelectedItems([]);
   }, [accountId, region, cloud, service]);
 
@@ -905,7 +901,7 @@ export function DynamicResourceView({
                       </>
                     ) : (
                       <button
-                        className="button danger"
+                        className="button"
                         type="button"
                         disabled={!canUseRuntime}
                         onClick={() => setClearConfirm(true)}
@@ -917,7 +913,7 @@ export function DynamicResourceView({
                   )}
                   {canCreate && (
                     <button
-                      className="button"
+                      className="button primary"
                       type="button"
                       disabled={!canCreateResource}
                       title={createCapability?.reason}
@@ -971,15 +967,13 @@ export function DynamicResourceView({
                       ? "Loading"
                       : "Refresh"}
                   </button>
-                  {emptyCapability && (
+                  {emptyCapability && storageTarget && (
                     <button
-                      className="button danger"
+                      className="button"
                       type="button"
                       disabled={!canEmptyBucket}
                       title={
-                        !storageTarget
-                          ? "Select a bucket to empty it."
-                          : objectWritesPending
+                        objectWritesPending
                             ? "Waiting for object writes to this bucket to finish."
                             : emptyCapability.reason
                       }
@@ -1015,33 +1009,22 @@ export function DynamicResourceView({
                         </button>
                       </>
                     ) : (
-                      <button
-                        className="button danger"
-                        type="button"
-                        disabled={
-                          !canUseRuntime ||
-                          resourcesQuery.isFetching ||
-                          deleteMultipleMut.isPending ||
-                          emptyMut.isPending
-                        }
-                        onClick={() => {
-                          if (!isDeleteMulti) {
-                            setIsDeleteMulti(true);
-                          } else if (selectedItems.length > 0) {
-                            setDeleteConfirm(true);
-                          } else {
-                            setIsDeleteMulti(false);
-                            setSelectedItems([]);
+                      selectedItems.length > 0 && (
+                        <button
+                          className="button"
+                          type="button"
+                          disabled={
+                            !canUseRuntime ||
+                            resourcesQuery.isFetching ||
+                            deleteMultipleMut.isPending ||
+                            emptyMut.isPending
                           }
-                        }}
-                      >
-                        <Trash2 size={14} />
-                        {isDeleteMulti && selectedItems.length > 0
-                          ? `Delete Selected (${selectedItems.length})`
-                          : isDeleteMulti
-                          ? "Cancel Selection"
-                          : "Delete Multiple"}
-                      </button>
+                          onClick={() => setDeleteConfirm(true)}
+                        >
+                          <Trash2 size={14} />
+                          {`Delete Selected (${selectedItems.length})`}
+                        </button>
+                      )
                     )
                   )}
                 </div>
@@ -1157,7 +1140,7 @@ export function DynamicResourceView({
                 onDelete: (resource) => deleteMut.mutate(resource),
                 canDeleteResource,
                 onRetry: () => resourcesQuery.refetch(),
-                isDeleteMulti,
+                isDeleteMulti: canDelete && !viewingDeleted,
                 selectedItems,
                 onToggleSelect: (resource) => selectMultiple(resource),
                 onToggleSelectAll: () => selectMultiple(!isAllSelected),
