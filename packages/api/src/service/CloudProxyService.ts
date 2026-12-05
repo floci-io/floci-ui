@@ -70,7 +70,7 @@ import type {
 } from '../cloud-spi/childCollections'
 import {ConflictError, NotFoundError, NotSupportedError, RefusalError} from '../cloud-spi/errors'
 import {CloudAdapterRegistry} from '../registry/CloudAdapterRegistry'
-import {SERVICE_CATALOG_ENTRIES, descriptionFor, displayNameFor, docsUrlFor, routeFor} from '../cloud-spi/serviceCatalog'
+import {SERVICE_CATALOG_ENTRIES, descriptionFor, displayNameFor, docsUrlFor, routeFor, type ServiceCatalogEntry} from '../cloud-spi/serviceCatalog'
 import {toHttpError} from '../cloud-spi/errors'
 import {mapAwsSdkError} from '../adapter-aws/awsErrors'
 import {endpointFor, runtimeProbes, type RuntimeProbe} from './runtimeProbe'
@@ -146,29 +146,38 @@ export class CloudProxyService {
      * thing needed to make a service appear as available in the UI.
      */
     async services(cloud: CloudProvider): Promise<CloudServiceDescriptor[]> {
-        return Promise.all(SERVICE_CATALOG_ENTRIES.map(async (entry) => {
-            const adapter = this.registry.get(cloud, entry.service)
-            const override = (await adapter?.resolveDescriptorOverride?.()) ?? adapter?.descriptorOverride?.() ?? {}
-            const derived: CloudAvailability = entry.legacyAvailability?.[cloud]
-                ?? (adapter ? 'available' : 'coming_soon')
-            const availability = override.availability ?? derived
-            const displayName = override.displayName ?? displayNameFor(entry, cloud)
+        return Promise.all(SERVICE_CATALOG_ENTRIES.map((entry) => this.describeService(cloud, entry)))
+    }
 
-            return {
-                cloud,
-                service: entry.service,
-                displayName,
-                description: descriptionFor(entry, cloud),
-                docsUrl: docsUrlFor(entry, cloud),
-                availability,
-                reason: override.reason ?? unavailableReason(availability, cloud, displayName),
-                route: routeFor(entry, cloud),
-                iconKey: entry.iconKey,
-                group: entry.group,
-                order: entry.order,
-                ...(entry.globalIn?.includes(cloud) ? {global: true} : {}),
-            }
-        }))
+    /** One service's descriptor, so a caller that needs a few does not wait on every adapter's probe. */
+    async serviceDescriptor(cloud: CloudProvider, service: CloudServiceType): Promise<CloudServiceDescriptor> {
+        const entry = SERVICE_CATALOG_ENTRIES.find((e) => e.service === service)
+        if (!entry) throw new NotFoundError(`Unknown service ${service}`)
+        return this.describeService(cloud, entry)
+    }
+
+    private async describeService(cloud: CloudProvider, entry: ServiceCatalogEntry): Promise<CloudServiceDescriptor> {
+        const adapter = this.registry.get(cloud, entry.service)
+        const override = (await adapter?.resolveDescriptorOverride?.()) ?? adapter?.descriptorOverride?.() ?? {}
+        const derived: CloudAvailability = entry.legacyAvailability?.[cloud]
+            ?? (adapter ? 'available' : 'coming_soon')
+        const availability = override.availability ?? derived
+        const displayName = override.displayName ?? displayNameFor(entry, cloud)
+
+        return {
+            cloud,
+            service: entry.service,
+            displayName,
+            description: descriptionFor(entry, cloud),
+            docsUrl: docsUrlFor(entry, cloud),
+            availability,
+            reason: override.reason ?? unavailableReason(availability, cloud, displayName),
+            route: routeFor(entry, cloud),
+            iconKey: entry.iconKey,
+            group: entry.group,
+            order: entry.order,
+            ...(entry.globalIn?.includes(cloud) ? {global: true} : {}),
+        }
     }
 
     /**

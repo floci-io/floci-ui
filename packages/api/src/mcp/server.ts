@@ -3,30 +3,67 @@ import type {CallToolResult, ToolAnnotations} from '@modelcontextprotocol/sdk/ty
 import {z} from 'zod'
 import {mapAwsSdkError} from '../adapter-aws/awsErrors'
 import {CloudError, NotFoundError, NotSupportedError, toHttpError, ValidationError} from '../cloud-spi/errors'
-import {isServiceType} from '../cloud-spi/serviceCatalog'
-import type {CloudProvider, CloudServiceType, ServiceSchema} from '../cloud-spi/types'
+import {isServiceType, SERVICE_TYPES} from '../cloud-spi/serviceCatalog'
+import type {CloudProvider, CloudResource, CloudServiceType, ServiceSchema} from '../cloud-spi/types'
 import {serviceForAccount} from '../cloudProxy'
 import type {CloudProxyService} from '../service/CloudProxyService'
 import {resolveScopedCloud} from '../service/defaultCloud'
-import {mapWithLimit} from '../concurrency'
 import {connectionInfo} from './connectionInfo'
 import {actionsFor, capabilityOf, capabilityUsable, MCP_ACTIONS, type ActionTarget, type McpAction, type McpActionKind} from './actions'
 
 const CLOUDS = ['aws', 'azure', 'gcp', 'oci'] as const satisfies readonly CloudProvider[]
 
-/** find_resources lists this many services at once, and gives each this long. */
+/** find_resources lists this many services at once, gives each this long, and answers within the total. */
 const FIND_CONCURRENCY = 6
 export const FIND_SERVICE_TIMEOUT_MS = 10_000
+export const FIND_TOTAL_TIMEOUT_MS = 30_000
 /** Above this many matches in one service, the rest are counted, not listed. */
 const FIND_MAX_PER_SERVICE = 25
 
-/** The value, or a rejection once `ms` passes; the call itself is left to finish. */
-function within<T>(promise: Promise<T>, ms: number): Promise<T> {
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const timeout = new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`no answer within ${ms / 1000} s`)), ms)
+/**
+ * Runs `work` over the items, at most `limit` at a time, and answers once every item has an answer or
+ * `totalMs` passes. An item silent after `itemMs` is answered by `late`, but keeps its slot until its work
+ * settles: an adapter call cannot be cancelled, and freeing the slot would run more than `limit` at once.
+ * Items not started by the deadline are answered by `late` as well, and never start.
+ */
+export function boundedMap<T, R>(
+    items: T[],
+    limit: number,
+    itemMs: number,
+    totalMs: number,
+    work: (item: T) => Promise<R>,
+    late: (item: T, started: boolean) => R,
+): Promise<R[]> {
+    if (items.length === 0) return Promise.resolve([])
+    return new Promise((resolve) => {
+        const results = new Map<number, R>()
+        let next = 0
+        let open = true
+        const finish = () => {
+            if (!open) return
+            open = false
+            clearTimeout(total)
+            resolve(items.map((item, i) => (results.has(i) ? results.get(i) as R : late(item, i < next))))
+        }
+        const answer = (i: number, result: R) => {
+            if (!open || results.has(i)) return
+            results.set(i, result)
+            if (results.size === items.length) finish()
+        }
+        const start = () => {
+            if (!open || next >= items.length) return
+            const i = next++
+            const timer = setTimeout(() => answer(i, late(items[i], true)), itemMs)
+            work(items[i])
+                .then((result) => answer(i, result), () => answer(i, late(items[i], true)))
+                .finally(() => {
+                    clearTimeout(timer)
+                    start()
+                })
+        }
+        const total = setTimeout(finish, totalMs)
+        for (let k = 0; k < Math.min(limit, items.length); k++) start()
     })
-    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
 }
 
 export interface McpServerOptions {
@@ -288,22 +325,35 @@ export function createMcpServer(options: McpServerOptions = {}): McpServer {
             if (!clouds.includes(input.cloud)) throw new NotFoundError('Unknown cloud')
             const proxy = serviceFor(input.account, input.region)
             const wanted = input.services ? new Set(input.services) : null
-            const searchable = (await proxy.services(input.cloud))
-                .filter((d) => d.availability === 'available' && (!wanted || wanted.has(d.service)))
             const needle = input.query.toLowerCase()
-            const searched = await mapWithLimit(searchable, FIND_CONCURRENCY, async (d) => {
-                try {
-                    const listed = await within(proxy.listResources(input.cloud, d.service, {search: input.query}), FIND_SERVICE_TIMEOUT_MS)
-                    // Not every adapter filters on search, so the match is checked here too.
-                    const found = listed.filter((r) => r.name.toLowerCase().includes(needle) || r.id.toLowerCase().includes(needle))
-                    return {service: d.service, displayName: d.displayName, found}
-                } catch (err) {
-                    return {service: d.service, displayName: d.displayName, error: err instanceof Error ? err.message : String(err)}
-                }
-            })
+            type Outcome = {service: string; skipped?: true; displayName?: string; found?: CloudResource[]; error?: string}
+            // Each service is described inside its own slot and deadline, so one slow availability probe
+            // holds up only that service, and a narrowed search never waits on the others.
+            const outcomes = await boundedMap<CloudServiceType, Outcome>(
+                SERVICE_TYPES.filter((s) => !wanted || wanted.has(s)),
+                FIND_CONCURRENCY, FIND_SERVICE_TIMEOUT_MS, FIND_TOTAL_TIMEOUT_MS,
+                async (service) => {
+                    try {
+                        const descriptor = await proxy.serviceDescriptor(input.cloud, service)
+                        if (descriptor.availability !== 'available') return {service, skipped: true}
+                        // Listed without the search: an adapter's own search can be narrower than "contains"
+                        // (CloudWatch Logs takes it as a name prefix), and would hide a match.
+                        const listed = await proxy.listResources(input.cloud, service, {})
+                        const found = listed.filter((r) => r.name.toLowerCase().includes(needle) || r.id.toLowerCase().includes(needle))
+                        return {service, displayName: descriptor.displayName, found}
+                    } catch (err) {
+                        return {service, error: err instanceof Error ? err.message : String(err)}
+                    }
+                },
+                (service, started) => ({
+                    service,
+                    error: started ? `no answer within ${FIND_SERVICE_TIMEOUT_MS / 1000} s` : 'not searched: the search ran out of time',
+                }),
+            )
+            const searched = outcomes.filter((o) => !o.skipped)
             return {
                 query: input.query,
-                servicesSearched: searchable.length,
+                servicesSearched: searched.length,
                 matches: searched.flatMap((r) => (r.found && r.found.length > 0 ? [{
                     service: r.service,
                     displayName: r.displayName,
@@ -311,7 +361,7 @@ export function createMcpServer(options: McpServerOptions = {}): McpServer {
                     ...(r.found.length > FIND_MAX_PER_SERVICE ? {more: r.found.length - FIND_MAX_PER_SERVICE} : {}),
                 }] : [])),
                 failed: searched.flatMap((r) => (r.error ? [{service: r.service, error: r.error}] : [])),
-                ...(wanted ? {notSearched: [...wanted].filter((w) => !searchable.some((d) => d.service === w))} : {}),
+                ...(wanted ? {notSearched: [...wanted].filter((w) => !searched.some((o) => o.service === w))} : {}),
             }
         })
 

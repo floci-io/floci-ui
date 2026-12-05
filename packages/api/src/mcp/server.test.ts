@@ -13,6 +13,7 @@ import {actionsFor, MCP_ACTIONS} from './actions'
 import {MCP_REQUEST_TIMEOUT_SECONDS, mcpOriginAllowed} from './http'
 import {activityLog} from '../service/activityLog'
 import {actionChanges, actionOperation, actionResourceName, createMcpServer, mcpReadOnlyFromEnv, type McpChange, type McpServerOptions} from './server'
+import {boundedMap, createMcpServer, mcpReadOnlyFromEnv, type McpServerOptions} from './server'
 
 function stubProbes(): Record<CloudProvider, RuntimeProbe> {
     const reachable: RuntimeProbe = async () => {}
@@ -257,6 +258,51 @@ describe('Floci MCP server', () => {
         expect(narrowed.servicesSearched).toBe(1)
         expect(narrowed.matches.map((m: {service: string}) => m.service)).toEqual(['storage'])
         expect(narrowed.notSearched).toEqual(['kms'])
+    })
+
+    test('find_resources finds what an adapter\'s narrower search would hide, and a narrowed search skips a stalled probe', async () => {
+        const logsAdapter = {
+            cloud: 'aws',
+            service: 'logs',
+            schema: () => ({...queueSchema, service: 'logs', displayName: 'Log groups'}),
+            // CloudWatch Logs takes the search as a name prefix.
+            list: async (query?: {search?: string}) => [{...queue('/aws/lambda/orders'), service: 'logs', type: 'log-group'}]
+                .filter((r) => !query?.search || r.name.startsWith(query.search)),
+            get: async () => null,
+        } as unknown as CloudServiceAdapter
+        const stalledAdapter = {
+            cloud: 'aws',
+            service: 'xray',
+            schema: () => ({...queueSchema, service: 'xray', displayName: 'Traces'}),
+            resolveDescriptorOverride: () => new Promise(() => {}),
+            list: async () => [],
+            get: async () => null,
+        } as unknown as CloudServiceAdapter
+        const service = new CloudProxyService(new CloudAdapterRegistry([logsAdapter, stalledAdapter]), stubProbes(), null)
+        const {client} = await connect({serviceFor: () => service})
+
+        const found = JSON.parse((await call(client, 'find_resources', {cloud: 'aws', query: 'lambda', services: ['logs']})).text)
+        expect(found.matches).toEqual([{service: 'logs', displayName: expect.any(String), resources: [{id: '/aws/lambda/orders', name: '/aws/lambda/orders', type: 'log-group', region: 'us-east-1'}]}])
+        expect(found.failed).toEqual([])
+    })
+
+    test('boundedMap answers a silent item late, keeps its slot until it settles, and never starts past the deadline', async () => {
+        let running = 0
+        let peak = 0
+        const started: number[] = []
+        const hang = new Set([0, 1])
+        const results = await boundedMap([0, 1, 2, 3, 4], 2, 20, 120, async (n) => {
+            started.push(n)
+            running++
+            peak = Math.max(peak, running)
+            await new Promise((r) => setTimeout(r, hang.has(n) ? 1_000 : 5))
+            running--
+            return `ok ${n}`
+        }, (n, wasStarted) => (wasStarted ? `late ${n}` : `skipped ${n}`))
+
+        expect(peak).toBe(2)
+        expect(started).toEqual([0, 1])
+        expect(results).toEqual(['late 0', 'late 1', 'skipped 2', 'skipped 3', 'skipped 4'])
     })
 
     test('a server scoped to one cloud offers no other', async () => {
