@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import {afterEach, describe, expect, test, vi} from "vitest";
 import {
   deleteQueueMessage,
+  purgeQueue,
   receiveQueueMessages,
   sendQueueMessage,
   type QueueMessage,
@@ -50,7 +51,7 @@ describe("SqsMessagingPanel", () => {
     const user = userEvent.setup();
     const onMessagesChanged = vi.fn();
 
-    render(<SqsMessagingPanel cloud="oci" resource={ociQueue} runtimeReachable={true} onMessagesChanged={onMessagesChanged}/>);
+    render(<SqsMessagingPanel cloud="oci" service="messaging" canPurge={false} resource={ociQueue} runtimeReachable={true} onMessagesChanged={onMessagesChanged}/>);
 
     expect(screen.queryByRole("button", {name: "Purge"})).not.toBeInTheDocument();
     expect(screen.queryByText("Custom attributes")).not.toBeInTheDocument();
@@ -72,11 +73,52 @@ describe("SqsMessagingPanel", () => {
     expect(onMessagesChanged).toHaveBeenCalledTimes(3);
   });
 
+  test("sends to and clears an Azure queue, which takes no custom attributes", async () => {
+    const azureQueue: CloudResource = {...resource, id: "orders", name: "orders", cloud: "azure", service: "queue", metadata: {}};
+    vi.mocked(sendQueueMessage).mockResolvedValue({messageId: "m-1"});
+    vi.mocked(purgeQueue).mockResolvedValue(undefined);
+    const user = userEvent.setup();
+
+    render(<SqsMessagingPanel cloud="azure" service="queue" canPurge resource={azureQueue} runtimeReachable={true}/>);
+
+    expect(screen.getByText("Send, receive, and delete Azure Queue Storage messages here.")).toBeInTheDocument();
+    expect(screen.queryByText("Custom attributes")).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText("Message body"), "hello");
+    const sendButtons = screen.getAllByRole("button", {name: "Send"});
+    await user.click(sendButtons[sendButtons.length - 1]);
+    expect(sendQueueMessage).toHaveBeenCalledWith("azure", "queue", "orders", "hello", undefined);
+
+    await user.click(screen.getByRole("button", {name: "Clear"}));
+    await user.click(screen.getByRole("button", {name: /Purge queue/}));
+    await user.click(screen.getByRole("button", {name: "Confirm purge"}));
+    expect(purgeQueue).toHaveBeenCalledWith("azure", "queue", "orders");
+  });
+
+  test("publishes to a Pub/Sub topic and acknowledges what it pulled, with no purge", async () => {
+    const topic: CloudResource = {...resource, id: "orders", name: "orders", cloud: "gcp", type: "topic", metadata: {}};
+    vi.mocked(receiveQueueMessages).mockResolvedValue([{messageId: "7", body: "hi", receiptHandle: "orders-sub:ack-7"}]);
+    vi.mocked(deleteQueueMessage).mockResolvedValue(undefined);
+    const user = userEvent.setup();
+
+    render(<SqsMessagingPanel cloud="gcp" service="messaging" canPurge={false} resource={topic} runtimeReachable={true}/>);
+
+    expect(screen.getByText("Publish to this topic and pull from its subscriptions.")).toBeInTheDocument();
+    expect(screen.getByText("Custom attributes")).toBeInTheDocument();
+    expect(screen.queryByRole("button", {name: "Purge"})).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", {name: "Receive"}));
+    expect(screen.getByText(/pulls from every subscription of the topic/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", {name: "Receive messages"}));
+    expect(await screen.findByText("hi")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", {name: "Delete"}));
+    await user.click(screen.getByRole("button", {name: "Confirm"}));
+    expect(deleteQueueMessage).toHaveBeenCalledWith("gcp", "messaging", "orders", "orders-sub:ack-7");
+  });
+
   test("sends a message and shows the returned message id", async () => {
     vi.mocked(sendQueueMessage).mockResolvedValue({messageId: "msg-1"});
     const user = userEvent.setup();
 
-    render(<SqsMessagingPanel cloud="aws" resource={resource} runtimeReachable={true}/>);
+    render(<SqsMessagingPanel cloud="aws" service="messaging" canPurge resource={resource} runtimeReachable={true}/>);
 
     await user.type(screen.getByLabelText("Message body"), "hello");
     const sendButtons = screen.getAllByRole("button", {name: "Send"});
@@ -90,7 +132,7 @@ describe("SqsMessagingPanel", () => {
     vi.mocked(sendQueueMessage).mockResolvedValue({messageId: "msg-attr"});
     const user = userEvent.setup();
 
-    render(<SqsMessagingPanel cloud="aws" resource={resource} runtimeReachable={true}/>);
+    render(<SqsMessagingPanel cloud="aws" service="messaging" canPurge resource={resource} runtimeReachable={true}/>);
 
     await user.type(screen.getByLabelText("Message body"), "hello with attr");
     await user.type(screen.getByRole("textbox", {name: "Attribute key"}), "TenantId");
@@ -112,7 +154,7 @@ describe("SqsMessagingPanel", () => {
     vi.mocked(deleteQueueMessage).mockResolvedValue(undefined);
     const user = userEvent.setup();
 
-    render(<SqsMessagingPanel cloud="aws" resource={resource} runtimeReachable={true}/>);
+    render(<SqsMessagingPanel cloud="aws" service="messaging" canPurge resource={resource} runtimeReachable={true}/>);
 
     await user.click(screen.getByRole("button", {name: "Receive"}));
     await user.click(screen.getByRole("button", {name: "Receive messages"}));
@@ -135,7 +177,7 @@ describe("SqsMessagingPanel", () => {
     ]);
     const user = userEvent.setup();
 
-    render(<SqsMessagingPanel cloud="aws" resource={resource} runtimeReachable={true}/>);
+    render(<SqsMessagingPanel cloud="aws" service="messaging" canPurge resource={resource} runtimeReachable={true}/>);
 
     await user.click(screen.getByRole("button", {name: "Receive"}));
     await user.click(screen.getByRole("button", {name: "Receive messages"}));
@@ -157,7 +199,7 @@ describe("SqsMessagingPanel", () => {
     ]);
     const user = userEvent.setup();
 
-    render(<SqsMessagingPanel cloud="aws" resource={resource} runtimeReachable={true}/>);
+    render(<SqsMessagingPanel cloud="aws" service="messaging" canPurge resource={resource} runtimeReachable={true}/>);
 
     await user.click(screen.getByRole("button", {name: "Receive"}));
     await user.click(screen.getByRole("button", {name: "Receive messages"}));
@@ -183,7 +225,7 @@ describe("SqsMessagingPanel", () => {
     );
     const user = userEvent.setup();
 
-    render(<SqsMessagingPanel cloud="aws" resource={resource} runtimeReachable={true}/>);
+    render(<SqsMessagingPanel cloud="aws" service="messaging" canPurge resource={resource} runtimeReachable={true}/>);
 
     await user.click(screen.getByRole("button", {name: "Receive"}));
     await user.click(screen.getByRole("button", {name: "Receive messages"}));
@@ -205,7 +247,7 @@ describe("SqsMessagingPanel", () => {
     vi.mocked(receiveQueueMessages).mockResolvedValue([]);
     const user = userEvent.setup();
 
-    render(<SqsMessagingPanel cloud="aws" resource={resource} runtimeReachable={true}/>);
+    render(<SqsMessagingPanel cloud="aws" service="messaging" canPurge resource={resource} runtimeReachable={true}/>);
 
     await user.click(screen.getByRole("button", {name: "Receive"}));
 
@@ -232,7 +274,7 @@ describe("SqsMessagingPanel", () => {
     vi.mocked(receiveQueueMessages).mockResolvedValue(received);
     const user = userEvent.setup();
 
-    render(<SqsMessagingPanel cloud="aws" resource={resource} runtimeReachable={true}/>);
+    render(<SqsMessagingPanel cloud="aws" service="messaging" canPurge resource={resource} runtimeReachable={true}/>);
 
     await user.click(screen.getByRole("button", {name: "Receive"}));
     await user.click(screen.getByRole("button", {name: "Receive messages"}));
@@ -264,7 +306,7 @@ describe("SqsMessagingPanel", () => {
     vi.mocked(receiveQueueMessages).mockResolvedValue(received);
     const user = userEvent.setup();
 
-    render(<SqsMessagingPanel cloud="aws" resource={resource} runtimeReachable={true}/>);
+    render(<SqsMessagingPanel cloud="aws" service="messaging" canPurge resource={resource} runtimeReachable={true}/>);
 
     await user.click(screen.getByRole("button", {name: "Receive"}));
     await user.click(screen.getByRole("button", {name: "Receive messages"}));
@@ -278,7 +320,7 @@ describe("SqsMessagingPanel", () => {
   });
 
   test("disables actions when the runtime is unreachable", () => {
-    render(<SqsMessagingPanel cloud="aws" resource={resource} runtimeReachable={false}/>);
+    render(<SqsMessagingPanel cloud="aws" service="messaging" canPurge resource={resource} runtimeReachable={false}/>);
     const sendButtons = screen.getAllByRole("button", {name: "Send"});
     expect(sendButtons[sendButtons.length - 1]).toBeDisabled();
   });

@@ -2665,3 +2665,62 @@ describe("DynamicResourceView bulk delete", () => {
     expect(primary[0]).toHaveTextContent(/Create/);
   });
 });
+
+describe("DynamicResourceView message panel", () => {
+  const azureStatus: CloudStatus = { ...cloudStatus, cloud: "azure" };
+  const queueSchema = (withMessages: boolean): ServiceSchema => ({
+    cloud: "azure",
+    service: "queue",
+    displayName: "Azure Queue Storage",
+    fields: [],
+    filters: [],
+    actions: ["list", "inspect"],
+    columns: [{ name: "name", label: "Queue Name" }],
+    capabilities: {
+      resourceActions: [
+        { name: "list", label: "List queues", enabled: true, status: "available" },
+        ...(withMessages
+          ? [{ name: "sendMessage" as const, label: "Send Message", enabled: true, status: "available" as const }]
+          : []),
+      ],
+    },
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setAccountId(DEFAULT_ACCOUNT_ID);
+    vi.mocked(listCloudResources).mockResolvedValue([
+      { ...summary, id: "orders", name: "orders", cloud: "azure", service: "queue", type: "queue" },
+    ]);
+  });
+
+  function renderQueue() {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <DynamicResourceView
+          cloud="azure"
+          service="queue"
+          serviceAvailability="available"
+          cloudStatus={azureStatus}
+          onOpenInfo={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+  }
+
+  it("is offered on any service whose schema advertises sendMessage", async () => {
+    vi.mocked(getServiceSchema).mockResolvedValue(queueSchema(true));
+    renderQueue();
+
+    expect(await screen.findByText("Select a queue to send, receive, or clear its messages.")).toBeInTheDocument();
+  });
+
+  it("is not offered where the schema advertises no message verbs", async () => {
+    vi.mocked(getServiceSchema).mockResolvedValue(queueSchema(false));
+    renderQueue();
+
+    await screen.findByText("orders");
+    expect(screen.queryByText("Select a queue to send, receive, or clear its messages.")).not.toBeInTheDocument();
+  });
+});

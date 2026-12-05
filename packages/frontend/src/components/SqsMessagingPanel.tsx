@@ -9,20 +9,71 @@ import {
 } from "@/api/cloudProxyClient";
 import {useAccountId} from "@/lib/accountStore";
 import {useRegion} from "@/lib/regionStore";
-import type {CloudProvider} from "@/types/cloud";
+import type {CloudProvider, CloudServiceType} from "@/types/cloud";
 import type {CloudResource} from "@/types/resource";
 
 interface SqsMessagingPanelProps {
   cloud: CloudProvider;
+  service: CloudServiceType;
   resource?: CloudResource;
   runtimeReachable: boolean;
+  /** The schema offers purgeQueue, so the panel shows its tab. */
+  canPurge: boolean;
   onMessagesChanged?: () => void;
 }
 
+interface MessagingCopy {
+  empty: string;
+  intro: string;
+  note?: string;
+  receive: string;
+  purgeTab: string;
+  /** The runtime takes custom attributes on a message it is sent. */
+  attributes: boolean;
+}
+
+/** How each cloud's messaging service names what these shared controls do. */
+const MESSAGING_COPY: Record<CloudProvider, MessagingCopy> = {
+  aws: {
+    empty: "Select an SQS queue to send, receive, or purge its messages.",
+    intro: "Send, peek, and delete messages on this queue without leaving the console.",
+    receive: "A receive is a non-consuming peek: messages stay in the queue until you delete them here.",
+    purgeTab: "Purge",
+    attributes: true,
+  },
+  azure: {
+    empty: "Select a queue to send, receive, or clear its messages.",
+    intro: "Send, receive, and delete Azure Queue Storage messages here.",
+    receive: "A receive hides each message for one second: delete it here, or it becomes visible again.",
+    purgeTab: "Clear",
+    attributes: false,
+  },
+  gcp: {
+    empty: "Select a topic to publish to it and pull from its subscriptions.",
+    intro: "Publish to this topic and pull from its subscriptions.",
+    receive:
+      "A receive pulls from every subscription of the topic. Delete acknowledges the message for its subscription; one left unacknowledged is delivered again after the ack deadline.",
+    purgeTab: "Purge",
+    attributes: true,
+  },
+  oci: {
+    empty: "Select an OCI queue to send, receive, or delete its messages.",
+    intro: "Send, receive, and delete OCI Queue messages here.",
+    note: "Channels and long polling are not available here because these shared controls use immediate, unfiltered receives.",
+    receive:
+      "Receives use the queue visibility timeout. Delete a message here, or it becomes available again when a nonzero timeout expires.",
+    purgeTab: "Purge",
+    attributes: false,
+  },
+};
+
+/** The resource kinds that hold messages: a queue, or a Pub/Sub topic. */
+const MESSAGE_RESOURCE_TYPES = new Set(["queue", "fifo-queue", "topic"]);
+
 type MessagingTab = "send" | "receive" | "purge";
 
-export function SqsMessagingPanel({cloud, resource, runtimeReachable, onMessagesChanged}: SqsMessagingPanelProps) {
-  const isOci = cloud === "oci";
+export function SqsMessagingPanel({cloud, service, resource, runtimeReachable, canPurge, onMessagesChanged}: SqsMessagingPanelProps) {
+  const copy = MESSAGING_COPY[cloud];
   const accountId = useAccountId();
   const region = useRegion();
   const [tab, setTab] = useState<MessagingTab>("send");
@@ -74,7 +125,7 @@ export function SqsMessagingPanel({cloud, resource, runtimeReachable, onMessages
     };
   }, [accountId, region, cloud, resource?.id]);
 
-  const isQueue = resource?.service === "messaging" && (resource.type === "queue" || resource.type === "fifo-queue");
+  const isQueue = resource?.service === service && MESSAGE_RESOURCE_TYPES.has(resource.type);
   const canUseQueue = Boolean(isQueue && runtimeReachable);
 
   const changeTab = (next: MessagingTab) => {
@@ -93,7 +144,7 @@ export function SqsMessagingPanel({cloud, resource, runtimeReachable, onMessages
     setSendResult(null);
     setSending(true);
     try {
-      const result = await sendQueueMessage(cloud, "messaging", resource.id, body, !isOci && Object.keys(customAttributes).length > 0 ? customAttributes : undefined);
+      const result = await sendQueueMessage(cloud, service, resource.id, body, copy.attributes && Object.keys(customAttributes).length > 0 ? customAttributes : undefined);
       setSendResult({messageId: result.messageId});
       setBody("");
       setCustomAttributes({});
@@ -110,7 +161,7 @@ export function SqsMessagingPanel({cloud, resource, runtimeReachable, onMessages
     setReceiveError(null);
     setReceiving(true);
     try {
-      const received = await receiveQueueMessages(cloud, "messaging", resource.id, maxMessages || 10);
+      const received = await receiveQueueMessages(cloud, service, resource.id, maxMessages || 10);
       setMessages(received);
       setHasPolled(true);
       onMessagesChanged?.();
@@ -125,7 +176,7 @@ export function SqsMessagingPanel({cloud, resource, runtimeReachable, onMessages
     if (!resource) return;
     setDeletingHandle(receiptHandle);
     try {
-      await deleteQueueMessage(cloud, "messaging", resource.id, receiptHandle);
+      await deleteQueueMessage(cloud, service, resource.id, receiptHandle);
       setMessages((current) => current.filter((message) => message.receiptHandle !== receiptHandle));
       onMessagesChanged?.();
     } catch (error) {
@@ -137,11 +188,11 @@ export function SqsMessagingPanel({cloud, resource, runtimeReachable, onMessages
   };
 
   const submitPurge = async () => {
-    if (!resource || !canUseQueue || isOci) return;
+    if (!resource || !canUseQueue || !canPurge) return;
     setPurgeError(null);
     setPurging(true);
     try {
-      await purgeQueue(cloud, "messaging", resource.id);
+      await purgeQueue(cloud, service, resource.id);
       setPurged(true);
       setPurgeConfirming(false);
       setMessages([]);
@@ -153,12 +204,12 @@ export function SqsMessagingPanel({cloud, resource, runtimeReachable, onMessages
     }
   };
 
-  if (!resource || resource.service !== "messaging") {
+  if (!resource || resource.service !== service) {
     return (
       <section className="table-panel">
         <div className="empty compact">
           <h2>Select a queue</h2>
-          <p>{isOci ? "Select an OCI queue to send, receive, or delete its messages." : "Select an SQS queue to send, receive, or purge its messages."}</p>
+          <p>{copy.empty}</p>
         </div>
       </section>
     );
@@ -171,9 +222,9 @@ export function SqsMessagingPanel({cloud, resource, runtimeReachable, onMessages
           <p className="eyebrow">Queue Actions</p>
           <h2><Send size={15} /> Messages</h2>
           <p className="muted compact-text">
-            {isOci ? "Send, receive, and delete OCI Queue messages here." : "Send, peek, and delete messages on this queue without leaving the console."}
+            {copy.intro}
           </p>
-          {isOci && <p className="muted compact-text">Channels and long polling are not available here because these shared controls use immediate, unfiltered receives.</p>}
+          {copy.note && <p className="muted compact-text">{copy.note}</p>}
         </div>
         <span className={`runtime-state ${canUseQueue ? "ready" : "pending"}`}>
           {canUseQueue ? "Ready" : runtimeReachable ? "Not a queue" : "Runtime unavailable"}
@@ -188,9 +239,9 @@ export function SqsMessagingPanel({cloud, resource, runtimeReachable, onMessages
           <button type="button" className={`drawer-tab ${tab === "receive" ? "active" : ""}`} onClick={() => changeTab("receive")}>
             <Inbox size={13} /> Receive
           </button>
-          {!isOci && (
+          {canPurge && (
             <button type="button" className={`drawer-tab ${tab === "purge" ? "active" : ""}`} onClick={() => changeTab("purge")}>
-              <Trash2 size={13} /> Purge
+              <Trash2 size={13} /> {copy.purgeTab}
             </button>
           )}
         </div>
@@ -211,7 +262,7 @@ export function SqsMessagingPanel({cloud, resource, runtimeReachable, onMessages
               />
             </div>
 
-            {!isOci && <div style={{ marginBottom: "16px" }}>
+            {copy.attributes && <div style={{ marginBottom: "16px" }}>
               <label className="metric-label" style={{ display: "block", marginBottom: "6px" }}>Custom attributes</label>
               <div style={{display: "flex", gap: "8px", marginBottom: "8px"}}>
                 <input aria-label="Attribute key"
@@ -295,9 +346,7 @@ export function SqsMessagingPanel({cloud, resource, runtimeReachable, onMessages
         {tab === "receive" && (
           <>
             <p className="muted compact-text">
-              {isOci
-                ? "Receives use the queue visibility timeout. Delete a message here, or it becomes available again when a nonzero timeout expires."
-                : "A receive is a non-consuming peek: messages stay in the queue until you delete them here."}
+              {copy.receive}
             </p>
             <label className="metric-label" htmlFor="sqs-max-messages">Max messages (up to 10)</label>
             <input
@@ -434,7 +483,7 @@ export function SqsMessagingPanel({cloud, resource, runtimeReachable, onMessages
           </>
         )}
 
-        {tab === "purge" && !isOci && (
+        {tab === "purge" && canPurge && (
           <>
             <p className="muted compact-text">
               Purging deletes every message currently in this queue. This cannot be undone.
