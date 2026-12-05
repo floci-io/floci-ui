@@ -110,6 +110,8 @@ export type Ec2Image = {
     rootDeviceType?: string
     createdAt?: string
     ownerId?: string
+    /** Set on an AMI a provider publishes (amazon, aws-marketplace), which the caller does not own. */
+    ownerAlias?: string
     public?: boolean
     tags: Ec2Tag[]
 }
@@ -324,6 +326,7 @@ function toEc2Image(image: Image): Ec2Image {
         rootDeviceType: image.RootDeviceType,
         createdAt: image.CreationDate,
         ownerId: image.OwnerId,
+        ownerAlias: image.ImageOwnerAlias,
         public: image.Public,
         tags: toTags(image.Tags),
     }

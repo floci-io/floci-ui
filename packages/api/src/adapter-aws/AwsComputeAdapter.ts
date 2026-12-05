@@ -116,11 +116,16 @@ function imageToResource(image: Ec2Image): CloudResource {
         region: null,
         createdAt: image.createdAt ?? null,
         status: image.state ?? null,
+        // EC2 deregisters only an AMI the caller owns; a published one answers AuthFailure.
+        ...(image.ownerAlias
+            ? {unavailableActions: {delete: `This AMI is published by ${image.ownerAlias}, so it cannot be deregistered from this account.`}}
+            : {}),
         metadata: {
             architecture: image.architecture,
             rootDeviceType: image.rootDeviceType,
             virtualizationType: image.virtualizationType,
             ownerId: image.ownerId,
+            ownerAlias: image.ownerAlias,
             public: image.public,
             tags: image.tags,
         },
