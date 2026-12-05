@@ -21,6 +21,7 @@ import {
     awsElastiCacheSchema,
 } from '../cloud-spi/elastiCacheSchema'
 import type {CloudResource, CloudServiceAdapter, CreateResourceInput, ResourceQuery, ServiceSchema} from '../cloud-spi/types'
+import {regionFromArn} from './arnRegion'
 
 const GROUP_PREFIX = 'replication-group:'
 const CLUSTER_PREFIX = 'cache-cluster:'
@@ -240,10 +241,6 @@ function filterBySearch(resources: CloudResource[], search?: string): CloudResou
     if (!normalized) return resources
     return resources.filter((resource) =>
         resource.name.toLowerCase().includes(normalized) || resource.id.toLowerCase().includes(normalized))
-}
-
-function regionFromArn(arn?: string): string | null {
-    return arn?.split(':')[3] || null
 }
 
 function isNotFound(error: unknown): boolean {

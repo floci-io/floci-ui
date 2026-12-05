@@ -14,6 +14,7 @@ import type {
     ResourceQuery,
     ServiceSchema,
 } from '../cloud-spi/types'
+import {regionFromArn} from './arnRegion'
 
 /**
  * Talks to Elastic Load Balancing — verified against Floci core 1.5.33.
@@ -128,11 +129,6 @@ function toResource(balancer: LoadBalancer): CloudResource {
             canonicalHostedZoneId: balancer.CanonicalHostedZoneId,
         },
     }
-}
-
-/** `arn:aws:elasticloadbalancing:us-east-1:...` — region is field 4. */
-function regionFromArn(arn: string): string | null {
-    return arn.split(':')[3] || null
 }
 
 function filterBySearch(resources: CloudResource[], search?: string): CloudResource[] {

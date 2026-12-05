@@ -13,6 +13,7 @@ import type {
 } from '../cloud-spi/types'
 import {ValidationError} from '../cloud-spi/errors'
 import {eksService, type EksCluster, type EksFargateProfile, type EksNodegroup} from '../services/eks'
+import {regionFromArn} from './arnRegion'
 
 type EksServiceShape = Pick<
     typeof eksService,
@@ -113,11 +114,6 @@ function toResource(cluster: EksCluster): CloudResource {
             tags: Object.entries(cluster.tags).map(([key, value]) => ({key, value})),
         },
     }
-}
-
-/** EKS cluster ARNs name the Region: arn:aws:eks:<region>:<account>:cluster/<name>. */
-function regionFromArn(arn?: string): string | null {
-    return arn?.split(':')[3] || null
 }
 
 function filterBySearch(resources: CloudResource[], search?: string): CloudResource[] {

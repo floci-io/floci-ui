@@ -14,6 +14,7 @@ import {
 } from '../cloud-spi/cognitoSchema'
 import {RuntimeError, ValidationError} from '../cloud-spi/errors'
 import type {CloudResource, CloudServiceAdapter, CreateResourceInput, ResourceQuery, ServiceSchema} from '../cloud-spi/types'
+import {regionFromArn} from './arnRegion'
 
 const MAX_RESULTS = 60
 
@@ -116,10 +117,6 @@ function filterBySearch(resources: CloudResource[], search?: string): CloudResou
         (resource) =>
             resource.name.toLowerCase().includes(normalized) || resource.id.toLowerCase().includes(normalized),
     )
-}
-
-function regionFromArn(arn?: string): string | null {
-    return arn?.split(':')[3] || null
 }
 
 function regionFromPoolId(id: string): string | null {

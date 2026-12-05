@@ -18,6 +18,7 @@ import type {
     ResourceQuery,
     ServiceSchema,
 } from '../cloud-spi/types'
+import {regionFromArn} from './arnRegion'
 
 const STREAM_NAME_PATTERN = /^[A-Za-z0-9_.-]{1,128}$/
 const STREAM_MODES: StreamMode[] = ['PROVISIONED', 'ON_DEMAND']
@@ -210,10 +211,6 @@ function filterBySearch(names: string[], search?: string): string[] {
     const normalized = search?.trim().toLowerCase()
     if (!normalized) return names
     return names.filter((name) => name.toLowerCase().includes(normalized))
-}
-
-function regionFromArn(arn?: string): string | null {
-    return arn?.split(':')[3] || null
 }
 
 function isNotFound(error: unknown): boolean {

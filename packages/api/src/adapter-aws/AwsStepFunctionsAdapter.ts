@@ -26,6 +26,7 @@ import type {
     ResourceQuery,
     ServiceSchema,
 } from '../cloud-spi/types'
+import {regionFromArn} from './arnRegion'
 
 /**
  * Talks to Step Functions — verified against Floci core 1.5.33.
@@ -277,11 +278,6 @@ function toResource(machine: StateMachineListItem | DescribedMachine): CloudReso
             revisionId: described.revisionId,
         },
     }
-}
-
-/** `arn:aws:states:us-east-1:000000000000:stateMachine:name` — region is field 4. */
-function regionFromArn(arn: string): string | null {
-    return arn.split(':')[3] || null
 }
 
 function filterBySearch(resources: CloudResource[], search?: string): CloudResource[] {

@@ -23,6 +23,7 @@ import {
 } from '../cloud-spi/eventbridgeV2Schema'
 import {NotFoundError, RuntimeError, ValidationError} from '../cloud-spi/errors'
 import type {CloudResource, CloudServiceAdapter, CreateResourceInput, ResourceQuery, ServiceSchema} from '../cloud-spi/types'
+import {regionFromArn} from './arnRegion'
 
 const ID_PREFIX: Record<EventBridgeV2Kind, string> = {buses: 'bus:', subscribers: 'subscriber:'}
 const RESOURCE_TYPE: Record<EventBridgeV2Kind, string> = {buses: 'event-bus-v2', subscribers: 'subscriber'}
@@ -255,10 +256,6 @@ function filterBySearch(resources: CloudResource[], search?: string): CloudResou
     const normalized = search?.trim().toLowerCase()
     if (!normalized) return resources
     return resources.filter((resource) => resource.name.toLowerCase().includes(normalized))
-}
-
-function regionFromArn(arn?: string): string | null {
-    return arn?.split(':')[3] || null
 }
 
 /** `arn:aws:events:{region}:{account}:event-busv2/{name}/{id}` */

@@ -55,6 +55,7 @@ import {
   sqs as defaultSqs,
 } from "../aws";
 import { createZipArchive, handlerFileName } from "./zipArchive";
+import { regionFromArn } from "./arnRegion";
 
 export class AwsServerlessAdapter implements CloudServiceAdapter {
   readonly cloud = "aws" as const;
@@ -726,11 +727,6 @@ function decodeLogResult(logResult: string): string {
   } catch {
     return logResult;
   }
-}
-
-/** Lambda function ARNs name the Region: arn:aws:lambda:<region>:<account>:function:<name>. */
-function regionFromArn(arn?: string): string | null {
-  return arn?.split(":")[3] || null;
 }
 
 function filterBySearch(

@@ -23,6 +23,7 @@ import {
     awsCodeBuildSchema,
 } from '../cloud-spi/codeBuildSchema'
 import type {CloudResource, CloudServiceAdapter, CreateResourceInput, ResourceQuery, ServiceSchema} from '../cloud-spi/types'
+import {regionFromArn} from './arnRegion'
 
 const PROJECT_PREFIX = 'project:'
 const BUILD_PREFIX = 'build:'
@@ -257,6 +258,3 @@ function filterBySearch(resources: CloudResource[], search?: string): CloudResou
         || resource.status?.toLowerCase().includes(normalized))
 }
 
-function regionFromArn(arn?: string): string | null {
-    return arn?.split(':')[3] || null
-}
