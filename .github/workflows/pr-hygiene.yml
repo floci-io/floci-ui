@@ -148,6 +148,9 @@ jobs:
           #   2. Its address is a noreply@ mailbox on some other domain - a
           #      fabricated, uncontactable address. No person's git identity is
           #      noreply@.
+          #   3. Its address is one an agent product writes for itself and no
+          #      person uses (AGENT_ADDRESSES below). This is an exact address,
+          #      never a name, so it cannot catch a person called Claude.
           #
           # A false positive costs far more than a false negative here: a
           # missed trailer is untidy attribution, but a blocked contributor is
@@ -163,6 +166,11 @@ jobs:
           # Bot accounts that may legitimately co-author. Keep this short.
           ALLOWED_BOTS='dependabot[bot]'
 
+          # Exact co-author addresses agent tools write on a real domain, which
+          # rules 1 and 2 cannot see. Lowercase, one per line; add only an
+          # address seen in a real trailer.
+          AGENT_ADDRESSES='cursoragent@cursor.com'
+
           # Trailer keys and generator markers that are AI-only by construction.
           # These are literal strings no person writes, not identity matching.
           AI_ONLY_TRAILER='^(claude-session|codex-session|chatgpt-session):'
@@ -172,10 +180,16 @@ jobs:
           FAILED=0
 
           # Prints "bot <login>" if the address belongs to a bot account,
-          # "noreply" for a fabricated noreply mailbox, nothing otherwise.
+          # "noreply" for a fabricated noreply mailbox, "agent" for a known
+          # agent address, nothing otherwise.
           classify() {
             local email="$1" local_part login id cached type
             local_part=${email%@*}
+
+            if printf '%s\n' "$AGENT_ADDRESSES" | grep -Fxq "$email"; then
+              printf 'agent'
+              return 0
+            fi
 
             case "$email" in
               *@users.noreply.github.com)
@@ -243,6 +257,9 @@ jobs:
                       ;;
                     noreply)
                       printf '%s    <- noreply address, not a contactable person\n' "$line"
+                      ;;
+                    agent)
+                      printf '%s    <- address of an AI agent\n' "$line"
                       ;;
                   esac
                   ;;
