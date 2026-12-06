@@ -1307,39 +1307,6 @@ pre,
     opacity: 1;
 }
 
-.cloud-header-selectors {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16px;
-    align-items: flex-end;
-}
-
-.cloud-header-selectors label {
-    display: grid;
-    gap: 6px;
-}
-
-.cloud-header-selectors label > span {
-    color: var(--text-2);
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-}
-
-.service-selector-readonly {
-    min-width: 164px;
-    height: 34px;
-    display: inline-flex;
-    align-items: center;
-    padding: 0 12px;
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    background: var(--raised);
-    color: var(--text-bright);
-    font-size: 12px;
-    font-weight: 500;
-}
-
 .cloud-explorer {
     display: grid;
     grid-template-rows: minmax(0, 1fr);
