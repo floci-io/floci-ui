@@ -962,6 +962,7 @@ export function DynamicResourceView({
                   {canDelete && !viewingDeleted && (
                     deleteConfirm ? (
                       <>
+                        <span className="muted">Delete {bulkDeleteNames(selectedItems)}?</span>
                         <button
                           className="button danger"
                           type="button"
@@ -971,7 +972,7 @@ export function DynamicResourceView({
                           <Trash2 size={14} />
                           {deleteMultipleMut.isPending
                             ? "Deleting..."
-                            : `Confirm Delete (${selectedItems.length})`}
+                            : `Delete ${selectedItems.length}`}
                         </button>
                         <button
                           className="button"
@@ -1711,4 +1712,11 @@ function RuntimeNotice({
       )}
     </div>
   );
+}
+
+/** Names the resources a bulk delete will remove, shortened past three. */
+function bulkDeleteNames(items: CloudResource[]): string {
+  const names = items.map((item) => displayNameOf(item));
+  if (names.length <= 3) return names.length === 2 ? names.join(" and ") : names.join(", ");
+  return `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`;
 }

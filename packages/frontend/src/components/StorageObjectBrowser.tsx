@@ -506,7 +506,7 @@ export function StorageObjectBrowser({cloud, resource, capabilities = [], runtim
                                                     else headingRef.current?.focus()
                                                     setDeleteConfirm(null)
                                                 }}>
-                                                    Confirm
+                                                    Delete
                                                 </button>
                                                 <button className="button compact" type="button" autoFocus onClick={() => {
                                                     returnFocusToKey.current = object.key

@@ -38,7 +38,7 @@ describe("ResourceTable delete confirmation", () => {
     expect(screen.getByText("Delete ux-assets?")).toBeInTheDocument();
     const cancel = screen.getByRole("button", { name: "Cancel" });
     expect(cancel).not.toHaveClass("success");
-    expect(screen.getByRole("button", { name: "Confirm" })).toHaveClass("danger");
+    expect(screen.getByRole("button", { name: "Delete" })).toHaveClass("danger");
     expect(onDelete).not.toHaveBeenCalled();
 
     await user.click(cancel);
@@ -65,7 +65,7 @@ describe("ResourceTable delete confirmation", () => {
     render(<ResourceTable schema={schema} resources={[bucket]} onSelect={vi.fn()} onDelete={onDelete} />);
 
     await user.click(screen.getByRole("button", { name: "Delete ux-assets" }));
-    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
 
     expect(onDelete).toHaveBeenCalledWith(bucket);
   });
