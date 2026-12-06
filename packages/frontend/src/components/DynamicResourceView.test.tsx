@@ -159,6 +159,7 @@ describe("DynamicResourceView", () => {
       </QueryClientProvider>,
     );
 
+    expect(await screen.findByText("1 resource")).toBeInTheDocument();
     await user.click(await screen.findByText("pool-a"));
 
     await waitFor(() =>

@@ -83,7 +83,7 @@ export function ResourceInspector({
       <div className="resource-inspector empty compact">
         <p className="eyebrow">Resource Inspector</p>
         <h2>Select a resource</h2>
-        <p>Inspect normalized metadata returned by the cloud proxy.</p>
+        <p>Pick a resource in the table to see its details.</p>
       </div>
     );
   }
@@ -562,8 +562,8 @@ function ProviderDatabaseSection({ cloud }: { cloud: string }) {
     <section className="inspector-section">
       <p className="metric-label">Lifecycle</p>
       <p className="muted compact-text">
-        {label} lifecycle and snapshot actions are exposed through the
-        normalized resource metadata only.
+        This view shows {label} metadata only. Lifecycle and snapshot actions
+        are not available here.
       </p>
     </section>
   );

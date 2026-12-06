@@ -18,7 +18,7 @@ export function runtimeClassFor(status: CloudStatus | undefined, loading: boolea
 }
 
 export function runtimeDetailFor(cloud: CloudProvider, status?: CloudStatus): string {
-    if (status?.runtime === 'reachable') return 'Connected through Cloud Proxy API'
+    if (status?.runtime === 'reachable') return 'Connected to the local emulator'
     if (status?.runtime === 'unavailable') return 'Start the selected runtime to load resources'
     if (cloud === 'gcp') return 'Waiting for Floci-GCP runtime status'
     if (cloud === 'oci') return 'Waiting for Floci-OCI runtime status'
@@ -33,10 +33,10 @@ export function resourceDetailFor(
 ): string {
     if (statusLoading) return 'Waiting for runtime status'
     if (status?.runtime === 'unavailable') return 'Blocked until runtime is reachable'
-    if (status?.runtime === 'coming_soon') return 'No adapter registered yet'
-    if (resourcesLoading) return 'Loading normalized resources'
+    if (status?.runtime === 'coming_soon') return 'Not available in this emulator yet'
+    if (resourcesLoading) return 'Loading resources'
     if (resourcesError) return 'Resource load failed'
-    return 'Normalized resources across available services'
+    return 'Resources across available services'
 }
 
 export function serviceMetaLabel(status: CloudStatus | undefined, loading: boolean, label: string): string {
