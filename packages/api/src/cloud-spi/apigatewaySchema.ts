@@ -43,6 +43,7 @@ export function awsApiGatewaySchema(): ServiceSchema {
         columns: [
             {name: 'name', label: 'API Name'},
             {name: 'type', label: 'Type'},
+            {name: 'protocol', label: 'Protocol', path: 'metadata.protocolType', format: 'badge'},
             {name: 'createdAt', label: 'Created At', format: 'datetime'},
         ],
     }
