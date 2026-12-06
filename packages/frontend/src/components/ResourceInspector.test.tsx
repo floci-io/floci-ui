@@ -722,3 +722,15 @@ describe('ResourceInspector tags the adapter refuses', () => {
         expect(screen.getByText('An AWS managed key cannot be tagged.')).toBeInTheDocument()
     })
 })
+
+describe('ResourceInspector tags', () => {
+    test.each([
+        [{tags: []}, 'No tags returned for this resource.'],
+        [{tagsUnavailable: true}, 'Tags unavailable: the provider denied or failed the tag lookup.'],
+    ])('shows the tags once, in their own section (%#)', (metadata, message) => {
+        renderWithClient(<ResourceInspector resource={{...longNamedLambda, metadata: {...longNamedLambda.metadata, ...metadata}}} />)
+
+        expect(screen.getAllByText('Tags', {selector: '.metric-label'})).toHaveLength(1)
+        expect(screen.getByText(message)).toBeInTheDocument()
+    })
+})

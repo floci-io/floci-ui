@@ -264,10 +264,6 @@ export function ResourceInspector({
                 value={getStringMetadata(resource.metadata.arn)!}
               />
             )}
-            <InspectorItem
-              label="Tags"
-              value={tagsUnavailable ? "Unavailable" : `${tags.length}`}
-            />
             {isLambda && (
               <>
                 <InspectorItem
