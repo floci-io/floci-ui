@@ -380,8 +380,8 @@ export function TopbarSearch() {
                 value={draft}
                 onChange={handleChange}
                 onKeyDown={handleKeyDown}
-                placeholder="Search services, features, docs, and more"
-                aria-label="Search services, features, docs, and more"
+                placeholder="Search services"
+                aria-label="Search services"
             />
             <span className="kbd" aria-hidden="true">/</span>
         </div>

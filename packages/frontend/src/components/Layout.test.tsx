@@ -80,6 +80,14 @@ describe('TopbarSearch during navigation', () => {
         expect(screen.queryByText('Settings page')).not.toBeInTheDocument()
         expect(window.location.pathname + window.location.search).toBe('/cloud-explorer/aws/storage')
     })
+    test('promises only the service search it performs', () => {
+        window.history.replaceState(null, '', '/settings')
+        render(<BrowserRouter><TopbarSearch/></BrowserRouter>)
+
+        const input = screen.getByRole('textbox', {name: 'Search services'})
+        expect(input).toHaveAttribute('placeholder', 'Search services')
+    })
+
     test('commits an ordinary search and clears it on Escape', async () => {
         window.history.replaceState(null, '', '/settings')
         render(<BrowserRouter><TopbarSearch/></BrowserRouter>)
