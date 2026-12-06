@@ -23,9 +23,43 @@ function serverlessResourceActions(
     ]
 }
 
-const serverlessFilters: FieldSchema[] = [
+// The adapters keep functions whose runtime contains the chosen value, so a family
+// ("python") covers every version of it ("python3.12", "python312").
+const awsServerlessFilters: FieldSchema[] = [
     {name: 'search', label: 'Search', type: 'text', required: false},
-    {name: 'runtime', label: 'Runtime', type: 'text', required: false},
+    {
+        name: 'runtime',
+        label: 'Runtime',
+        type: 'select',
+        required: false,
+        options: [
+            {label: 'Node.js', value: 'node'},
+            {label: 'Python', value: 'python'},
+            {label: 'Java', value: 'java'},
+            {label: '.NET', value: 'dotnet'},
+            {label: 'Ruby', value: 'ruby'},
+            {label: 'Custom runtime', value: 'provided'},
+        ],
+    },
+]
+
+const gcpServerlessFilters: FieldSchema[] = [
+    {name: 'search', label: 'Search', type: 'text', required: false},
+    {
+        name: 'runtime',
+        label: 'Runtime',
+        type: 'select',
+        required: false,
+        options: [
+            {label: 'Node.js', value: 'node'},
+            {label: 'Python', value: 'python'},
+            {label: 'Go', value: 'go'},
+            {label: 'Java', value: 'java'},
+            {label: '.NET', value: 'dotnet'},
+            {label: 'Ruby', value: 'ruby'},
+            {label: 'PHP', value: 'php'},
+        ],
+    },
 ]
 
 export function awsServerlessSchema(): ServiceSchema {
@@ -97,7 +131,7 @@ export function awsServerlessSchema(): ServiceSchema {
     },
 ],
         actions: ['list', 'create', 'inspect', 'delete'],
-        filters: serverlessFilters,
+        filters: awsServerlessFilters,
         columns: serverlessColumns,
         capabilities: {
             resourceActions: serverlessResourceActions({
@@ -292,7 +326,7 @@ export function gcpServerlessSchema(): ServiceSchema {
             },
         ],
         actions: ['list', 'create', 'inspect', 'delete'],
-        filters: serverlessFilters,
+        filters: gcpServerlessFilters,
         columns: serverlessColumns,
         capabilities: {
             resourceActions: serverlessResourceActions({
