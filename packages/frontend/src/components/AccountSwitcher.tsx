@@ -26,6 +26,7 @@ export function AccountSwitcher() {
     })
 
     function applyAccount(id: string) {
+        const changed = id !== accountId
         if (!setAccountId(id)) {
             setError('Account id must be exactly 12 digits.')
             return
@@ -34,8 +35,8 @@ export function AccountSwitcher() {
         setError(null)
         close()
         // Resources are account-scoped, so anything cached under the previous
-        // account must not leak into the new view.
-        void queryClient.invalidateQueries()
+        // account must not leak into the new view. Re-picking the current account changes nothing.
+        if (changed) void queryClient.invalidateQueries()
     }
 
     function submitDraft() {

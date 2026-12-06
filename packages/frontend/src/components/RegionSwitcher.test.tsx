@@ -11,11 +11,13 @@ vi.mock('@/api/queries/cloudQueries', () => ({
 
 function renderSwitcher() {
     const queryClient = new QueryClient({defaultOptions: {queries: {retry: false}}})
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
     render(
         <QueryClientProvider client={queryClient}>
             <RegionSwitcher/>
         </QueryClientProvider>,
     )
+    return {invalidate}
 }
 
 async function openSwitcher(user: ReturnType<typeof userEvent.setup>) {
@@ -154,5 +156,21 @@ describe('RegionSwitcher', () => {
         await user.keyboard('a')
 
         expect(document.activeElement?.getAttribute('data-key')).toMatch(/^a/)
+    })
+
+    it('refreshes queries only when the region actually changes', async () => {
+        const user = userEvent.setup()
+        setRegion('eu-west-1')
+        const {invalidate} = renderSwitcher()
+
+        await openSwitcher(user)
+        await user.click(screen.getByRole('option', {selected: true}))
+        expect(getRegion()).toBe('eu-west-1')
+        expect(invalidate).not.toHaveBeenCalled()
+
+        await openSwitcher(user)
+        await user.click(screen.getByRole('option', {name: /^Console default/}))
+        expect(getRegion()).toBeNull()
+        expect(invalidate).toHaveBeenCalledTimes(1)
     })
 })

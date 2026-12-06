@@ -1,7 +1,7 @@
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {act, render, screen} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import {afterEach, beforeEach, describe, expect, it} from 'vitest'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {DEFAULT_ACCOUNT_ID, getAccountId, setAccountId} from '@/lib/accountStore'
 import {AccountSwitcher} from './AccountSwitcher'
 
@@ -10,11 +10,13 @@ const THIRD = '222222222222'
 
 function renderSwitcher() {
     const queryClient = new QueryClient({defaultOptions: {queries: {retry: false}}})
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
     render(
         <QueryClientProvider client={queryClient}>
             <AccountSwitcher/>
         </QueryClientProvider>,
     )
+    return {invalidate}
 }
 
 async function openSwitcher(user: ReturnType<typeof userEvent.setup>) {
@@ -120,5 +122,20 @@ describe('AccountSwitcher', () => {
 
         expect(getAccountId()).toBe('333333333333')
         expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    })
+
+    it('refreshes queries only when the account actually changes', async () => {
+        const user = userEvent.setup()
+        const {invalidate} = renderSwitcher()
+
+        await openSwitcher(user)
+        await user.click(screen.getByRole('option', {selected: true}))
+        expect(getAccountId()).toBe(DEFAULT_ACCOUNT_ID)
+        expect(invalidate).not.toHaveBeenCalled()
+
+        await openSwitcher(user)
+        await user.click(screen.getByRole('option', {name: /1111-1111-1111/}))
+        expect(getAccountId()).toBe(OTHER)
+        expect(invalidate).toHaveBeenCalledTimes(1)
     })
 })
