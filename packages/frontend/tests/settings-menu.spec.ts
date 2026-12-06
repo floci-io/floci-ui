@@ -10,7 +10,16 @@ async function mockCloudApi(page: Page) {
                 {id: 'oci', displayName: 'OCI', availability: 'available'},
             ]})
         } else if (path.endsWith('/services')) {
-            await route.fulfill({json: []})
+            const cloud = path.split('/')[3]
+            await route.fulfill({json: [{
+                cloud, service: 'storage', displayName: 'Storage', description: 'Object storage.',
+                availability: 'available', route: 'storage', iconKey: 'storage', group: 'Storage', order: 1,
+            }]})
+        } else if (path.endsWith('/schema')) {
+            await route.fulfill({json: {
+                cloud: path.split('/')[3], service: 'storage', displayName: 'Storage',
+                actions: ['list'], fields: [], filters: [], columns: [{name: 'name', label: 'Name'}],
+            }})
         } else if (path.endsWith('/status')) {
             await route.fulfill({json: {
                 cloud: path.split('/')[3], runtime: 'reachable', adapterRegistered: true,
@@ -55,7 +64,7 @@ test('Settings switcher menus fit within narrow screens', async ({page}) => {
     }
 })
 
-test('cloud switching from Explorer Settings keeps the storage landing', async ({page}) => {
+test('cloud switching from Explorer Settings stays on the service the other cloud also serves', async ({page}) => {
     await mockCloudApi(page)
     await page.goto('/cloud-explorer/aws/storage')
     await page.getByRole('link', {name: 'Settings'}).click()

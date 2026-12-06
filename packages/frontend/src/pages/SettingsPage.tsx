@@ -1,9 +1,10 @@
 import {Settings} from 'lucide-react'
+import {useQueryClient} from '@tanstack/react-query'
 import {useLocation, useNavigate} from 'react-router-dom'
 import {AccountSwitcher} from '@/components/AccountSwitcher'
 import {CloudSwitcher} from '@/components/CloudSwitcher'
 import {RegionSwitcher} from '@/components/RegionSwitcher'
-import {useCloudsQuery} from '@/api/queries/cloudQueries'
+import {cloudServicesQueryOptions, useCloudsQuery} from '@/api/queries/cloudQueries'
 import {useActiveCloud} from '@/lib/useActiveCloud'
 import {useTheme} from '@/lib/useTheme'
 import {useDocumentTitle} from '@/lib/useDocumentTitle'
@@ -12,14 +13,26 @@ import type {CloudProvider} from '@/types/cloud'
 export function SettingsPage() {
     const navigate = useNavigate()
     const location = useLocation()
-    const fromCloudExplorer = (location.state as {fromCloudExplorer?: boolean} | null)?.fromCloudExplorer === true
+    const from = location.state as {fromCloudExplorer?: boolean; fromService?: string} | null
+    const fromCloudExplorer = from?.fromCloudExplorer === true
+    const queryClient = useQueryClient()
     const cloud = useActiveCloud()
     const cloudsQuery = useCloudsQuery()
     const {theme, setTheme} = useTheme()
     useDocumentTitle('Settings')
 
-    function selectCloud(nextCloud: CloudProvider) {
-        navigate(fromCloudExplorer ? `/cloud-explorer/${nextCloud}/storage` : `/console/${nextCloud}`)
+    // From the explorer, stay on the same service when the other cloud serves it;
+    // otherwise land on that cloud's Console Home.
+    async function selectCloud(nextCloud: CloudProvider) {
+        const service = fromCloudExplorer ? from?.fromService : undefined
+        if (service) {
+            const services = await queryClient.fetchQuery(cloudServicesQueryOptions(nextCloud)).catch(() => undefined)
+            if (services?.some((item) => item.service === service && item.availability === 'available')) {
+                navigate(`/cloud-explorer/${nextCloud}/${service}`)
+                return
+            }
+        }
+        navigate(`/console/${nextCloud}`)
     }
 
     return (
