@@ -203,6 +203,66 @@ describe("DynamicResourceView", () => {
     expect(shown).toHaveBeenCalledTimes(1);
   });
 
+  it("opens a linked resource whose list is already cached when arriving from another service", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+    });
+    const shown = vi.fn();
+    const view = (service: "cognito" | "sqs", requested?: string) => (
+      <QueryClientProvider client={queryClient}>
+        <DynamicResourceView
+          cloud="aws"
+          service={service}
+          serviceAvailability="available"
+          cloudStatus={cloudStatus}
+          onOpenInfo={vi.fn()}
+          requestedResourceId={requested}
+          onRequestedResourceShown={shown}
+        />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(view("cognito"));
+    await screen.findByText("pool-a");
+    rerender(view("sqs"));
+    await waitFor(() => expect(vi.mocked(listCloudResources).mock.calls.some((call) => call[1] === "sqs")).toBe(true));
+    vi.mocked(getCloudResource).mockClear();
+
+    rerender(view("cognito", "pool-1"));
+
+    await waitFor(() =>
+      expect(getCloudResource).toHaveBeenCalledWith("aws", "cognito", "pool-1", expect.any(AbortSignal)),
+    );
+    expect(shown).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens a linked log group on the Log groups tab even if Logs Insights was left open", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const user = userEvent.setup();
+    const view = (service: "logs" | "sqs", requested?: string) => (
+      <QueryClientProvider client={queryClient}>
+        <DynamicResourceView
+          cloud="aws"
+          service={service}
+          serviceAvailability="available"
+          cloudStatus={cloudStatus}
+          onOpenInfo={vi.fn()}
+          requestedResourceId={requested}
+        />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(view("logs"));
+    await user.click(await screen.findByRole("button", { name: "Logs Insights" }));
+    rerender(view("sqs"));
+
+    rerender(view("logs", "pool-1"));
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Log groups" })).toHaveClass("active"),
+    );
+  });
+
   it("refreshes the selected resource details with the resource list", async () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },

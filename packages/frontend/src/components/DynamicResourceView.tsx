@@ -308,17 +308,6 @@ export function DynamicResourceView({
       cloudStatus?.runtime === "reachable",
   });
 
-  // A link from another page (a function's logs, say) names the resource to open.
-  useEffect(() => {
-    if (!requestedResourceId) return;
-    const match = resourcesQuery.data?.find((r) => r.id === requestedResourceId);
-    if (!match) return;
-    selectResource(match);
-    onRequestedResourceShown?.();
-    // selectResource is recreated each render; the request is what matters here.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [requestedResourceId, resourcesQuery.data]);
-
   // Automatically reconcile selected items when resources query data changes
   useEffect(() => {
     setSelectedItems((prev) => {
@@ -617,6 +606,21 @@ export function DynamicResourceView({
     setDatabaseTab("instances");
     setSelectedItems([]);
   }, [accountId, region, cloud, service]);
+
+  // A link from another page (a function's logs, say) names the resource to open.
+  // Declared after the reset above: effects run in order, so a list already cached
+  // for the new service is selected after the reset, not wiped by it.
+  useEffect(() => {
+    if (!requestedResourceId) return;
+    const match = resourcesQuery.data?.find((r) => r.id === requestedResourceId);
+    if (!match) return;
+    selectResource(match);
+    // A log group opens on the Log groups tab, wherever Logs Insights was left.
+    if (cloud === "aws" && service === "logs") setLogsTab("groups");
+    onRequestedResourceShown?.();
+    // selectResource is recreated each render; the request is what matters here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestedResourceId, resourcesQuery.data, cloud, service]);
 
   // A confirmation belongs to the bucket it was opened for. Once the selected
   // bucket, account or cloud changes it is stale, unless it is already running.
