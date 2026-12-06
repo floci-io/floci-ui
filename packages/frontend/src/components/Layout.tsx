@@ -1,5 +1,5 @@
 import {NavLink, Outlet, useLocation, useSearchParams} from 'react-router-dom'
-import {explorerServiceOf} from '@/lib/explorerRoute'
+import {explorerServiceOf, serviceRouteOf} from '@/lib/explorerRoute'
 import {AlertTriangle, ChevronsLeft, ChevronsRight, History, LayoutDashboard, Search, Settings} from 'lucide-react'
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react'
 import flociWhite from '@/assets/floci-white.svg'
@@ -115,9 +115,7 @@ function CloudServiceNavItem({cloud, service, collapsed}: {cloud: CloudProvider;
     const reasonTitle = service.reason ? `${service.displayName} — ${service.reason}` : service.displayName
 
     if (service.availability === 'available') {
-        const target = service.route.startsWith('/')
-            ? service.route
-            : `/cloud-explorer/${cloud}/${service.route}`
+        const target = serviceRouteOf(cloud, service)
         return <NavItem to={target} icon={Icon} label={service.displayName} collapsed={collapsed}/>
     }
 

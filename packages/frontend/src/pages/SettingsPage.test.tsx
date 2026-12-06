@@ -18,7 +18,8 @@ const ALL_CLOUDS: CloudDescriptor[] = [
 const clouds = vi.hoisted(() => ({data: [] as CloudDescriptor[]}))
 
 const catalog = vi.hoisted(() => ({
-    services: {} as Record<string, Array<{service: string; availability: string}>>,
+    services: {} as Record<string, Array<{service: string; availability: string; route: string}>>,
+    pending: {} as Record<string, Promise<void>>,
 }))
 
 vi.mock('@/api/queries/cloudQueries', () => ({
@@ -26,7 +27,10 @@ vi.mock('@/api/queries/cloudQueries', () => ({
     useCloudStatusQuery: () => ({data: {region: 'eu-central-1'}}),
     cloudServicesQueryOptions: (cloud: string) => ({
         queryKey: ['services', cloud],
-        queryFn: async () => catalog.services[cloud] ?? [],
+        queryFn: async () => {
+            await catalog.pending[cloud]
+            return catalog.services[cloud] ?? []
+        },
     }),
 }))
 
@@ -38,9 +42,18 @@ function SelectedDestination() {
 beforeEach(() => {
     sessionStorage.clear()
     clouds.data = ALL_CLOUDS
+    catalog.pending = {}
     catalog.services = {
-        azure: [{service: 'storage', availability: 'available'}, {service: 'messaging', availability: 'available'}],
-        oci: [{service: 'storage', availability: 'available'}, {service: 'messaging', availability: 'coming_soon'}],
+        aws: [{service: 'secrets', availability: 'available', route: '/secretsmanager'}],
+        azure: [
+            {service: 'storage', availability: 'available', route: 'storage'},
+            {service: 'messaging', availability: 'available', route: 'messaging'},
+            {service: 'secrets', availability: 'available', route: 'secrets'},
+        ],
+        oci: [
+            {service: 'storage', availability: 'available', route: 'storage'},
+            {service: 'messaging', availability: 'coming_soon', route: 'messaging'},
+        ],
     }
 })
 
@@ -58,6 +71,7 @@ function renderSettings(
                     <Route path="/settings" element={<SettingsPage/>}/>
                     <Route path="/console/:cloud" element={<SelectedDestination/>}/>
                     <Route path="/cloud-explorer/:cloud/:service" element={<SelectedDestination/>}/>
+                    <Route path="/secretsmanager" element={<SelectedDestination/>}/>
                 </Routes>
             </MemoryRouter>
         </QueryClientProvider>,
@@ -138,6 +152,35 @@ describe('SettingsPage', () => {
         await user.click(screen.getByRole('option', {name: 'Azure'}))
 
         expect(await screen.findByText('Selected /cloud-explorer/azure/messaging')).toBeInTheDocument()
+    })
+
+    it('opens the service where the new cloud routes it', async () => {
+        const user = userEvent.setup()
+        renderSettings({pathname: '/settings', state: {cloud: 'azure', fromCloudExplorer: true, fromService: 'secrets'}})
+
+        await user.click(screen.getByRole('button', {name: 'Switch cloud, currently Azure'}))
+        await user.click(screen.getByRole('option', {name: 'AWS'}))
+
+        expect(await screen.findByText('Selected /secretsmanager')).toBeInTheDocument()
+    })
+
+    it('follows only the latest choice when an earlier catalog arrives late', async () => {
+        let releaseAzure = () => {}
+        catalog.pending.azure = new Promise<void>((resolve) => {
+            releaseAzure = resolve
+        })
+        const user = userEvent.setup()
+        renderSettings({pathname: '/settings', state: {cloud: 'aws', fromCloudExplorer: true, fromService: 'messaging'}})
+
+        await user.click(screen.getByRole('button', {name: 'Switch cloud, currently AWS'}))
+        await user.click(screen.getByRole('option', {name: 'Azure'}))
+        await user.click(screen.getByRole('button', {name: 'Switch cloud, currently AWS'}))
+        await user.click(screen.getByRole('option', {name: 'OCI'}))
+        expect(await screen.findByText('Selected /console/oci')).toBeInTheDocument()
+
+        releaseAzure()
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        expect(screen.getByText('Selected /console/oci')).toBeInTheDocument()
     })
 
     it.each([
