@@ -1,6 +1,7 @@
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {render, screen} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import {MemoryRouter} from "react-router-dom";
 import {afterEach, describe, expect, test, vi} from "vitest";
 import {ServerlessInvokePanel} from "@/components/ServerlessInvokePanel";
 import type {CloudProvider} from "@/types/cloud";
@@ -24,9 +25,11 @@ function resource(type: string): CloudResource {
 
 function renderPanel(selected: CloudResource | undefined, cloud: CloudProvider = "oci") {
   return render(
-    <QueryClientProvider client={new QueryClient()}>
-      <ServerlessInvokePanel cloud={cloud} resource={selected} runtimeReachable={true} />
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
+        <ServerlessInvokePanel cloud={cloud} resource={selected} runtimeReachable={true} />
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
 }
 
@@ -53,6 +56,20 @@ describe("ServerlessInvokePanel", () => {
     const otherKinds = ["Lambda", "Azure Function", "Google Cloud Function", "OCI function"]
       .filter((kind) => !hint.includes(kind));
     for (const kind of otherKinds) expect(text).not.toContain(kind);
+  });
+});
+
+describe("ServerlessInvokePanel logs link", () => {
+  test("links a Lambda function to its log group in the logs explorer", () => {
+    renderPanel({...resource("lambda"), id: "orders-api", name: "orders-api", cloud: "aws"}, "aws");
+
+    const link = screen.getByRole("link", {name: "/aws/lambda/orders-api"});
+    expect(link).toHaveAttribute("href", "/cloud-explorer/aws/logs?resource=%2Faws%2Flambda%2Forders-api");
+  });
+
+  test("offers no Lambda log group outside AWS", () => {
+    renderPanel(resource("oci-function"));
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 });
 

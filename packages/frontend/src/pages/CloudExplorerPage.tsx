@@ -1,6 +1,6 @@
 import {useMemo, useState} from 'react'
 import {Cloud, X, ExternalLink} from 'lucide-react'
-import {Navigate, useParams} from 'react-router-dom'
+import {Navigate, useParams, useSearchParams} from 'react-router-dom'
 import {useQuery} from '@tanstack/react-query'
 import {Link} from 'react-router-dom'
 import {getServiceSchema} from '@/api/cloudProxyClient'
@@ -20,6 +20,15 @@ export function CloudExplorerPage() {
     const cloud = routeCloud ?? 'aws'
     const service = params.service ?? ''
     const [infoOpen, setInfoOpen] = useState(false)
+    const [searchParams, setSearchParams] = useSearchParams()
+    const requestedResourceId = searchParams.get('resource') ?? undefined
+    // Once shown, the link's resource is dropped from the URL so closing the
+    // inspector does not reopen it.
+    const clearRequestedResource = () => setSearchParams((current) => {
+        const next = new URLSearchParams(current)
+        next.delete('resource')
+        return next
+    }, {replace: true})
 
     const servicesQuery = useCloudServicesQuery(cloud)
     const statusQuery = useCloudStatusQuery(cloud)
@@ -90,6 +99,8 @@ export function CloudExplorerPage() {
                     cloudStatus={statusQuery.data}
                     statusLoading={statusQuery.isLoading || catalogPending}
                     onOpenInfo={() => setInfoOpen(true)}
+                    requestedResourceId={requestedResourceId}
+                    onRequestedResourceShown={clearRequestedResource}
                 />
             </div>
             {infoOpen && (

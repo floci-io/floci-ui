@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from "react";
 import {ChevronDown, ChevronUp, Copy, Loader2, Play, Wand2, Zap} from "lucide-react";
 import {useMutation} from "@tanstack/react-query";
+import {Link} from "react-router-dom";
 import {invokeCloudResource} from "@/api/cloudProxyClient";
 import type {ServerlessInvokeResult} from "@/api/cloudProxyClient";
 import type {CloudProvider} from "@/types/cloud";
@@ -125,6 +126,15 @@ const clearPayload = () => {
           <p className="muted compact-text">
             Send a JSON event payload to the selected serverless function.
           </p>
+          {cloud === "aws" && resource && (
+            <p className="muted compact-text">
+              Its logs are in{" "}
+              <Link to={`/cloud-explorer/aws/logs?resource=${encodeURIComponent(lambdaLogGroup(resource))}`}>
+                {lambdaLogGroup(resource)}
+              </Link>
+              .
+            </p>
+          )}
         </div>
         <span className={`runtime-state ${canInvoke ? "ready" : "pending"}`}>
           {canInvoke ? "Ready" : "Runtime unavailable"}
@@ -249,4 +259,9 @@ function tryFormatJson(raw: string): string {
   } catch {
     return raw;
   }
+}
+
+/** Lambda writes each function's logs to this CloudWatch Logs group. */
+function lambdaLogGroup(resource: CloudResource): string {
+  return `/aws/lambda/${resource.name || resource.id}`;
 }

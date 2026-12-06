@@ -177,6 +177,32 @@ describe("DynamicResourceView", () => {
     ).toBeInTheDocument();
   });
 
+  it("opens the resource another page linked to once it is listed", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const shown = vi.fn();
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <DynamicResourceView
+          cloud="aws"
+          service="cognito"
+          serviceAvailability="available"
+          cloudStatus={cloudStatus}
+          onOpenInfo={vi.fn()}
+          requestedResourceId="pool-1"
+          onRequestedResourceShown={shown}
+        />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() =>
+      expect(getCloudResource).toHaveBeenCalledWith("aws", "cognito", "pool-1", expect.any(AbortSignal)),
+    );
+    expect(shown).toHaveBeenCalledTimes(1);
+  });
+
   it("refreshes the selected resource details with the resource list", async () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },

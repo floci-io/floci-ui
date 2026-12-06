@@ -84,6 +84,10 @@ interface DynamicResourceViewProps {
   cloudStatus?: CloudStatus;
   statusLoading?: boolean;
   onOpenInfo: () => void;
+  /** A resource another page linked to: selected once it appears in the list. */
+  requestedResourceId?: string;
+  /** Called once the requested resource has been selected. */
+  onRequestedResourceShown?: () => void;
 }
 
 export function DynamicResourceView({
@@ -95,6 +99,8 @@ export function DynamicResourceView({
   cloudStatus,
   statusLoading = false,
   onOpenInfo,
+  requestedResourceId,
+  onRequestedResourceShown,
 }: DynamicResourceViewProps) {
   const qc = useQueryClient();
   const accountId = useAccountId();
@@ -301,6 +307,17 @@ export function DynamicResourceView({
       serviceAvailability === "available" &&
       cloudStatus?.runtime === "reachable",
   });
+
+  // A link from another page (a function's logs, say) names the resource to open.
+  useEffect(() => {
+    if (!requestedResourceId) return;
+    const match = resourcesQuery.data?.find((r) => r.id === requestedResourceId);
+    if (!match) return;
+    selectResource(match);
+    onRequestedResourceShown?.();
+    // selectResource is recreated each render; the request is what matters here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestedResourceId, resourcesQuery.data]);
 
   // Automatically reconcile selected items when resources query data changes
   useEffect(() => {
