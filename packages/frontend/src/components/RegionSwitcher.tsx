@@ -63,11 +63,13 @@ export function RegionSwitcher() {
     }
 
     function applyRegion(region: string | null) {
+        const changed = region !== selected
         if (!setRegion(region)) return
         close()
         // As on an account switch: queries keyed by region refetch under their new
         // key, and the few that carry neither account nor region are refreshed.
-        void queryClient.invalidateQueries()
+        // Re-picking the current region changes nothing.
+        if (changed) void queryClient.invalidateQueries()
     }
 
     function option(region: string) {
