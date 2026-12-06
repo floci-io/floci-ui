@@ -1,4 +1,5 @@
 import {NavLink, Outlet, useLocation, useSearchParams} from 'react-router-dom'
+import {explorerServiceOf, serviceRouteOf} from '@/lib/explorerRoute'
 import {AlertTriangle, ChevronsLeft, ChevronsRight, History, LayoutDashboard, Search, Settings} from 'lucide-react'
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react'
 import flociWhite from '@/assets/floci-white.svg'
@@ -35,7 +36,7 @@ function connectionDotClass(status: ConnectionStatus): string {
 /** Matches today's service count, so the real nav causes no layout jump. */
 const SKELETON_ROWS = 7
 
-function NavItem({to, icon, label, collapsed, state}: { to: string; icon: React.ElementType; label: string; collapsed: boolean; state?: {cloud: CloudProvider; fromCloudExplorer: boolean} }) {
+function NavItem({to, icon, label, collapsed, state}: { to: string; icon: React.ElementType; label: string; collapsed: boolean; state?: {cloud: CloudProvider; fromCloudExplorer: boolean; fromService?: string} }) {
     const Icon = icon
     return (
         <NavLink className="nav-link" to={to} state={state} title={collapsed ? label : undefined}>
@@ -114,9 +115,7 @@ function CloudServiceNavItem({cloud, service, collapsed}: {cloud: CloudProvider;
     const reasonTitle = service.reason ? `${service.displayName} — ${service.reason}` : service.displayName
 
     if (service.availability === 'available') {
-        const target = service.route.startsWith('/')
-            ? service.route
-            : `/cloud-explorer/${cloud}/${service.route}`
+        const target = serviceRouteOf(cloud, service)
         return <NavItem to={target} icon={Icon} label={service.displayName} collapsed={collapsed}/>
     }
 
@@ -194,7 +193,11 @@ export function Layout() {
                                 icon={Settings}
                                 label="Settings"
                                 collapsed={collapsed}
-                                state={{cloud: activeCloud, fromCloudExplorer: location.pathname.startsWith('/cloud-explorer/') || location.state?.fromCloudExplorer === true}}
+                                state={{
+                                    cloud: activeCloud,
+                                    fromCloudExplorer: location.pathname.startsWith('/cloud-explorer/') || location.state?.fromCloudExplorer === true,
+                                    fromService: explorerServiceOf(location.pathname) ?? location.state?.fromService,
+                                }}
                             />
                         </div>
                         <CloudServiceNav collapsed={collapsed} cloud={activeCloud}/>

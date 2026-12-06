@@ -17,9 +17,21 @@ const ALL_CLOUDS: CloudDescriptor[] = [
 
 const clouds = vi.hoisted(() => ({data: [] as CloudDescriptor[]}))
 
+const catalog = vi.hoisted(() => ({
+    services: {} as Record<string, Array<{service: string; availability: string; route: string}>>,
+    pending: {} as Record<string, Promise<void>>,
+}))
+
 vi.mock('@/api/queries/cloudQueries', () => ({
     useCloudsQuery: () => clouds,
     useCloudStatusQuery: () => ({data: {region: 'eu-central-1'}}),
+    cloudServicesQueryOptions: (cloud: string) => ({
+        queryKey: ['services', cloud],
+        queryFn: async () => {
+            await catalog.pending[cloud]
+            return catalog.services[cloud] ?? []
+        },
+    }),
 }))
 
 function SelectedDestination() {
@@ -30,10 +42,23 @@ function SelectedDestination() {
 beforeEach(() => {
     sessionStorage.clear()
     clouds.data = ALL_CLOUDS
+    catalog.pending = {}
+    catalog.services = {
+        aws: [{service: 'secrets', availability: 'available', route: '/secretsmanager'}],
+        azure: [
+            {service: 'storage', availability: 'available', route: 'storage'},
+            {service: 'messaging', availability: 'available', route: 'messaging'},
+            {service: 'secrets', availability: 'available', route: 'secrets'},
+        ],
+        oci: [
+            {service: 'storage', availability: 'available', route: 'storage'},
+            {service: 'messaging', availability: 'coming_soon', route: 'messaging'},
+        ],
+    }
 })
 
 function renderSettings(
-    initialEntry: string | {pathname: string; state: {cloud: CloudProvider; fromCloudExplorer?: boolean}},
+    initialEntry: string | {pathname: string; state: {cloud: CloudProvider; fromCloudExplorer?: boolean; fromService?: string}},
     accountId = DEFAULT_ACCOUNT_ID,
 ) {
     setAccountId(accountId)
@@ -46,6 +71,7 @@ function renderSettings(
                     <Route path="/settings" element={<SettingsPage/>}/>
                     <Route path="/console/:cloud" element={<SelectedDestination/>}/>
                     <Route path="/cloud-explorer/:cloud/:service" element={<SelectedDestination/>}/>
+                    <Route path="/secretsmanager" element={<SelectedDestination/>}/>
                 </Routes>
             </MemoryRouter>
         </QueryClientProvider>,
@@ -118,14 +144,56 @@ describe('SettingsPage', () => {
         setRegion(null)
     })
 
-    it('sends a cloud switch from Cloud Explorer to the new cloud storage view', async () => {
+    it('keeps the explorer service when the new cloud serves it', async () => {
         const user = userEvent.setup()
-        renderSettings({pathname: '/settings', state: {cloud: 'aws', fromCloudExplorer: true}})
+        renderSettings({pathname: '/settings', state: {cloud: 'aws', fromCloudExplorer: true, fromService: 'messaging'}})
 
         await user.click(screen.getByRole('button', {name: 'Switch cloud, currently AWS'}))
         await user.click(screen.getByRole('option', {name: 'Azure'}))
 
-        expect(screen.getByText('Selected /cloud-explorer/azure/storage')).toBeInTheDocument()
+        expect(await screen.findByText('Selected /cloud-explorer/azure/messaging')).toBeInTheDocument()
+    })
+
+    it('opens the service where the new cloud routes it', async () => {
+        const user = userEvent.setup()
+        renderSettings({pathname: '/settings', state: {cloud: 'azure', fromCloudExplorer: true, fromService: 'secrets'}})
+
+        await user.click(screen.getByRole('button', {name: 'Switch cloud, currently Azure'}))
+        await user.click(screen.getByRole('option', {name: 'AWS'}))
+
+        expect(await screen.findByText('Selected /secretsmanager')).toBeInTheDocument()
+    })
+
+    it('follows only the latest choice when an earlier catalog arrives late', async () => {
+        let releaseAzure = () => {}
+        catalog.pending.azure = new Promise<void>((resolve) => {
+            releaseAzure = resolve
+        })
+        const user = userEvent.setup()
+        renderSettings({pathname: '/settings', state: {cloud: 'aws', fromCloudExplorer: true, fromService: 'messaging'}})
+
+        await user.click(screen.getByRole('button', {name: 'Switch cloud, currently AWS'}))
+        await user.click(screen.getByRole('option', {name: 'Azure'}))
+        await user.click(screen.getByRole('button', {name: 'Switch cloud, currently AWS'}))
+        await user.click(screen.getByRole('option', {name: 'OCI'}))
+        expect(await screen.findByText('Selected /console/oci')).toBeInTheDocument()
+
+        releaseAzure()
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        expect(screen.getByText('Selected /console/oci')).toBeInTheDocument()
+    })
+
+    it.each([
+        ['the new cloud does not serve that service yet', 'messaging'],
+        ['the explorer service is not known', undefined],
+    ])('lands on the new cloud Console Home when %s', async (_reason, fromService) => {
+        const user = userEvent.setup()
+        renderSettings({pathname: '/settings', state: {cloud: 'aws', fromCloudExplorer: true, fromService}})
+
+        await user.click(screen.getByRole('button', {name: 'Switch cloud, currently AWS'}))
+        await user.click(screen.getByRole('option', {name: 'OCI'}))
+
+        expect(await screen.findByText('Selected /console/oci')).toBeInTheDocument()
     })
 
     it('keeps OCI selected in Settings and can switch back to AWS', async () => {

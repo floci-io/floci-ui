@@ -80,14 +80,19 @@ export function useCloudDisplayName(cloud: CloudProvider): string {
     return data?.find((item) => item.id === cloud)?.displayName ?? cloud.toUpperCase()
 }
 
-export function useCloudServicesQuery(cloud: CloudProvider) {
-    return useQuery({
+/** The service catalog of one cloud, shared by the nav and anything that fetches it on demand. */
+export function cloudServicesQueryOptions(cloud: CloudProvider) {
+    return {
         queryKey: cloudQueryKeys.services(cloud),
-        queryFn: ({signal}) => listCloudServices(cloud, signal),
+        queryFn: ({signal}: {signal: AbortSignal}) => listCloudServices(cloud, signal),
         // The catalog only changes when the API restarts, so this is effectively
         // free on every navigation while still driving the whole nav.
         staleTime: 60_000,
-    })
+    }
+}
+
+export function useCloudServicesQuery(cloud: CloudProvider) {
+    return useQuery(cloudServicesQueryOptions(cloud))
 }
 
 export function useCloudStatusQuery(cloud: CloudProvider, options: {refetchInterval?: number} = {}) {
