@@ -828,7 +828,7 @@ export function DynamicResourceView({
                 <div>
                   <p className="eyebrow">Resources</p>
                   <span className="muted">
-                    {resources.length} normalized resources
+                    {resources.length} {resources.length === 1 ? 'resource' : 'resources'}
                   </span>
                 </div>
                 <div className="resource-table-tools">
@@ -1602,7 +1602,7 @@ function renderResourceSurface({
         title="Adapter coming soon"
         detail={
           serviceReason ??
-          `${schema.displayName} uses the same normalized schema, but a runtime adapter is not registered yet.`
+          `${schema.displayName} is not available in this console yet.`
         }
         state="pending"
       />
