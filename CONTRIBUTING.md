@@ -152,6 +152,12 @@ Do not include `Co-Authored-By` trailers for AI tools in commit messages. Attrib
 should be limited to human contributors. The same applies to the PR title and description,
 which become the squash-merge commit message.
 
+The PR Hygiene check enforces this without matching names, since many AI product names
+are also people's names. It rejects a co-author whose address belongs to a GitHub bot
+account, a `noreply@` address outside GitHub's own privacy domain, or an exact address a
+known agent tool writes (such as `cursoragent@cursor.com`). A trailer it cannot recognise
+still passes the check, but it is still against the rule above.
+
 ### Signed commits
 
 Every commit in a PR must be GPG or SSH signed and show as **Verified** on GitHub. See
