@@ -57,7 +57,8 @@ export function CloudExplorerPage() {
                 <div className="page-title">
                     <Cloud size={20}/>
                     <div>
-                        <h1>Cloud Explorer</h1>
+                        <p className="eyebrow">{cloudName} · Cloud Explorer</p>
+                        <h1>{selectedService?.displayName ?? service}</h1>
                         <p className="muted cloud-explorer-subtitle">
                             <span>{selectedService?.description ?? 'Unified local runtime console'}</span>
                             {selectedService?.docsUrl && (
@@ -72,12 +73,6 @@ export function CloudExplorerPage() {
                             )}
                         </p>
                     </div>
-                </div>
-                <div className="cloud-header-selectors">
-                    <label>
-                        <span>Service</span>
-                        <div className="service-selector-readonly">{selectedService?.displayName ?? service}</div>
-                    </label>
                 </div>
             </div>
             <div className="content cloud-explorer">

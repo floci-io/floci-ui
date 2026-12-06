@@ -104,3 +104,13 @@ describe('CloudExplorerPage document title', () => {
         await waitFor(() => expect(document.title).toBe('EKS · Amazon Web Services · Floci UI'))
     })
 })
+
+describe('CloudExplorerPage heading', () => {
+    it('names the service as the page heading, with the cloud as context', async () => {
+        renderExplorer('k8s')
+
+        expect(await screen.findByRole('heading', {level: 1, name: 'EKS'})).toBeInTheDocument()
+        expect(screen.getByText('AWS · Cloud Explorer')).toBeInTheDocument()
+        expect(screen.getAllByText('EKS')).toHaveLength(1)
+    })
+})
