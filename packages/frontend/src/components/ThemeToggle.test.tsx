@@ -95,6 +95,23 @@ describe("ThemeToggle", () => {
     expect(document.documentElement).toHaveAttribute("data-theme", "dark");
   });
 
+  test.each(["light", "dark"] as const)("follows a %s OS theme on a first visit with nothing saved", async (colorScheme) => {
+    vi.stubGlobal("matchMedia", vi.fn(() => ({
+      matches: colorScheme === "dark",
+      media: "(prefers-color-scheme: dark)",
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })));
+    localStorage.removeItem("floci-theme");
+    vi.resetModules();
+    const {ThemeToggle: FreshToggle} = await import("@/components/ThemeToggle");
+
+    render(<FreshToggle/>);
+
+    expect(toggle()).toHaveAccessibleName("Theme: System");
+    expect(document.documentElement).toHaveAttribute("data-theme", colorScheme);
+  });
+
   test("restores the saved theme after a reload", async () => {
     localStorage.setItem("floci-theme", "light");
     vi.resetModules();
