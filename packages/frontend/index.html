@@ -8,9 +8,9 @@
     <script>
       (function () {
         var t = localStorage.getItem("floci-theme");
-        var theme = t === "system"
-          ? (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
-          : (t === "light" ? "light" : "dark");
+        var theme = t === "light" || t === "dark"
+          ? t
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
         document.documentElement.setAttribute(
           "data-theme",
           theme,

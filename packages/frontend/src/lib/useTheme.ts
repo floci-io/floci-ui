@@ -25,8 +25,9 @@ const useThemeStore = create<{
     setTheme: (theme: Theme) => void
 }>()((set) => ({
     theme: (() => {
+        // With no saved choice the console follows the OS, like the boot script in index.html.
         const stored = localStorage.getItem('floci-theme')
-        return stored === 'light' || stored === 'system' ? stored : 'dark'
+        return stored === 'light' || stored === 'dark' ? stored : 'system'
     })(),
     setTheme: (theme) => set({theme}),
 }))
