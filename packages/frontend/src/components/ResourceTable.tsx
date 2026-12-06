@@ -182,7 +182,7 @@ export function ResourceTable({
                                 onDelete(resource);
                               }}
                             >
-                              Confirm
+                              Delete
                             </button>
                             <button
                               className="button compact"

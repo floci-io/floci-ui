@@ -520,7 +520,7 @@ describe("DynamicResourceView AWS compute", () => {
     );
 
     await user.click(await screen.findByRole("button", { name: "Delete al2023-ami" }));
-    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
 
     expect(
       await screen.findByText(/Could not delete al2023-ami: .*Not authorized for images/),
@@ -554,7 +554,7 @@ describe("DynamicResourceView AWS compute", () => {
     );
 
     await user.click(await screen.findByRole("button", { name: "Delete al2023-ami" }));
-    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
 
     // The account is switched while the delete is in flight, so the refresh
     // that follows the delete must name the account the delete was made in.
@@ -590,7 +590,7 @@ describe("DynamicResourceView AWS compute", () => {
     );
 
     await user.click(await screen.findByRole("button", { name: "Delete al2023-ami" }));
-    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
 
     // The request is still in flight when the user moves to another service.
     // The view is reused across services, so the refusal must not hang under
@@ -985,11 +985,11 @@ describe("DynamicResourceView Empty bucket", () => {
     renderStorage();
 
     await user.click(await screen.findByRole("button", { name: "Delete logs" }));
-    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
 
     expect(await screen.findByText(/Could not delete logs: .*Use Empty bucket/)).toBeInTheDocument();
     // The refused row can be confirmed again once the bucket is emptied.
-    expect(screen.getByRole("button", { name: "Confirm" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Delete" })).toBeEnabled();
   });
 
   it("does not show a refusal that arrives after another account is selected", async () => {
@@ -998,13 +998,25 @@ describe("DynamicResourceView Empty bucket", () => {
     vi.mocked(deleteCloudResource).mockReturnValue(gate.promise);
     renderStorage();
     await user.click(await screen.findByRole("button", { name: "Delete logs" }));
-    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
 
     act(() => setAccountId(ACCOUNT_B));
     await act(async () => gate.reject(new Error('Bucket "logs" is not empty. Use Empty bucket.')));
 
     await screen.findByText("logs");
     expect(screen.queryByText(/Could not delete logs/)).not.toBeInTheDocument();
+  });
+
+  it("names at most three resources in a bulk delete confirm", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listCloudResources).mockResolvedValue(["a", "b", "c", "d", "e"].map((name) => storageBucket(name)));
+    renderStorage();
+    await screen.findByText("e");
+    await user.click(screen.getByLabelText("Select all resources"));
+    await user.click(screen.getByRole("button", { name: "Delete Selected (5)" }));
+
+    expect(screen.getByText("Delete a, b, c and 2 more?")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete 5" })).toBeInTheDocument();
   });
 
   it("deletes a selected child before the parent that holds it", async () => {
@@ -1020,7 +1032,8 @@ describe("DynamicResourceView Empty bucket", () => {
     await screen.findByText("sales");
     await user.click(screen.getByLabelText("Select all resources"));
     await user.click(screen.getByRole("button", { name: "Delete Selected (2)" }));
-    await user.click(screen.getByRole("button", { name: "Confirm Delete (2)" }));
+    expect(screen.getByText("Delete sales and sales/orders?")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete 2" }));
 
     await waitFor(() => expect(order).toHaveLength(4));
     expect(order).toEqual(["start sales/orders", "end sales/orders", "start sales", "end sales"]);
@@ -1037,7 +1050,7 @@ describe("DynamicResourceView Empty bucket", () => {
     await screen.findByText("sales");
     await user.click(screen.getByLabelText("Select all resources"));
     await user.click(screen.getByRole("button", { name: "Delete Selected (2)" }));
-    await user.click(screen.getByRole("button", { name: "Confirm Delete (2)" }));
+    await user.click(screen.getByRole("button", { name: "Delete 2" }));
 
     // Confirmed on the default region, then both account and region switch while the first wave runs.
     act(() => setAccountId(ACCOUNT_B));
@@ -1063,7 +1076,7 @@ describe("DynamicResourceView Empty bucket", () => {
     await screen.findByText("logs");
     await user.click(screen.getByLabelText("Select all resources"));
     await user.click(screen.getByRole("button", { name: "Delete Selected (2)" }));
-    await user.click(screen.getByRole("button", { name: "Confirm Delete (2)" }));
+    await user.click(screen.getByRole("button", { name: "Delete 2" }));
 
     act(() => setAccountId(ACCOUNT_B));
     await act(async () => gate.reject(new Error('Bucket "logs" is not empty. Use Empty bucket.')));
@@ -1108,7 +1121,7 @@ describe("DynamicResourceView Empty bucket", () => {
     vi.mocked(emptyStorageBucket).mockResolvedValue({ deleted: 1 });
     renderStorage();
     await user.click(await screen.findByRole("button", { name: "Delete assets" }));
-    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
     await screen.findByText(/Could not delete assets/);
 
     await user.click(screen.getByText("logs"));
@@ -1125,7 +1138,7 @@ describe("DynamicResourceView Empty bucket", () => {
     vi.mocked(emptyStorageBucket).mockResolvedValue({ deleted: 1 });
     renderStorage();
     await user.click(await screen.findByRole("button", { name: "Delete logs" }));
-    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
     await screen.findByText(/Could not delete logs/);
 
     await user.click(screen.getByText("logs"));
@@ -1146,7 +1159,7 @@ describe("DynamicResourceView Empty bucket", () => {
     await screen.findByText("logs");
     await user.click(screen.getByLabelText("Select all resources"));
     await user.click(screen.getByRole("button", { name: "Delete Selected (2)" }));
-    await user.click(screen.getByRole("button", { name: "Confirm Delete (2)" }));
+    await user.click(screen.getByRole("button", { name: "Delete 2" }));
 
     const message = await screen.findByText(/Failed to delete 1 of 2 selected resource/);
     expect(message).toHaveTextContent('logs: Bucket "logs" is not empty. Use Empty bucket to remove them.');
@@ -1219,7 +1232,7 @@ describe("DynamicResourceView Empty bucket and object writes already sent", () =
       held: () => vi.mocked(deleteStorageObject),
       start: async (user) => {
         await user.click(screen.getByTitle("Delete a.txt"));
-        await user.click(screen.getByRole("button", { name: "Confirm" }));
+        await user.click(screen.getByRole("button", { name: "Delete" }));
       },
     },
     {
@@ -2644,7 +2657,7 @@ describe("DynamicResourceView bulk delete", () => {
     const bulk = screen.getByRole("button", { name: "Delete Selected (1)" });
     expect(bulk).not.toHaveClass("danger");
     await user.click(bulk);
-    expect(screen.getByRole("button", { name: "Confirm Delete (1)" })).toHaveClass("danger");
+    expect(screen.getByRole("button", { name: "Delete 1" })).toHaveClass("danger");
   });
 
   it("keeps Create as the one primary action", async () => {

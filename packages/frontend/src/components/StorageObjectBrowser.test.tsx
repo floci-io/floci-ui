@@ -148,7 +148,7 @@ describe('StorageObjectBrowser storage cache', () => {
             mock: () => vi.mocked(deleteStorageObject),
             start: async (user) => {
                 await user.click(screen.getByTitle('Delete a.txt'))
-                await user.click(screen.getByRole('button', {name: 'Confirm'}))
+                await user.click(screen.getByRole('button', {name: 'Delete'}))
             },
         },
         {
@@ -224,7 +224,7 @@ describe('StorageObjectBrowser storage cache', () => {
         const {rerender} = render(view('a.txt'))
         await screen.findByText('a.txt')
         await user.click(screen.getByTitle('Delete a.txt'))
-        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        await user.click(screen.getByRole('button', {name: 'Delete'}))
 
         act(() => setAccountId(ACCOUNT_B))
         rerender(view('a.txt'))
@@ -284,7 +284,7 @@ describe('StorageObjectBrowser storage cache', () => {
 
         screen.getByTitle('Delete a.txt').focus()
         await user.keyboard('{Enter}')
-        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        await user.click(screen.getByRole('button', {name: 'Delete'}))
         await waitFor(() => expect(screen.queryByText('a.txt')).not.toBeInTheDocument())
         expect(screen.getByTitle('Delete b.txt')).toHaveFocus()
     })
@@ -296,7 +296,7 @@ describe('StorageObjectBrowser storage cache', () => {
         await screen.findByText('b.txt')
 
         await user.click(screen.getByTitle('Delete b.txt'))
-        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        await user.click(screen.getByRole('button', {name: 'Delete'}))
         await waitFor(() => expect(screen.queryByText('b.txt')).not.toBeInTheDocument())
         expect(screen.getByTitle('Delete a.txt')).toHaveFocus()
     })
@@ -315,12 +315,12 @@ describe('StorageObjectBrowser storage cache', () => {
 
         screen.getByTitle('Delete a.txt').focus()
         await user.keyboard('{Enter}')
-        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        await user.click(screen.getByRole('button', {name: 'Delete'}))
         expect(screen.getByTitle('Delete b.txt')).toHaveFocus()
 
         await user.keyboard('{Enter}')
-        await waitFor(() => expect(screen.getByRole('button', {name: 'Confirm'})).toBeEnabled())
-        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        await waitFor(() => expect(screen.getByRole('button', {name: 'Delete'})).toBeEnabled())
+        await user.click(screen.getByRole('button', {name: 'Delete'}))
         const heading = screen.getByRole('heading', {name: 'logs'})
         expect(heading).toHaveFocus()
 
@@ -337,7 +337,7 @@ describe('StorageObjectBrowser storage cache', () => {
         await screen.findByText('a.txt')
 
         await user.click(screen.getByTitle('Delete a.txt'))
-        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        await user.click(screen.getByRole('button', {name: 'Delete'}))
         await waitFor(() => expect(screen.queryByText('a.txt')).not.toBeInTheDocument())
 
         store.add('a.txt')
@@ -345,7 +345,7 @@ describe('StorageObjectBrowser storage cache', () => {
         await screen.findByText('a.txt')
 
         await user.click(screen.getByTitle('Delete b.txt'))
-        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        await user.click(screen.getByRole('button', {name: 'Delete'}))
         await waitFor(() => expect(screen.queryByText('b.txt')).not.toBeInTheDocument())
         expect(screen.getByTitle('Delete a.txt')).toHaveFocus()
     })
@@ -364,7 +364,7 @@ describe('StorageObjectBrowser storage cache', () => {
 
         screen.getByTitle('Delete a.txt').focus()
         await user.keyboard('{Enter}')
-        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        await user.click(screen.getByRole('button', {name: 'Delete'}))
         // A refresh lands while the delete still runs, and still lists a.txt.
         await act(() => qc.invalidateQueries())
         // The delete finishes, and its own refresh is held back.
@@ -377,8 +377,8 @@ describe('StorageObjectBrowser storage cache', () => {
 
         screen.getByTitle('Delete b.txt').focus()
         await user.keyboard('{Enter}')
-        await waitFor(() => expect(screen.getByRole('button', {name: 'Confirm'})).toBeEnabled())
-        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        await waitFor(() => expect(screen.getByRole('button', {name: 'Delete'})).toBeEnabled())
+        await user.click(screen.getByRole('button', {name: 'Delete'}))
         const heading = screen.getByRole('heading', {name: 'logs'})
         expect(heading).toHaveFocus()
 
@@ -395,7 +395,7 @@ describe('StorageObjectBrowser storage cache', () => {
         await screen.findByText('a.txt')
 
         await user.click(screen.getByTitle('Delete a.txt'))
-        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        await user.click(screen.getByRole('button', {name: 'Delete'}))
         await waitFor(() => expect(screen.queryByText('a.txt')).not.toBeInTheDocument())
         expect(screen.getByRole('heading', {name: 'logs'})).toHaveFocus()
     })
@@ -408,7 +408,7 @@ describe('StorageObjectBrowser storage cache', () => {
         await screen.findByText('a.txt')
 
         await user.click(screen.getByTitle('Delete a.txt'))
-        await user.click(screen.getByRole('button', {name: 'Confirm'}))
+        await user.click(screen.getByRole('button', {name: 'Delete'}))
         await user.click(screen.getByTitle('Delete b.txt'))
         const cancel = screen.getByRole('button', {name: 'Cancel'})
         expect(cancel).toBeEnabled()
