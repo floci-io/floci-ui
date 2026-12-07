@@ -1,5 +1,5 @@
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
-import {act, fireEvent, render, screen, waitFor} from '@testing-library/react'
+import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type {ReactElement} from 'react'
 import {beforeEach, describe, expect, test, vi} from 'vitest'
@@ -167,6 +167,42 @@ describe('ResourceInspector Lambda Header and Triggers', () => {
         expect(screen.queryByRole('button', {name: /Register Trigger/i})).not.toBeInTheDocument()
     })
 
+    test('Table tab names keys in sentence case and shows readable values', async () => {
+        const user = userEvent.setup()
+        renderWithClient(
+            <ResourceInspector
+                resource={{
+                    id: 'orders',
+                    name: 'orders',
+                    cloud: 'aws',
+                    service: 'messaging',
+                    type: 'queue',
+                    region: 'us-east-1',
+                    createdAt: null,
+                    metadata: {
+                        tagsUnavailable: false,
+                        securityGroupIds: [],
+                        subnetIds: ['subnet-a', 'subnet-b'],
+                        attributes: {},
+                        redrivePolicy: {maxReceiveCount: 3},
+                    },
+                }}
+                cloud="aws"
+                runtimeReachable={true}
+            />,
+        )
+
+        await user.click(screen.getByRole('tab', {name: 'Table'}))
+        const panel = within(screen.getByRole('tabpanel', {name: 'Table'}))
+        const valueOf = (label: string) => panel.getByText(label).nextElementSibling?.textContent
+
+        expect(valueOf('Tags unavailable')).toBe('No')
+        expect(valueOf('Security group IDs')).toBe('None')
+        expect(valueOf('Subnet IDs')).toBe('subnet-a, subnet-b')
+        expect(valueOf('Attributes')).toBe('None')
+        expect(valueOf('Redrive policy')).toBe('{"maxReceiveCount":3}')
+    })
+
     test('switches between Plain Text, JSON, and Table tabs', async () => {
         const user = userEvent.setup()
         renderWithClient(
@@ -204,7 +240,7 @@ describe('ResourceInspector Lambda Header and Triggers', () => {
         expect(tableTab).toHaveAttribute('aria-selected', 'true')
         expect(screen.getByRole('tabpanel', {name: 'Table'})).toBeInTheDocument()
         expect(screen.queryByText('Lambda Details')).not.toBeInTheDocument()
-        expect(screen.getByText('Arn')).toBeInTheDocument()
+        expect(screen.getByText('ARN')).toBeInTheDocument()
 
         // Switch back to Plain Text tab
         await user.click(plainTab)
