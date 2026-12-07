@@ -18,7 +18,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Databases | Distributed SQL (AWS: Aurora DSQL) | ✅ | – | – | – |
 | Databases | Cache (AWS: ElastiCache, Azure: Azure Cache for Redis) | ✅ | ✅ | – | – |
 | Databases | NoSQL (AWS: DynamoDB, Azure: Cosmos DB NoSQL, GCP: Firestore) | ✅ | ✅ | ✅ | – |
-| Databases | Search (AWS: OpenSearch) | ✅ | – | – | – |
+| Databases | Search (AWS: OpenSearch, Azure: AI Search) | ✅ | ✅ | – | – |
 | Databases | Analytics (AWS: Athena, GCP: BigQuery) | ✅ | – | ✅ | – |
 | Networking | Networking | 👁 | ✅ | ✅ | – |
 | Networking | Load Balancing (AWS: ELB) | ✅ | – | – | – |
@@ -65,6 +65,8 @@ Azure Resource Groups list, inspect, create, and delete are verified with adapte
 Azure Queue Storage messages: send (Put Message), receive (Get Messages), delete (with the id and pop receipt) and clear (Clear Messages) are verified with adapter tests and against Floci-AZ. A receive hides the messages for one second only, so a message read in the console is back on the queue almost at once, and its pop receipt still deletes it.
 
 GCP Pub/Sub messages: publish, pull and acknowledge are verified with adapter tests and against Floci-GCP. A topic holds no messages of its own, so a receive pulls from the topic's existing subscriptions and refuses when it has none; an acknowledge goes to the subscription the message came from.
+
+Azure AI Search services: list, create, inspect and delete were verified against Floci-AZ latest on 2026-12-07, with adapter tests and empty and populated browser views. Inspection lists indexes and their real document counts. Query execution is not offered.
 
 Known runtime gaps (the adapter is ready, the emulator is not):
 

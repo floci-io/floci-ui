@@ -169,9 +169,9 @@ export const SERVICE_CATALOG = {
     },
     search: {
         displayName: 'Search',
-        displayNameByCloud: {aws: 'OpenSearch'},
+        displayNameByCloud: {aws: 'OpenSearch', azure: 'AI Search'},
         description: 'Run search and log analytics domains.',
-        docsSlugByCloud: {aws: 'opensearch'},
+        docsSlugByCloud: {aws: 'opensearch', azure: 'search'},
         iconKey: 'database', group: 'Databases', order: 25,
     },
     analytics: {
