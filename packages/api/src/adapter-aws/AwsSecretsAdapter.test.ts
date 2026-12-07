@@ -3,7 +3,9 @@ import {
     CreateSecretCommand,
     DeleteSecretCommand,
     DescribeSecretCommand,
+    GetSecretValueCommand,
     ListSecretsCommand,
+    PutSecretValueCommand,
     type SecretsManagerClient,
 } from '@aws-sdk/client-secrets-manager'
 import {AwsSecretsAdapter} from './AwsSecretsAdapter'
@@ -11,7 +13,7 @@ import {ValidationError} from '../cloud-spi/errors'
 
 const CREATED = new Date('2026-07-01T10:00:00.000Z')
 
-function stubSecrets(options: {pages?: Array<{SecretList: object[]; NextToken?: string}>; missing?: boolean} = {}) {
+function stubSecrets(options: {pages?: Array<{SecretList: object[]; NextToken?: string}>; missing?: boolean; value?: object} = {}) {
     const sent: object[] = []
     let page = 0
     const client = {
@@ -39,6 +41,10 @@ function stubSecrets(options: {pages?: Array<{SecretList: object[]; NextToken?: 
                 return {Name: 'db-password', ARN: 'arn:aws:secretsmanager:::db-password', CreatedDate: CREATED, Description: 'primary db'}
             }
             if (command instanceof CreateSecretCommand) return {Name: command.input.Name, ARN: 'arn:new'}
+            if (command instanceof GetSecretValueCommand) {
+                return options.value ?? {VersionId: 'v-1', SecretString: 'hunter2', CreatedDate: CREATED}
+            }
+            if (command instanceof PutSecretValueCommand) return {VersionId: 'v-2'}
             return {}
         },
     } as unknown as SecretsManagerClient
@@ -64,7 +70,7 @@ describe('AwsSecretsAdapter', () => {
         })
     })
 
-    test('never exposes a secret value', async () => {
+    test('never carries a value on a listed or inspected secret', async () => {
         const {client, sent} = stubSecrets()
         const adapter = new AwsSecretsAdapter(client)
         const [listed] = await adapter.list()
@@ -139,5 +145,55 @@ describe('AwsSecretsAdapter', () => {
         const command = sent[0] as DeleteSecretCommand
         expect(command.input.SecretId).toBe('api-key')
         expect(command.input.ForceDeleteWithoutRecovery).toBe(true)
+    })
+
+    test('reveals a text value with its version, only when asked', async () => {
+        const {client, sent} = stubSecrets()
+
+        expect(await new AwsSecretsAdapter(client).revealValue('db-password')).toEqual({
+            versionId: 'v-1',
+            secretString: 'hunter2',
+            createdAt: CREATED.toISOString(),
+        })
+        expect((sent[0] as GetSecretValueCommand).input.SecretId).toBe('db-password')
+    })
+
+    test('reveals a binary value as base64', async () => {
+        const {client} = stubSecrets({value: {VersionId: 'v-1', SecretBinary: new Uint8Array([1, 2, 255])}})
+
+        expect(await new AwsSecretsAdapter(client).revealValue('cert')).toEqual({
+            versionId: 'v-1',
+            secretBinaryBase64: 'AQL/',
+            createdAt: null,
+        })
+    })
+
+    test('sets a new value as the current version', async () => {
+        const {client, sent} = stubSecrets()
+
+        expect(await new AwsSecretsAdapter(client).setValue('db-password', ' new value ')).toEqual({versionId: 'v-2'})
+        const command = sent[0] as PutSecretValueCommand
+        expect(command.input).toEqual({SecretId: 'db-password', SecretString: ' new value '})
+    })
+
+    test('refuses an empty value', async () => {
+        const {client, sent} = stubSecrets()
+
+        await expect(new AwsSecretsAdapter(client).setValue('db-password', '')).rejects.toBeInstanceOf(ValidationError)
+        expect(sent).toHaveLength(0)
+    })
+
+    test('lists the versions an inspected secret holds', async () => {
+        const client = {
+            async send() {
+                return {Name: 'db-password', VersionIdsToStages: {'v-1': ['AWSPREVIOUS'], 'v-2': ['AWSCURRENT']}}
+            },
+        } as unknown as SecretsManagerClient
+
+        const resource = await new AwsSecretsAdapter(client).get('db-password')
+        expect(resource?.metadata.versions).toEqual([
+            {versionId: 'v-1', stages: ['AWSPREVIOUS']},
+            {versionId: 'v-2', stages: ['AWSCURRENT']},
+        ])
     })
 })

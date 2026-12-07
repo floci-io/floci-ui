@@ -123,7 +123,6 @@ describe('describeRequest', () => {
             child: null, childPath: [],
         })
         expect(describeRequest('POST', '/api/ec2/instances/i-1/start')).toMatchObject({service: 'compute', operation: 'Start'})
-        expect(describeRequest('DELETE', '/api/secretsmanager/secrets/my-secret')).toMatchObject({service: 'secrets', operation: 'Delete'})
         expect(describeRequest('POST', '/api/eks/clusters')).toMatchObject({service: 'k8s', operation: 'Create'})
     })
 

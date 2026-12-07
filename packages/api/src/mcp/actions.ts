@@ -149,6 +149,10 @@ const RESOURCE_ACTIONS: Record<ResourceActionName, McpAction | null> = {
     delete: null,
     inspect: null,
     updateTags: null,
+    // A secret's value stays in the console: agents can list, create and inspect
+    // secrets, but are not handed their plaintext or a way to overwrite it.
+    revealValue: null,
+    setValue: null,
 
     invoke: action('resourceActions', 'invoke', 'write', 'Invoke a function with a JSON payload.', {
         payload: z.string().optional().describe('The JSON payload as a string; {} when omitted.'),

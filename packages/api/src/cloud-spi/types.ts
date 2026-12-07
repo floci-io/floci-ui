@@ -164,6 +164,8 @@ export type ResourceActionName =
     | 'cancelDeletion'
     | 'recover'
     | 'purgeDeleted'
+    | 'revealValue'
+    | 'setValue'
     | 'invoke'
     | 'start'
     | 'stop'
@@ -705,6 +707,18 @@ export interface KmsDecryptInput {
     encryptionContext?: Record<string, string>
 }
 
+/** A secret's current value: text, or binary as base64 when the secret holds no text. */
+export interface SecretValue {
+    versionId: string | null
+    secretString?: string
+    secretBinaryBase64?: string
+    createdAt: string | null
+}
+
+export interface SecretValueVersion {
+    versionId: string | null
+}
+
 export interface KmsDecryptResult {
     plaintext: Uint8Array
     keyId: string
@@ -856,6 +870,10 @@ export interface CloudServiceAdapter {
     recover?(id: string): Promise<CloudResource>
     /** Permanently removes a soft-deleted resource. */
     purgeDeleted?(id: string): Promise<void>
+    /** The current value of a secret, read only when the user asks to see it. */
+    revealValue?(id: string): Promise<SecretValue>
+    /** Stores a new current value for a secret. */
+    setValue?(id: string, value: string): Promise<SecretValueVersion>
     sendMessage?(id: string, body: string, attributes?: Record<string, string>): Promise<SendQueueMessageResult>
     receiveMessages?(id: string, maxMessages?: number): Promise<QueueMessage[]>
     deleteMessage?(id: string, receiptHandle: string): Promise<void>

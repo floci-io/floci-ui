@@ -1152,6 +1152,46 @@ describe('KMS crypto routes', () => {
         expect((await app.request(`${route}/purge-deleted`, {method: 'POST'})).status).toBe(501)
     })
 
+    test('serves a secret value no-store and only for an adapter that reveals values', async () => {
+        const app = appWithRoutes([
+            mockAdapter('aws', {
+                service: 'secrets',
+                revealValue: async (id) => ({versionId: 'v-1', secretString: `value of ${id}`, createdAt: null}),
+            }),
+            mockAdapter('azure', {service: 'secrets', schema: azureSecretsSchema}),
+        ])
+
+        const revealed = await app.request('/api/clouds/aws/services/secrets/resources/db-password/value')
+        expect(revealed.status).toBe(200)
+        expect(revealed.headers.get('cache-control')).toBe('no-store')
+        expect(await revealed.json()).toEqual({versionId: 'v-1', secretString: 'value of db-password', createdAt: null})
+
+        const unsupported = await app.request('/api/clouds/azure/services/secrets/resources/db-password/value')
+        expect(unsupported.status).toBe(501)
+        expect(unsupported.headers.get('cache-control')).toBe('no-store')
+    })
+
+    test('sets a secret value and refuses a missing or empty one', async () => {
+        const received: Array<[string, string]> = []
+        const app = appWithRoutes([mockAdapter('aws', {
+            service: 'secrets',
+            setValue: async (id, value) => { received.push([id, value]); return {versionId: 'v-2'} },
+        })])
+        const put = (body: string) => app.request('/api/clouds/aws/services/secrets/resources/db-password/value', {
+            method: 'PUT', headers: {'content-type': 'application/json'}, body,
+        })
+
+        const stored = await put(JSON.stringify({value: 'hunter3'}))
+        expect(stored.status).toBe(200)
+        expect(await stored.json()).toEqual({versionId: 'v-2'})
+        expect(received).toEqual([['db-password', 'hunter3']])
+
+        for (const body of [JSON.stringify({value: ''}), JSON.stringify({}), 'not json']) {
+            expect((await put(body)).status).toBe(400)
+        }
+        expect(received).toHaveLength(1)
+    })
+
     test('passes the deleted view state to the secrets list', async () => {
         let received: Record<string, string> | undefined
         const app = appWithRoutes([mockAdapter('azure', {
@@ -1437,7 +1477,7 @@ describe('service descriptors', () => {
         const gcp = await (await withAdapter.request('/api/clouds/gcp/services')).json()
         const secretsFor = (body: Array<{service: string}>) => body.find((d) => d.service === 'secrets')
 
-        expect(secretsFor(aws)).toMatchObject({availability: 'available', route: '/secretsmanager'})
+        expect(secretsFor(aws)).toMatchObject({availability: 'available', route: 'secrets'})
         expect(secretsFor(bare)).toMatchObject({availability: 'coming_soon'})
         expect(secretsFor(gcp)).toMatchObject({availability: 'available', route: 'secrets'})
     })

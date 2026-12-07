@@ -31,7 +31,6 @@ const BROWSER_USER_AGENT = /mozilla|chrome|firefox|safari|electron|webkit/i
 const LEGACY_SERVICES: Record<string, string> = {
     ec2: 'compute',
     eks: 'k8s',
-    secretsmanager: 'secrets',
 }
 
 /** POST actions that mean something other than "created a resource". */

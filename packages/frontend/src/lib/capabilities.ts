@@ -40,6 +40,8 @@ const actionLabels: Record<CapabilityActionName, string> = {
     putMessages: 'Put messages',
     readMessages: 'Read messages',
     emptyBucket: 'Empty bucket',
+    revealValue: 'Reveal value',
+    setValue: 'Set value',
 }
 
 export function normalizeCapabilities<TAction extends CapabilityActionName>(capabilities: Array<CapabilityInput<TAction>> = []): Array<CapabilitySchema<TAction>> {
