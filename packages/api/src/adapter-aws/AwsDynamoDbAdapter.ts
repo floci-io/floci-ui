@@ -184,6 +184,12 @@ class DynamoDbItemStore implements ItemStoreAdapter {
      * own table, as the real API requires; it is not rewritten or restricted to
      * `resourceId`, which only resolves the key schema used to identify rows.
      * INSERT, UPDATE and DELETE are valid statements and return no items.
+     *
+     * ExecuteStatement's Limit counts the items it evaluates, before a WHERE
+     * clause filters them, so one response can be empty while matches lie
+     * further on. NextToken is followed until the page holds `limit` rows or
+     * the statement is exhausted. A page can hold up to 2 * limit - 1 rows, as
+     * the token always continues after the last response.
      */
     async queryItems(resourceId: string, query: string, page: PageQuery = {}): Promise<CollectionPage<ChildItem>> {
         const statement = typeof query === 'string' ? query.trim() : ''
@@ -193,16 +199,24 @@ class DynamoDbItemStore implements ItemStoreAdapter {
         }
 
         const keys = keyAttributes(await describeTable(this.dynamodb, resourceId))
-        const response = await this.dynamodb.send(new ExecuteStatementCommand({
-            Statement: statement,
-            Limit: page.limit ?? DEFAULT_PAGE_LIMIT,
-            // ExecuteStatement's NextToken is already opaque and bound to the
-            // statement, so it is the cursor as-is.
-            NextToken: page.cursor,
-        }))
+        const limit = page.limit ?? DEFAULT_PAGE_LIMIT
+        const rawItems: Record<string, AttributeValue>[] = []
+        // ExecuteStatement's NextToken is already opaque and bound to the
+        // statement, so it is the cursor as-is.
+        let nextToken = page.cursor
+        do {
+            const response = await this.dynamodb.send(new ExecuteStatementCommand({
+                Statement: statement,
+                Limit: limit,
+                NextToken: nextToken,
+            }))
+            rawItems.push(...(response.Items ?? []))
+            nextToken = response.NextToken
+        } while (nextToken && rawItems.length < limit)
+
         return {
-            items: (response.Items ?? []).map((rawItem, index) => toChildItem(rawItem, keys, index)),
-            nextCursor: response.NextToken ?? null,
+            items: rawItems.map((rawItem, index) => toChildItem(rawItem, keys, index)),
+            nextCursor: nextToken ?? null,
         }
     }
 

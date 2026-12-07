@@ -676,17 +676,107 @@ describe('AwsDynamoDbAdapter', () => {
         const result = await new AwsDynamoDbAdapter(client).items.queryItems!(
             'orders',
             '  SELECT * FROM "orders" WHERE total > 10  ',
+            {limit: 1},
         )
 
-        expect(statements[0].input).toEqual({
+        expect(statements.map(({input}) => input)).toEqual([{
             Statement: 'SELECT * FROM "orders" WHERE total > 10',
-            Limit: 100,
+            Limit: 1,
             NextToken: undefined,
-        })
+        }])
         expect(result).toEqual({
             items: [childItem({id: 'order-1'}, {id: 'order-1', total: '9007199254740993', tags: ['new']})],
             nextCursor: 'token-2',
         })
+    })
+
+    test('sends the default page size to ExecuteStatement', async () => {
+        let captured: ExecuteStatementCommand | undefined
+        const client = fakeClient(async (command) => {
+            if (command instanceof DescribeTableCommand) {
+                return {Table: {KeySchema: [{AttributeName: 'id', KeyType: 'HASH'}]}}
+            }
+            captured = command as ExecuteStatementCommand
+            return {Items: []}
+        })
+
+        await new AwsDynamoDbAdapter(client).items.queryItems!('orders', 'SELECT * FROM "orders"')
+
+        expect(captured?.input.Limit).toBe(100)
+    })
+
+    test('follows NextToken past filtered pages that matched nothing', async () => {
+        const responses = [
+            {Items: [], NextToken: 't1'},
+            {Items: [], NextToken: 't2'},
+            {Items: [{id: {S: 'order-250'}}], NextToken: 't3'},
+            {Items: []},
+        ]
+        const tokens: Array<string | undefined> = []
+        const client = fakeClient(async (command) => {
+            if (command instanceof DescribeTableCommand) {
+                return {Table: {KeySchema: [{AttributeName: 'id', KeyType: 'HASH'}]}}
+            }
+            tokens.push((command as ExecuteStatementCommand).input.NextToken)
+            return responses[tokens.length - 1]
+        })
+
+        const result = await new AwsDynamoDbAdapter(client).items.queryItems!(
+            'orders',
+            'SELECT * FROM "orders" WHERE id = \'order-250\'',
+            {limit: 1},
+        )
+
+        expect(tokens).toEqual([undefined, 't1', 't2'])
+        expect(result).toEqual({items: [childItem({id: 'order-250'}, {id: 'order-250'})], nextCursor: 't3'})
+    })
+
+    test('stops following NextToken once the page is full', async () => {
+        const responses = [
+            {Items: [{id: {S: 'a'}}], NextToken: 't1'},
+            {Items: [{id: {S: 'b'}}, {id: {S: 'c'}}], NextToken: 't2'},
+            {Items: [{id: {S: 'd'}}]},
+        ]
+        let calls = 0
+        const client = fakeClient(async (command) => {
+            if (command instanceof DescribeTableCommand) {
+                return {Table: {KeySchema: [{AttributeName: 'id', KeyType: 'HASH'}]}}
+            }
+            return responses[calls++]
+        })
+
+        const result = await new AwsDynamoDbAdapter(client).items.queryItems!(
+            'orders',
+            'SELECT * FROM "orders"',
+            {limit: 2},
+        )
+
+        expect(calls).toBe(2)
+        expect(result.items.map(({id}) => id)).toEqual(['{"id":"a"}', '{"id":"b"}', '{"id":"c"}'])
+        expect(result.nextCursor).toBe('t2')
+    })
+
+    test('keeps keyless projected rows unique across followed pages', async () => {
+        const responses = [
+            {Items: [{total: {N: '1'}}, {total: {N: '2'}}], NextToken: 't1'},
+            {Items: [{total: {N: '3'}}, {total: {N: '4'}}]},
+        ]
+        let calls = 0
+        const client = fakeClient(async (command) => {
+            if (command instanceof DescribeTableCommand) {
+                return {Table: {KeySchema: [{AttributeName: 'id', KeyType: 'HASH'}]}}
+            }
+            return responses[calls++]
+        })
+
+        const result = await new AwsDynamoDbAdapter(client).items.queryItems!(
+            'orders',
+            'SELECT total FROM "orders"',
+            {limit: 10},
+        )
+
+        expect(result.items.map(({id}) => id)).toEqual(['row-0', 'row-1', 'row-2', 'row-3'])
+        expect(result.nextCursor).toBeNull()
     })
 
     test('continues a PartiQL statement with its NextToken and page size', async () => {
