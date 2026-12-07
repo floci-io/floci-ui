@@ -25,7 +25,7 @@ export function awsDnsSchema(): ServiceSchema {
         fields: [
             {
                 name: 'name',
-                label: 'Domain Name',
+                label: 'Domain name',
                 type: 'text',
                 required: true,
                 span: true,

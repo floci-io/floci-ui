@@ -36,7 +36,7 @@ export function CreateRtbModal({ onClose, onCreated }: Props) {
     <ModalOverlay onClose={onClose}>
       <div className="create-table-modal" onClick={(e) => e.stopPropagation()}>
         <h2 style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <Router size={14} /> Create Route Table
+          <Router size={14} /> Create route table
         </h2>
         <div className="modal-section">
           <div className="field-row">

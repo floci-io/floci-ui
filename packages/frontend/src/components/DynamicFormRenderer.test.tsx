@@ -66,7 +66,7 @@ describe("the create form's button", () => {
     // shows a choice. The value follows the option the browser paints.
     const target: FieldSchema = {
       name: "aliasTargetKey",
-      label: "Target Key",
+      label: "Target key",
       type: "select",
       required: true,
       options: [
@@ -85,7 +85,7 @@ describe("the create form's button", () => {
       />,
     );
 
-    const select = screen.getByLabelText(/Target Key/) as HTMLSelectElement;
+    const select = screen.getByLabelText(/Target key/) as HTMLSelectElement;
     await waitFor(() => expect(select.value).toBe("key/key-a"));
 
     await user.click(screen.getByRole("button", {name: "Create"}));
@@ -96,7 +96,7 @@ describe("the create form's button", () => {
   it("takes the first option when the options arrive after the form opens", async () => {
     const empty: FieldSchema = {
       name: "aliasTargetKey",
-      label: "Target Key",
+      label: "Target key",
       type: "select",
       required: true,
       options: [],
@@ -116,7 +116,7 @@ describe("the create form's button", () => {
       />,
     );
 
-    expect((screen.getByLabelText(/Target Key/) as HTMLSelectElement).value).toBe("");
+    expect((screen.getByLabelText(/Target key/) as HTMLSelectElement).value).toBe("");
 
     rerender(
       <DynamicFormRenderer
@@ -127,7 +127,7 @@ describe("the create form's button", () => {
     );
 
     await waitFor(() =>
-      expect((screen.getByLabelText(/Target Key/) as HTMLSelectElement).value).toBe("key/key-a"),
+      expect((screen.getByLabelText(/Target key/) as HTMLSelectElement).value).toBe("key/key-a"),
     );
 
     await user.click(screen.getByRole("button", {name: "Create"}));
@@ -142,7 +142,7 @@ describe("the create form's button", () => {
     // has, not the one it had.
     const first: FieldSchema = {
       name: "aliasTargetKey",
-      label: "Target Key",
+      label: "Target key",
       type: "select",
       required: true,
       options: [{label: "key-a", value: "key/key-a"}],
@@ -163,7 +163,7 @@ describe("the create form's button", () => {
     );
 
     await waitFor(() =>
-      expect((screen.getByLabelText(/Target Key/) as HTMLSelectElement).value).toBe("key/key-a"),
+      expect((screen.getByLabelText(/Target key/) as HTMLSelectElement).value).toBe("key/key-a"),
     );
 
     rerender(
@@ -175,7 +175,7 @@ describe("the create form's button", () => {
     );
 
     await waitFor(() =>
-      expect((screen.getByLabelText(/Target Key/) as HTMLSelectElement).value).toBe("key/key-b"),
+      expect((screen.getByLabelText(/Target key/) as HTMLSelectElement).value).toBe("key/key-b"),
     );
 
     await user.click(screen.getByRole("button", {name: "Create"}));
@@ -189,7 +189,7 @@ describe("the create form's button", () => {
     // choices, and the request can be made again.
     const target: FieldSchema = {
       name: "aliasTargetKey",
-      label: "Target Key",
+      label: "Target key",
       type: "select",
       required: true,
       options: [],
@@ -219,13 +219,13 @@ describe("the create form's button", () => {
   it("says the failure beside the field that needs the options", () => {
     const target: FieldSchema = {
       name: "aliasTargetKey",
-      label: "Target Key",
+      label: "Target key",
       type: "select",
       required: true,
       options: [],
       optionsFrom: "key",
     };
-    const other: FieldSchema = {name: "aliasName", label: "Alias Name", type: "text", required: false};
+    const other: FieldSchema = {name: "aliasName", label: "Alias name", type: "text", required: false};
 
     render(
       <DynamicFormRenderer
@@ -239,9 +239,9 @@ describe("the create form's button", () => {
 
     // The failure belongs to the field that names another resource, so it is
     // shown with that field and not with the one beside it.
-    const targetField = screen.getByLabelText(/Target Key/);
+    const targetField = screen.getByLabelText(/Target key/);
     expect(targetField.closest("label")?.textContent).toContain("The options could not be loaded");
-    expect(screen.getByLabelText(/Alias Name/).closest("label")?.textContent).not.toContain(
+    expect(screen.getByLabelText(/Alias name/).closest("label")?.textContent).not.toContain(
       "The options could not be loaded",
     );
   });
@@ -252,7 +252,7 @@ describe("the create form's button", () => {
     // lookup that ignored the visibility would take its label.
     const hidden: FieldSchema = {
       name: "aliasName",
-      label: "Alias Name",
+      label: "Alias name",
       type: "text",
       required: false,
       visibleWhen: {field: "kind", equals: "aliases"},

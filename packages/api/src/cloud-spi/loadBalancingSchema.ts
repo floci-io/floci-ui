@@ -25,7 +25,7 @@ export function awsLoadBalancingSchema(): ServiceSchema {
         fields: [
             {
                 name: 'name',
-                label: 'Load Balancer Name',
+                label: 'Load balancer name',
                 type: 'text',
                 required: true,
                 group: 'Required',

@@ -1,9 +1,9 @@
 import type {CapabilitySchema, CloudProvider, FieldSchema, ResourceActionName, ServiceSchema, TableColumnSchema} from './types'
 
 const cloudformationColumns: TableColumnSchema[] = [
-    {name: 'name', label: 'Stack Name'},
+    {name: 'name', label: 'Stack name'},
     {name: 'status', label: 'Status', format: 'badge'},
-    {name: 'createdAt', label: 'Created At', format: 'datetime'},
+    {name: 'createdAt', label: 'Created at', format: 'datetime'},
 ]
 
 const cloudformationFilters: FieldSchema[] = [
@@ -25,7 +25,7 @@ export function awsCloudformationSchema(): ServiceSchema {
         fields: [
             {
                 name: 'stackName',
-                label: 'Stack Name',
+                label: 'Stack name',
                 type: 'text',
                 required: true,
                 description: 'Must start with a letter. Letters, numbers, and hyphens, up to 128 characters.',
@@ -37,7 +37,7 @@ export function awsCloudformationSchema(): ServiceSchema {
             },
             {
                 name: 'templateBody',
-                label: 'Template Body',
+                label: 'Template body',
                 type: 'text',
                 required: true,
                 span: true,

@@ -3,11 +3,11 @@ import type {CapabilitySchema, CloudProvider, FieldSchema, ResourceActionName, S
 const schedulerColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Name'},
     {name: 'schedule', label: 'Schedule', path: 'metadata.schedule'},
-    {name: 'timeZone', label: 'Time Zone', path: 'metadata.timeZone'},
+    {name: 'timeZone', label: 'Time zone', path: 'metadata.timeZone'},
     {name: 'target', label: 'Target URI', path: 'metadata.target'},
     {name: 'status', label: 'State'},
     {name: 'region', label: 'Region'},
-    {name: 'createdAt', label: 'Created / Updated At', format: 'datetime'},
+    {name: 'createdAt', label: 'Created / updated at', format: 'datetime'},
 ]
 
 const schedulerFilters: FieldSchema[] = [
@@ -29,7 +29,7 @@ export function gcpSchedulerSchema(): ServiceSchema {
         fields: [
             {
                 name: 'jobName',
-                label: 'Job Name',
+                label: 'Job name',
                 type: 'text',
                 required: true,
                 description: 'Unique identifier for the job.',
@@ -49,7 +49,7 @@ export function gcpSchedulerSchema(): ServiceSchema {
             },
             {
                 name: 'timeZone',
-                label: 'Time Zone',
+                label: 'Time zone',
                 type: 'text',
                 required: false,
                 description: 'Timezone (e.g. UTC, America/New_York). Defaults to UTC.',
@@ -98,7 +98,7 @@ export function awsSchedulerSchema(): ServiceSchema {
         fields: [
             {
                 name: 'name',
-                label: 'Schedule Name',
+                label: 'Schedule name',
                 type: 'text',
                 required: true,
                 description: 'Unique name within the schedule group.',
@@ -111,7 +111,7 @@ export function awsSchedulerSchema(): ServiceSchema {
             },
             {
                 name: 'groupName',
-                label: 'Schedule Group',
+                label: 'Schedule group',
                 type: 'text',
                 required: false,
                 defaultValue: 'default',
@@ -119,14 +119,14 @@ export function awsSchedulerSchema(): ServiceSchema {
             },
             {
                 name: 'scheduleExpression',
-                label: 'Schedule Expression',
+                label: 'Schedule expression',
                 type: 'text',
                 required: true,
                 description: 'A rate(), cron(), or at() expression.',
             },
             {
                 name: 'scheduleExpressionTimezone',
-                label: 'Time Zone',
+                label: 'Time zone',
                 type: 'text',
                 required: false,
                 description: 'IANA time zone for cron expressions.',
@@ -140,7 +140,7 @@ export function awsSchedulerSchema(): ServiceSchema {
             },
             {
                 name: 'roleArn',
-                label: 'Execution Role ARN',
+                label: 'Execution role ARN',
                 type: 'text',
                 required: true,
                 description: 'IAM role assumed by Scheduler for the target.',

@@ -183,7 +183,7 @@ export function RouteTableEditor({ rtbId, routes, associations, igws, natGws, su
                   value={targetKind}
                   onChange={(e) => { setTargetKind(e.target.value as TargetKind); setTargetId('') }}
                 >
-                  <option value="igw">Internet Gateway</option>
+                  <option value="igw">Internet gateway</option>
                   <option value="nat">NAT Gateway</option>
                   {/* VPC peering shown only if we add peering support later */}
                 </select>

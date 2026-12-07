@@ -138,7 +138,7 @@ export function PaymentCryptographyPolicySection({
 
   return (
     <section className="inspector-section">
-      <p className="metric-label">Key Policy</p>
+      <p className="metric-label">Key policy</p>
       {editing ? (
         <>
           <textarea

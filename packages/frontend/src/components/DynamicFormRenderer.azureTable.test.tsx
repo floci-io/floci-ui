@@ -19,7 +19,7 @@ describe('Azure Table create form', () => {
             const user = userEvent.setup()
             render(<DynamicFormRenderer schema={serializedSchema()} isSubmitting={false} onSubmit={onSubmit}/>)
 
-            const input = screen.getByPlaceholderText('Table Name')
+            const input = screen.getByPlaceholderText('Table name')
             await user.type(input, tableName)
             await user.click(screen.getByRole('button', {name: 'Create'}))
 
@@ -35,7 +35,7 @@ describe('Azure Table create form', () => {
             const user = userEvent.setup()
             render(<DynamicFormRenderer schema={serializedSchema()} isSubmitting={false} onSubmit={onSubmit}/>)
 
-            await user.type(screen.getByPlaceholderText('Table Name'), tableName)
+            await user.type(screen.getByPlaceholderText('Table name'), tableName)
             await user.click(screen.getByRole('button', {name: 'Create'}))
 
             expect(onSubmit).toHaveBeenCalledOnce()

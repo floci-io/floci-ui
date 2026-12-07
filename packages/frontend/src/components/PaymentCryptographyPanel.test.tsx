@@ -55,7 +55,7 @@ describe("the panels of a payment key", () => {
 
     expect(screen.getByLabelText("Public key certificate")).toBeDefined();
     expect(screen.getByText("Usage")).toBeDefined();
-    expect(screen.getByText(/Key Policy/)).toBeDefined();
+    expect(screen.getByText(/Key policy/)).toBeDefined();
     expect(screen.getByText(/Replication/)).toBeDefined();
     expect(screen.getByText(/us-east-2/)).toBeDefined();
   });
@@ -72,7 +72,7 @@ describe("the panels of a payment key", () => {
     renderPanel({resource: {...key, type: "alias"}, cloud: "aws", runtimeReachable: true, capabilities: []});
 
     expect(screen.queryByLabelText("Public key certificate")).toBeNull();
-    expect(screen.queryByText(/Public Key Certificate/)).toBeNull();
+    expect(screen.queryByText(/Public key certificate/)).toBeNull();
   });
 
   it("shows nothing of the certificate while the key has not been read", () => {

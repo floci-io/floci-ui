@@ -4,7 +4,7 @@ const dynamodbColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Table'},
     {name: 'status', label: 'Status'},
     {name: 'region', label: 'Region'},
-    {name: 'createdAt', label: 'Created At', format: 'datetime'},
+    {name: 'createdAt', label: 'Created at', format: 'datetime'},
 ]
 
 const dynamodbFilters: FieldSchema[] = [
@@ -25,7 +25,7 @@ export function awsDynamoDbSchema(): ServiceSchema {
         fields: [
             {
                 name: 'tableName',
-                label: 'Table Name',
+                label: 'Table name',
                 type: 'text',
                 required: true,
                 description: '3-255 characters. Letters, numbers, underscores, dots, and hyphens.',
@@ -38,7 +38,7 @@ export function awsDynamoDbSchema(): ServiceSchema {
             },
             {
                 name: 'partitionKey',
-                label: 'Partition Key',
+                label: 'Partition key',
                 type: 'text',
                 required: true,
                 group: 'Primary key',
@@ -50,14 +50,14 @@ export function awsDynamoDbSchema(): ServiceSchema {
             },
             {
                 name: 'partitionKeyType',
-                label: 'Partition Key Type',
+                label: 'Partition key type',
                 type: 'select',
                 required: true,
                 options: attributeTypeOptions,
             },
             {
                 name: 'sortKey',
-                label: 'Sort Key',
+                label: 'Sort key',
                 type: 'text',
                 required: false,
                 description: 'Optional range key.',
@@ -69,7 +69,7 @@ export function awsDynamoDbSchema(): ServiceSchema {
             },
             {
                 name: 'sortKeyType',
-                label: 'Sort Key Type',
+                label: 'Sort key type',
                 type: 'select',
                 required: false,
                 options: attributeTypeOptions,

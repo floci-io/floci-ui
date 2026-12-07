@@ -19,7 +19,7 @@ export function awsCognitoSchema(): ServiceSchema {
         fields: [
             {
                 name: 'poolName',
-                label: 'User Pool Name',
+                label: 'User pool name',
                 type: 'text',
                 required: true,
                 description: 'A friendly name for the Cognito user pool.',
@@ -41,7 +41,7 @@ export function awsCognitoSchema(): ServiceSchema {
             {name: 'createdAt', label: 'Created', format: 'datetime'},
             {
                 name: 'lastModifiedAt',
-                label: 'Last Modified',
+                label: 'Last modified',
                 path: 'metadata.lastModifiedAt',
                 format: 'datetime',
             },
@@ -73,7 +73,7 @@ export function gcpIdentityPlatformSchema(): ServiceSchema {
         updateFields: [
             {
                 name: 'state',
-                label: 'Account State',
+                label: 'Account state',
                 type: 'select',
                 required: true,
                 valuePath: 'metadata.state',

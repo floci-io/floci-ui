@@ -5,10 +5,10 @@ const resourceActions: CapabilitySchema<ResourceActionName>[] = [
     {name: 'create', label: 'Create queue', enabled: true, status: 'available', runtimeRequired: true},
     {name: 'delete', label: 'Delete queue', enabled: true, status: 'available', runtimeRequired: true},
     {name: 'inspect', label: 'Inspect queue', enabled: true, status: 'available', runtimeRequired: true},
-    {name: 'sendMessage', label: 'Send Message', enabled: true, status: 'available', runtimeRequired: true},
-    {name: 'receiveMessages', label: 'Receive Messages', enabled: true, status: 'available', runtimeRequired: true},
-    {name: 'deleteMessage', label: 'Delete Message', enabled: true, status: 'available', runtimeRequired: true},
-    {name: 'purgeQueue', label: 'Clear Messages', enabled: true, status: 'available', runtimeRequired: true},
+    {name: 'sendMessage', label: 'Send message', enabled: true, status: 'available', runtimeRequired: true},
+    {name: 'receiveMessages', label: 'Receive messages', enabled: true, status: 'available', runtimeRequired: true},
+    {name: 'deleteMessage', label: 'Delete message', enabled: true, status: 'available', runtimeRequired: true},
+    {name: 'purgeQueue', label: 'Clear messages', enabled: true, status: 'available', runtimeRequired: true},
 ]
 
 export function azureQueueSchema(): ServiceSchema {
@@ -19,7 +19,7 @@ export function azureQueueSchema(): ServiceSchema {
         fields: [
             {
                 name: 'queueName',
-                label: 'Queue Name',
+                label: 'Queue name',
                 type: 'text',
                 required: true,
                 description: '3-63 lowercase letters, numbers, or single hyphens.',
@@ -34,6 +34,6 @@ export function azureQueueSchema(): ServiceSchema {
         actions: ['list', 'create', 'inspect', 'delete'],
         capabilities: {resourceActions},
         filters: [{name: 'search', label: 'Search', type: 'text', required: false}],
-        columns: [{name: 'name', label: 'Queue Name'}],
+        columns: [{name: 'name', label: 'Queue name'}],
     }
 }

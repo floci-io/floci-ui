@@ -14,8 +14,8 @@ const clusterColumns: TableColumnSchema[] = [
     {name: 'identifier', label: 'Cluster ID', path: 'id', format: 'code'},
     {name: 'status', label: 'Status', format: 'badge'},
     {name: 'endpoint', label: 'Endpoint', path: 'metadata.endpoint', format: 'code'},
-    {name: 'deletionProtection', label: 'Deletion Protection', path: 'metadata.deletionProtectionEnabled', format: 'boolean'},
-    {name: 'createdAt', label: 'Created At', format: 'datetime'},
+    {name: 'deletionProtection', label: 'Deletion protection', path: 'metadata.deletionProtectionEnabled', format: 'boolean'},
+    {name: 'createdAt', label: 'Created at', format: 'datetime'},
 ]
 
 const clusterActions: CapabilitySchema<ResourceActionName>[] = [
@@ -35,7 +35,7 @@ export function awsDsqlSchema(): ServiceSchema {
         fields: [
             {
                 name: 'deletionProtectionEnabled',
-                label: 'Deletion Protection',
+                label: 'Deletion protection',
                 type: 'select',
                 required: true,
                 defaultValue: 'true',
@@ -44,7 +44,7 @@ export function awsDsqlSchema(): ServiceSchema {
             },
             {
                 name: 'name',
-                label: 'Name Tag',
+                label: 'Name tag',
                 type: 'text',
                 required: false,
                 description: 'Optional. Stored as the cluster\'s Name tag.',
@@ -58,7 +58,7 @@ export function awsDsqlSchema(): ServiceSchema {
         updateFields: [
             {
                 name: 'deletionProtectionEnabled',
-                label: 'Deletion Protection',
+                label: 'Deletion protection',
                 type: 'select',
                 required: false,
                 valuePath: 'metadata.deletionProtectionEnabled',

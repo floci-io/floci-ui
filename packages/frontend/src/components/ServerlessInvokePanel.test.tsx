@@ -101,7 +101,7 @@ describe("ServerlessInvokePanel invoke outcome", () => {
 
     await user.click(screen.getByRole("button", {name: "Invoke"}));
 
-    expect(await screen.findByText("Invocation Result")).toBeInTheDocument();
+    expect(await screen.findByText("Invocation result")).toBeInTheDocument();
     expect(scrolled).toHaveBeenCalledWith({block: "nearest"});
   });
 
@@ -132,7 +132,7 @@ describe("ServerlessInvokePanel invoke outcome", () => {
     renderPanel(resource("oci-function"));
 
     await user.click(screen.getByRole("button", {name: "Invoke"}));
-    expect(await screen.findByText("Invocation Result")).toBeInTheDocument();
+    expect(await screen.findByText("Invocation result")).toBeInTheDocument();
     await user.click(screen.getByRole("button", {name: "Invoke"}));
     const error = await screen.findByText("function timed out");
 

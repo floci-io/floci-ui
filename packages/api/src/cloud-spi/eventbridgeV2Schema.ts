@@ -16,7 +16,7 @@ const eventBridgeV2Columns: TableColumnSchema[] = [
     {name: 'name', label: 'Name'},
     {name: 'type', label: 'Kind', format: 'badge'},
     {name: 'status', label: 'State', format: 'badge'},
-    {name: 'eventBus', label: 'Event Bus', path: 'metadata.eventBusName', emptyText: '-'},
+    {name: 'eventBus', label: 'Event bus', path: 'metadata.eventBusName', emptyText: '-'},
     {name: 'target', label: 'Target ARN', path: 'metadata.targetArn', format: 'code', emptyText: '-'},
     {name: 'region', label: 'Region'},
     {name: 'createdAt', label: 'Created', format: 'datetime'},
@@ -75,7 +75,7 @@ export function awsEventBridgeV2Schema(): ServiceSchema {
             {name: 'description', label: 'Description', type: 'text', required: false, validation: {maxLength: 512}},
             {
                 name: 'eventBus',
-                label: 'Event Bus',
+                label: 'Event bus',
                 type: 'text',
                 required: false,
                 requiredWhen: IS_SUBSCRIBER,
@@ -84,7 +84,7 @@ export function awsEventBridgeV2Schema(): ServiceSchema {
             },
             {
                 name: 'targetArn',
-                label: 'Target Queue ARN',
+                label: 'Target queue ARN',
                 type: 'text',
                 required: false,
                 requiredWhen: IS_SUBSCRIBER,
@@ -93,7 +93,7 @@ export function awsEventBridgeV2Schema(): ServiceSchema {
             },
             {
                 name: 'roleArn',
-                label: 'Delivery Role ARN',
+                label: 'Delivery role ARN',
                 type: 'text',
                 required: false,
                 requiredWhen: IS_SUBSCRIBER,

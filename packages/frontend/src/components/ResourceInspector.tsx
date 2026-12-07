@@ -81,7 +81,7 @@ export function ResourceInspector({
   if (!resource) {
     return (
       <div className="resource-inspector empty compact">
-        <p className="eyebrow">Resource Inspector</p>
+        <p className="eyebrow">Resource inspector</p>
         <h2>Select a resource</h2>
         <p>Pick a resource in the table to see its details.</p>
       </div>
@@ -111,7 +111,7 @@ export function ResourceInspector({
                 value={object.size === null ? "-" : formatBytes(object.size)}
               />
               <InspectorItem
-                label="Last Modified"
+                label="Last modified"
                 value={object.lastModified ?? "-"}
               />
             </div>
@@ -229,7 +229,7 @@ export function ResourceInspector({
             <InspectorItem label="Cloud" value={resource.cloud} />
             <InspectorItem label="Service" value={serviceName ?? resource.service} />
             <InspectorItem label="Region" value={resource.region ?? "-"} />
-            <InspectorItem label="Created At" value={resource.createdAt ?? "-"} />
+            <InspectorItem label="Created at" value={resource.createdAt ?? "-"} />
             {resource.status && (
               <InspectorItem label="Status" value={resource.status} />
             )}
@@ -254,7 +254,7 @@ export function ResourceInspector({
             )}
             {versioningEnabled !== null && (
               <InspectorItem
-                label="Versioning Enabled"
+                label="Versioning enabled"
                 value={versioningEnabled ? "Yes" : "No"}
               />
             )}
@@ -275,7 +275,7 @@ export function ResourceInspector({
                   value={getStringMetadata(resource.metadata.handler) ?? "-"}
                 />
                 <InspectorItem
-                  label="Package Type"
+                  label="Package type"
                   value={getStringMetadata(resource.metadata.packageType) ?? "-"}
                 />
               </>
@@ -333,7 +333,7 @@ export function ResourceInspector({
                   value={getStringMetadata(resource.metadata.arn) ?? "-"}
                 />
                 <InspectorItem
-                  label="Last Modified"
+                  label="Last modified"
                   value={getStringMetadata(resource.metadata.lastModified) ?? "-"}
                 />
                 <InspectorItem
@@ -357,10 +357,10 @@ export function ResourceInspector({
           )}
           {isSqsQueue && (
             <section className="inspector-section">
-              <p className="metric-label">Queue Details</p>
+              <p className="metric-label">Queue details</p>
               <div className="inspector-grid compact-grid">
                 <InspectorItem
-                  label="Visibility Timeout"
+                  label="Visibility timeout"
                   value={
                     getNumberMetadata(resource.metadata.visibilityTimeout) !== null
                       ? `${getNumberMetadata(resource.metadata.visibilityTimeout)}s`
@@ -368,7 +368,7 @@ export function ResourceInspector({
                   }
                 />
                 <InspectorItem
-                  label="Retention Period"
+                  label="Retention period"
                   value={
                     getNumberMetadata(resource.metadata.messageRetentionPeriod) !== null
                       ? `${getNumberMetadata(resource.metadata.messageRetentionPeriod)}s`
@@ -376,7 +376,7 @@ export function ResourceInspector({
                   }
                 />
                 <InspectorItem
-                  label="Delivery Delay"
+                  label="Delivery delay"
                   value={
                     getNumberMetadata(resource.metadata.delaySeconds) !== null
                       ? `${getNumberMetadata(resource.metadata.delaySeconds)}s`
@@ -384,7 +384,7 @@ export function ResourceInspector({
                   }
                 />
                 <InspectorItem
-                  label="Max Message Size"
+                  label="Max message size"
                   value={
                     getNumberMetadata(resource.metadata.maximumMessageSize) !== null
                       ? formatBytes(getNumberMetadata(resource.metadata.maximumMessageSize)!)
@@ -392,7 +392,7 @@ export function ResourceInspector({
                   }
                 />
                 <InspectorItem
-                  label="Receive Wait Time"
+                  label="Receive wait time"
                   value={
                     getNumberMetadata(resource.metadata.receiveMessageWaitTimeSeconds) !== null
                       ? `${getNumberMetadata(resource.metadata.receiveMessageWaitTimeSeconds)}s`
@@ -400,7 +400,7 @@ export function ResourceInspector({
                   }
                 />
                 <InspectorItem
-                  label="Messages in Flight"
+                  label="Messages in flight"
                   value={
                     getNumberMetadata(resource.metadata.messagesInFlight) !== null
                       ? `${getNumberMetadata(resource.metadata.messagesInFlight)}`
@@ -408,7 +408,7 @@ export function ResourceInspector({
                   }
                 />
                 <InspectorItem
-                  label="Messages Delayed"
+                  label="Messages delayed"
                   value={
                     getNumberMetadata(resource.metadata.messagesDelayed) !== null
                       ? `${getNumberMetadata(resource.metadata.messagesDelayed)}`
@@ -420,15 +420,15 @@ export function ResourceInspector({
           )}
           {isOciQueue && (
             <section className="inspector-section">
-              <p className="metric-label">Queue Details</p>
+              <p className="metric-label">Queue details</p>
               <div className="inspector-grid compact-grid">
                 <InspectorItem
-                  label="Visibility Timeout"
+                  label="Visibility timeout"
                   value={getNumberMetadata(resource.metadata.visibilityInSeconds) !== null
                     ? `${getNumberMetadata(resource.metadata.visibilityInSeconds)}s` : "-"}
                 />
                 <InspectorItem
-                  label="Retention Period"
+                  label="Retention period"
                   value={getNumberMetadata(resource.metadata.retentionInSeconds) !== null
                     ? `${getNumberMetadata(resource.metadata.retentionInSeconds)}s` : "-"}
                 />
@@ -438,12 +438,12 @@ export function ResourceInspector({
                     ? `${getNumberMetadata(resource.metadata.deadLetterQueueDeliveryCount)}` : "-"}
                 />
                 <InspectorItem
-                  label="Visible Messages"
+                  label="Visible messages"
                   value={getNumberMetadata(resource.metadata.approximateMessages) !== null
                     ? `${getNumberMetadata(resource.metadata.approximateMessages)}` : "-"}
                 />
                 <InspectorItem
-                  label="Messages in Flight"
+                  label="Messages in flight"
                   value={getNumberMetadata(resource.metadata.messagesInFlight) !== null
                     ? `${getNumberMetadata(resource.metadata.messagesInFlight)}` : "-"}
                 />
@@ -514,7 +514,7 @@ function EmailInspector({ resource }: { resource: CloudResource }) {
         {ccAddresses.length > 0 && <InspectorItem label="Cc" value={ccAddresses.join(', ')} />}
         {bccAddresses.length > 0 && <InspectorItem label="Bcc" value={bccAddresses.join(', ')} />}
         {replyToAddresses.length > 0 && <InspectorItem label="Reply-To" value={replyToAddresses.join(', ')} />}
-        <InspectorItem label="Captured At" value={resource.createdAt ?? '-'} />
+        <InspectorItem label="Captured at" value={resource.createdAt ?? '-'} />
       </div>
       <section className="inspector-section">
         <div className="drawer-tabs" style={{ marginBottom: 10 }}>
@@ -589,10 +589,10 @@ function DatabaseConnectionsSection({
           value={port === null ? "-" : String(port)}
         />
         <InspectorItem label="VPC" value={vpcId ?? "-"} />
-        <InspectorItem label="Subnet Group" value={subnetGroupName ?? "-"} />
-        <InspectorItem label="Subnet Status" value={subnetGroupStatus ?? "-"} />
+        <InspectorItem label="Subnet group" value={subnetGroupName ?? "-"} />
+        <InspectorItem label="Subnet status" value={subnetGroupStatus ?? "-"} />
         <InspectorItem
-          label="Security Groups"
+          label="Security groups"
           value={`${securityGroups.length}`}
         />
       </div>

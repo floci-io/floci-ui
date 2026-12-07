@@ -1,13 +1,13 @@
 import type {CapabilitySchema, CloudProvider, FieldSchema, ResourceActionName, ServiceSchema, TableColumnSchema} from './types'
 
 const serverlessColumns: TableColumnSchema[] = [
-    {name: 'name', label: 'Function Name'},
+    {name: 'name', label: 'Function name'},
     {name: 'type', label: 'Type'},
     {name: 'cloud', label: 'Cloud'},
     {name: 'region', label: 'Region'},
     {name: 'runtime', label: 'Runtime', path: 'metadata.runtime'},
     {name: 'status', label: 'Status'},
-    {name: 'updatedAt', label: 'Last Updated', path: 'metadata.lastModified', format: 'datetime'},
+    {name: 'updatedAt', label: 'Last updated', path: 'metadata.lastModified', format: 'datetime'},
 ]
 
 /** Invoke is the verb that distinguishes serverless from every other category. */
@@ -70,7 +70,7 @@ export function awsServerlessSchema(): ServiceSchema {
         fields: [
     {
         name: 'functionName',
-        label: 'Function Name',
+        label: 'Function name',
         type: 'text',
         required: true,
         description: 'Unique Lambda function name.',
@@ -96,14 +96,14 @@ export function awsServerlessSchema(): ServiceSchema {
     },
     {
         name: 'role',
-        label: 'Execution Role ARN',
+        label: 'Execution role ARN',
         type: 'text',
         required: true,
         description: 'IAM role ARN used by the Lambda function.',
     },
     {
         name: 'memorySize',
-        label: 'Memory Size',
+        label: 'Memory size',
         type: 'text',
         required: false,
         description: 'Memory in MB. Default: 128.',
@@ -123,7 +123,7 @@ export function awsServerlessSchema(): ServiceSchema {
     },
     {
         name: 'code',
-        label: 'Inline Code',
+        label: 'Inline code',
         type: 'text',
         required: false,
         description: 'Optional inline starter code. ZIP upload will come in a later PR.',
@@ -159,7 +159,7 @@ const azureServerlessColumns: TableColumnSchema[] = [
 const azureServerlessFields: FieldSchema[] = [
     {
         name: 'resourceType',
-        label: 'Resource Type',
+        label: 'Resource type',
         type: 'select',
         required: true,
         defaultValue: 'function',
@@ -198,7 +198,7 @@ const azureServerlessFields: FieldSchema[] = [
     },
     {
         name: 'linuxFxVersion',
-        label: 'Linux Stack Version',
+        label: 'Linux stack version',
         type: 'text',
         required: false,
         visibleWhen: {field: 'resourceType', equals: 'app'},
@@ -207,7 +207,7 @@ const azureServerlessFields: FieldSchema[] = [
     },
     {
         name: 'functionName',
-        label: 'Function Name',
+        label: 'Function name',
         type: 'text',
         required: false,
         requiredWhen: {field: 'resourceType', equals: 'function'},
@@ -291,7 +291,7 @@ export function gcpServerlessSchema(): ServiceSchema {
         fields: [
             {
                 name: 'functionName',
-                label: 'Function Name',
+                label: 'Function name',
                 type: 'text',
                 required: true,
                 description: 'Unique Cloud Function name within the project and region.',
@@ -311,14 +311,14 @@ export function gcpServerlessSchema(): ServiceSchema {
             },
             {
                 name: 'entryPoint',
-                label: 'Entry Point',
+                label: 'Entry point',
                 type: 'text',
                 required: true,
                 description: 'Name of the exported function to execute. Example: helloWorld',
             },
             {
                 name: 'code',
-                label: 'Inline Code',
+                label: 'Inline code',
                 type: 'text',
                 required: false,
                 description: 'Optional inline starter code. Source archive upload will come in a later PR.',
@@ -353,13 +353,13 @@ const ociServerlessColumns: TableColumnSchema[] = [
     {name: 'application', label: 'Application', path: 'metadata.applicationName', emptyText: '—'},
     {name: 'image', label: 'Image', path: 'metadata.image', format: 'code', emptyText: '—'},
     {name: 'memory', label: 'Memory (MB)', path: 'metadata.memoryInMBs', emptyText: '—'},
-    {name: 'updatedAt', label: 'Last Updated', path: 'metadata.lastModified', format: 'datetime'},
+    {name: 'updatedAt', label: 'Last updated', path: 'metadata.lastModified', format: 'datetime'},
 ]
 
 const ociServerlessFields: FieldSchema[] = [
     {
         name: 'resourceType',
-        label: 'Resource Type',
+        label: 'Resource type',
         type: 'select',
         required: true,
         defaultValue: 'function',
@@ -371,7 +371,7 @@ const ociServerlessFields: FieldSchema[] = [
     },
     {
         name: 'displayName',
-        label: 'Display Name',
+        label: 'Display name',
         type: 'text',
         required: true,
         description: 'Unique within the application (functions) or the compartment (applications).',

@@ -91,7 +91,7 @@ export function DatabaseSnapshotsPanel({
     <section className="table-panel">
       <div className="input-row resource-table-bar">
         <div>
-          <p className="eyebrow">Database Snapshots</p>
+          <p className="eyebrow">Database snapshots</p>
           <span className="muted">
             {snapshotsQuery.data ? `${snapshotsQuery.data.length} snapshots` : "Snapshots"}
           </span>

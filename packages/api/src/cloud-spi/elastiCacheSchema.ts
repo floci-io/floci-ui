@@ -20,9 +20,9 @@ const cacheColumns: TableColumnSchema[] = [
     {name: 'status', label: 'Status', format: 'badge'},
     {name: 'engine', label: 'Engine'},
     {name: 'version', label: 'Version'},
-    {name: 'instanceClass', label: 'Node Type'},
+    {name: 'instanceClass', label: 'Node type'},
     {name: 'endpoint', label: 'Endpoint', path: 'metadata.endpoint', format: 'code'},
-    {name: 'createdAt', label: 'Created At', format: 'datetime'},
+    {name: 'createdAt', label: 'Created at', format: 'datetime'},
 ]
 
 const cacheActions: CapabilitySchema<ResourceActionName>[] = [
@@ -65,7 +65,7 @@ export function awsElastiCacheSchema(): ServiceSchema {
             },
             {
                 name: 'nodeType',
-                label: 'Node Type',
+                label: 'Node type',
                 type: 'text',
                 required: false,
                 defaultValue: ELASTICACHE_DEFAULT_NODE_TYPE,

@@ -8,8 +8,8 @@ export const AZURE_EVENT_GRID_INPUT_SCHEMAS = ['EventGridSchema', 'CloudEventSch
 const eventGridColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Topic'},
     {name: 'endpoint', label: 'Endpoint', path: 'metadata.endpoint', format: 'code', emptyText: '-'},
-    {name: 'inputSchema', label: 'Input Schema', path: 'metadata.inputSchema', format: 'badge', emptyText: '-'},
-    {name: 'status', label: 'Provisioning State', format: 'badge'},
+    {name: 'inputSchema', label: 'Input schema', path: 'metadata.inputSchema', format: 'badge', emptyText: '-'},
+    {name: 'status', label: 'Provisioning state', format: 'badge'},
     {name: 'region', label: 'Location'},
     {name: 'resourceGroup', label: 'Resource Group', path: 'metadata.resourceGroup'},
 ]
@@ -37,7 +37,7 @@ export function azureEventGridSchema(): ServiceSchema {
         fields: [
             {
                 name: 'name',
-                label: 'Topic Name',
+                label: 'Topic name',
                 type: 'text',
                 required: true,
                 group: 'Required',
@@ -67,7 +67,7 @@ export function azureEventGridSchema(): ServiceSchema {
             },
             {
                 name: 'inputSchema',
-                label: 'Event Schema',
+                label: 'Event schema',
                 type: 'select',
                 required: false,
                 group: 'Optional',

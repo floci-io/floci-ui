@@ -3,10 +3,10 @@ import type {FieldSchema, ServiceSchema, TableColumnSchema} from './types'
 const distributionColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Distribution', format: 'code'},
     {name: 'status', label: 'Status', format: 'badge'},
-    {name: 'domainName', label: 'Domain Name', path: 'metadata.domainName', format: 'code', emptyText: '—'},
+    {name: 'domainName', label: 'Domain name', path: 'metadata.domainName', format: 'code', emptyText: '—'},
     {name: 'enabled', label: 'Enabled', path: 'metadata.enabled', format: 'boolean'},
     {name: 'comment', label: 'Comment', path: 'metadata.comment', emptyText: '—'},
-    {name: 'lastModifiedTime', label: 'Last Modified', path: 'metadata.lastModifiedTime', format: 'datetime'},
+    {name: 'lastModifiedTime', label: 'Last modified', path: 'metadata.lastModifiedTime', format: 'datetime'},
 ]
 
 const cdnFilters: FieldSchema[] = [{name: 'search', label: 'Search', type: 'text', required: false}]
@@ -24,7 +24,7 @@ export function awsCdnSchema(): ServiceSchema {
         fields: [
             {
                 name: 'originDomainName',
-                label: 'Origin Domain Name',
+                label: 'Origin domain name',
                 type: 'text',
                 required: true,
                 span: true,

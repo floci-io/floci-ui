@@ -132,13 +132,13 @@ describe('ResourceInspector Lambda Header and Triggers', () => {
         })
 
         // Initially trigger panel is not visible
-        expect(screen.queryByText(/Trigger Source/i)).not.toBeInTheDocument()
+        expect(screen.queryByText(/Trigger source/i)).not.toBeInTheDocument()
 
         // Click button to open trigger panel
         await user.click(triggerButton)
 
         await waitFor(() => {
-            expect(screen.getByText(/Trigger Source/i)).toBeInTheDocument()
+            expect(screen.getByText(/Trigger source/i)).toBeInTheDocument()
         })
         expect(screen.getByText(`Add Trigger to ${longNamedLambda.name}`)).toBeInTheDocument()
 
@@ -146,7 +146,7 @@ describe('ResourceInspector Lambda Header and Triggers', () => {
         await user.click(triggerButton)
 
         await waitFor(() => {
-            expect(screen.queryByText(/Trigger Source/i)).not.toBeInTheDocument()
+            expect(screen.queryByText(/Trigger source/i)).not.toBeInTheDocument()
         })
     })
 
@@ -608,7 +608,7 @@ describe('ResourceInspector Lambda Header and Triggers', () => {
 
         renderWithClient(<ResourceInspector resource={sqsQueue} cloud="aws" runtimeReachable={true} />)
 
-        expect(screen.getByText('Queue Details')).toBeInTheDocument()
+        expect(screen.getByText('Queue details')).toBeInTheDocument()
         expect(screen.getByText('45s')).toBeInTheDocument()
         expect(screen.getByText('86400s')).toBeInTheDocument()
         expect(screen.getByText('10s')).toBeInTheDocument()
@@ -637,12 +637,12 @@ describe('ResourceInspector Lambda Header and Triggers', () => {
 
         renderWithClient(<ResourceInspector resource={ociQueue} cloud="oci" runtimeReachable={true} />)
 
-        expect(screen.getByText('Queue Details')).toBeInTheDocument()
+        expect(screen.getByText('Queue details')).toBeInTheDocument()
         expect(screen.getByText('45s')).toBeInTheDocument()
         expect(screen.getByText('3600s')).toBeInTheDocument()
         expect(screen.getByText('Dead Letter Delivery Count')).toBeInTheDocument()
         expect(screen.getByText('Dead Letter Messages')).toBeInTheDocument()
-        expect(screen.getByText('Visible Messages')).toBeInTheDocument()
+        expect(screen.getByText('Visible messages')).toBeInTheDocument()
     })
 })
 
@@ -669,7 +669,7 @@ describe('ResourceInspector bucket versioning', () => {
 
             const label = screen.getByText('Versioning')
             expect(label.parentElement).toHaveTextContent(shown)
-            expect(screen.queryByText('Versioning Enabled')).not.toBeInTheDocument()
+            expect(screen.queryByText('Versioning enabled')).not.toBeInTheDocument()
         })
     }
 })

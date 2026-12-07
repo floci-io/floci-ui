@@ -24,7 +24,7 @@ const codeBuildColumns: TableColumnSchema[] = [
     {name: 'duration', label: 'Duration', path: 'metadata.duration'},
     {name: 'phase', label: 'Phase', path: 'metadata.currentPhase'},
     {name: 'image', label: 'Image', path: 'metadata.image', format: 'code'},
-    {name: 'createdAt', label: 'Started / Created', format: 'datetime'},
+    {name: 'createdAt', label: 'Started / created', format: 'datetime'},
 ]
 
 const codeBuildActions: CapabilitySchema<ResourceActionName>[] = [
@@ -54,7 +54,7 @@ export function awsCodeBuildSchema(): ServiceSchema {
             },
             {
                 name: 'name',
-                label: 'Project Name',
+                label: 'Project name',
                 type: 'text',
                 required: true,
                 group: 'Required',
@@ -68,7 +68,7 @@ export function awsCodeBuildSchema(): ServiceSchema {
             },
             {
                 name: 'serviceRole',
-                label: 'Service Role ARN',
+                label: 'Service role ARN',
                 type: 'text',
                 required: false,
                 requiredWhen: {field: 'kind', equals: 'project'},
@@ -78,7 +78,7 @@ export function awsCodeBuildSchema(): ServiceSchema {
             },
             {
                 name: 'image',
-                label: 'Build Image',
+                label: 'Build image',
                 type: 'text',
                 required: false,
                 visibleWhen: {field: 'kind', equals: 'project'},

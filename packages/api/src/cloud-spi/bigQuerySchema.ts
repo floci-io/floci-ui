@@ -38,7 +38,7 @@ const gcpBigQueryColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Name'},
     {name: 'kind', label: 'Kind', path: 'type', format: 'badge'},
     {name: 'dataset', label: 'Dataset', path: 'metadata.dataset'},
-    {name: 'tableType', label: 'Table Type', path: 'metadata.tableType', format: 'badge'},
+    {name: 'tableType', label: 'Table type', path: 'metadata.tableType', format: 'badge'},
     {name: 'rows', label: 'Rows', path: 'metadata.numRows'},
     {name: 'location', label: 'Location', path: 'metadata.location'},
     {name: 'createdAt', label: 'Created', format: 'datetime'},
@@ -56,7 +56,7 @@ export function gcpBigQuerySchema(): ServiceSchema {
         fields: [
             {
                 name: 'resourceType',
-                label: 'Resource Type',
+                label: 'Resource type',
                 type: 'select',
                 required: true,
                 defaultValue: 'dataset',
@@ -68,7 +68,7 @@ export function gcpBigQuerySchema(): ServiceSchema {
             },
             {
                 name: 'datasetName',
-                label: 'Dataset Name',
+                label: 'Dataset name',
                 type: 'text',
                 required: false,
                 requiredWhen: {field: 'resourceType', equals: 'dataset'},
@@ -88,7 +88,7 @@ export function gcpBigQuerySchema(): ServiceSchema {
             },
             {
                 name: 'tableName',
-                label: 'Table Name',
+                label: 'Table name',
                 type: 'text',
                 required: false,
                 requiredWhen: {field: 'resourceType', equals: 'table'},

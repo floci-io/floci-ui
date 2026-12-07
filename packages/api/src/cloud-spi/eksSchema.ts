@@ -4,7 +4,7 @@ const eksColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Name'},
     {name: 'status', label: 'Status'},
     {name: 'version', label: 'Version'},
-    {name: 'createdAt', label: 'Created At', format: 'datetime'},
+    {name: 'createdAt', label: 'Created at', format: 'datetime'},
 ]
 
 /** GKE reports an API endpoint and node pools, which the EKS list does not. */
@@ -14,7 +14,7 @@ const gkeColumns: TableColumnSchema[] = [
     {name: 'version', label: 'Version'},
     {name: 'region', label: 'Location'},
     {name: 'endpoint', label: 'Endpoint', path: 'metadata.endpoint', format: 'code'},
-    {name: 'createdAt', label: 'Created At', format: 'datetime'},
+    {name: 'createdAt', label: 'Created at', format: 'datetime'},
 ]
 
 const eksFilters: FieldSchema[] = [
@@ -67,14 +67,14 @@ export function gcpGkeSchema(): ServiceSchema {
         fields: [
             {
                 name: 'clusterName',
-                label: 'Cluster Name',
+                label: 'Cluster name',
                 type: 'text',
                 required: true,
                 description: 'Lowercase letters, numbers, and hyphens; must start with a letter.',
             },
             {
                 name: 'initialNodeCount',
-                label: 'Initial Node Count',
+                label: 'Initial node count',
                 type: 'text',
                 required: false,
                 description: 'Defaults to 1. The local runtime backs the cluster with a single k3s container.',
@@ -101,7 +101,7 @@ const okeColumns: TableColumnSchema[] = [
     {name: 'version', label: 'Version'},
     {name: 'endpoint', label: 'Endpoint', path: 'metadata.endpoint', format: 'code'},
     {name: 'vcnId', label: 'VCN', path: 'metadata.vcnId', format: 'code'},
-    {name: 'createdAt', label: 'Created At', format: 'datetime'},
+    {name: 'createdAt', label: 'Created at', format: 'datetime'},
 ]
 
 /**
@@ -129,7 +129,7 @@ export function ociOkeSchema(): ServiceSchema {
         fields: [
             {
                 name: 'clusterName',
-                label: 'Cluster Name',
+                label: 'Cluster name',
                 type: 'text',
                 required: true,
                 validation: {maxLength: 255},
@@ -149,7 +149,7 @@ export function ociOkeSchema(): ServiceSchema {
         filters: eksFilters,
         columns: okeColumns,
         updateFields: [
-            {name: 'name', label: 'Cluster Name', type: 'text', required: false, validation: {maxLength: 255}},
+            {name: 'name', label: 'Cluster name', type: 'text', required: false, validation: {maxLength: 255}},
             {
                 name: 'kubernetesVersion',
                 label: 'Kubernetes Version',

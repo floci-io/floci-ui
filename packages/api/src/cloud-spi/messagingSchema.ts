@@ -12,13 +12,13 @@ const messagingColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Name'},
     {name: 'type', label: 'Type'},
     {name: 'messages', label: 'Messages', path: 'metadata.approximateMessages'},
-    {name: 'createdAt', label: 'Created At', format: 'datetime'},
+    {name: 'createdAt', label: 'Created at', format: 'datetime'},
 ]
 
 const pubSubColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Name'},
     {name: 'type', label: 'Type'},
-    {name: 'path', label: 'Resource Path', path: 'metadata.resourcePath', format: 'code'},
+    {name: 'path', label: 'Resource path', path: 'metadata.resourcePath', format: 'code'},
 ]
 
 const messagingFilters: FieldSchema[] = [
@@ -40,14 +40,14 @@ function crudCapabilities(noun: string): CapabilitySchema<ResourceActionName>[] 
  * acknowledges; there is no purge.
  */
 const queueMessageCapabilities: CapabilitySchema<ResourceActionName>[] = [
-    {name: 'sendMessage', label: 'Send Message', enabled: true, status: 'available', runtimeRequired: true},
-    {name: 'receiveMessages', label: 'Receive Messages', enabled: true, status: 'available', runtimeRequired: true},
-    {name: 'deleteMessage', label: 'Delete Message', enabled: true, status: 'available', runtimeRequired: true},
+    {name: 'sendMessage', label: 'Send message', enabled: true, status: 'available', runtimeRequired: true},
+    {name: 'receiveMessages', label: 'Receive messages', enabled: true, status: 'available', runtimeRequired: true},
+    {name: 'deleteMessage', label: 'Delete message', enabled: true, status: 'available', runtimeRequired: true},
 ]
 
 const sqsMessageCapabilities: CapabilitySchema<ResourceActionName>[] = [
     ...queueMessageCapabilities,
-    {name: 'purgeQueue', label: 'Purge Queue', enabled: true, status: 'available', runtimeRequired: true},
+    {name: 'purgeQueue', label: 'Purge queue', enabled: true, status: 'available', runtimeRequired: true},
 ]
 
 /**
@@ -88,7 +88,7 @@ export function awsMessagingSchema(): ServiceSchema {
         fields: [
             {
                 name: 'queueName',
-                label: 'Queue Name',
+                label: 'Queue name',
                 type: 'text',
                 required: true,
                 description: 'Up to 80 alphanumeric characters, hyphens, or underscores (FIFO queues must end in .fifo).',
@@ -96,7 +96,7 @@ export function awsMessagingSchema(): ServiceSchema {
             },
             {
                 name: 'visibilityTimeout',
-                label: 'Visibility Timeout',
+                label: 'Visibility timeout',
                 type: 'text',
                 required: false,
                 description: 'Seconds a received message stays hidden (0-43200). Defaults to 30.',
@@ -104,7 +104,7 @@ export function awsMessagingSchema(): ServiceSchema {
             },
             {
                 name: 'messageRetentionPeriod',
-                label: 'Retention Period',
+                label: 'Retention period',
                 type: 'text',
                 required: false,
                 description: 'Seconds a message is kept (60-1209600). Defaults to 345600 (4 days).',
@@ -112,7 +112,7 @@ export function awsMessagingSchema(): ServiceSchema {
             },
             {
                 name: 'delaySeconds',
-                label: 'Delivery Delay',
+                label: 'Delivery delay',
                 type: 'text',
                 required: false,
                 description: 'Delivery delay for all messages sent to the queue (0-900 seconds). Defaults to 0.',
@@ -128,7 +128,7 @@ export function awsMessagingSchema(): ServiceSchema {
             },
             {
                 name: 'receiveMessageWaitTimeSeconds',
-                label: 'Receive Wait Time',
+                label: 'Receive wait time',
                 type: 'text',
                 required: false,
                 description: 'Wait time for ReceiveMessage calls (0-20 seconds). Defaults to 0.',
@@ -141,7 +141,7 @@ export function awsMessagingSchema(): ServiceSchema {
         updateFields: [
             {
                 name: 'visibilityTimeout',
-                label: 'Visibility Timeout',
+                label: 'Visibility timeout',
                 type: 'text',
                 required: false,
                 valuePath: 'metadata.visibilityTimeout',
@@ -150,7 +150,7 @@ export function awsMessagingSchema(): ServiceSchema {
             },
             {
                 name: 'messageRetentionPeriod',
-                label: 'Retention Period',
+                label: 'Retention period',
                 type: 'text',
                 required: false,
                 valuePath: 'metadata.messageRetentionPeriod',
@@ -159,7 +159,7 @@ export function awsMessagingSchema(): ServiceSchema {
             },
             {
                 name: 'delaySeconds',
-                label: 'Delivery Delay',
+                label: 'Delivery delay',
                 type: 'text',
                 required: false,
                 valuePath: 'metadata.delaySeconds',
@@ -177,7 +177,7 @@ export function awsMessagingSchema(): ServiceSchema {
             },
             {
                 name: 'receiveMessageWaitTimeSeconds',
-                label: 'Receive Wait Time',
+                label: 'Receive wait time',
                 type: 'text',
                 required: false,
                 valuePath: 'metadata.receiveMessageWaitTimeSeconds',
@@ -198,8 +198,8 @@ export function awsMessagingSchema(): ServiceSchema {
 const ociQueueColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Name'},
     {name: 'status', label: 'State', format: 'badge'},
-    {name: 'messages', label: 'Visible Messages', path: 'metadata.approximateMessages'},
-    {name: 'createdAt', label: 'Created At', format: 'datetime'},
+    {name: 'messages', label: 'Visible messages', path: 'metadata.approximateMessages'},
+    {name: 'createdAt', label: 'Created at', format: 'datetime'},
 ]
 
 export function ociMessagingSchema(): ServiceSchema {
@@ -210,7 +210,7 @@ export function ociMessagingSchema(): ServiceSchema {
         fields: [
             {
                 name: 'displayName',
-                label: 'Queue Name',
+                label: 'Queue name',
                 type: 'text',
                 required: true,
                 description: 'Up to 255 characters. Created in the tenancy root compartment.',
@@ -218,7 +218,7 @@ export function ociMessagingSchema(): ServiceSchema {
             },
             {
                 name: 'visibilityInSeconds',
-                label: 'Visibility Timeout',
+                label: 'Visibility timeout',
                 type: 'text',
                 required: false,
                 description: 'Seconds a received message stays hidden (0-43200). Defaults to 30.',
@@ -226,7 +226,7 @@ export function ociMessagingSchema(): ServiceSchema {
             },
             {
                 name: 'retentionInSeconds',
-                label: 'Retention Period',
+                label: 'Retention period',
                 type: 'text',
                 required: false,
                 description: 'Seconds a message is kept (10-604800). Defaults to 86400 (1 day). Cannot be changed later.',
@@ -256,7 +256,7 @@ export function gcpMessagingSchema(): ServiceSchema {
         fields: [
             {
                 name: 'topicName',
-                label: 'Topic Name',
+                label: 'Topic name',
                 type: 'text',
                 required: true,
                 description: 'Letters, numbers, hyphens, underscores, periods, tildes, plus, or percent signs.',

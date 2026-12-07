@@ -61,7 +61,7 @@ export function ComputePowerPanel({resource, capabilities, onChanged}: ComputePo
     <section className="table-panel">
       <div className="dynamic-stage-header">
         <div>
-          <p className="eyebrow">Instance Actions</p>
+          <p className="eyebrow">Instance actions</p>
           <h2><Power size={15}/> Power state</h2>
           <p className="muted compact-text">Current state: {resource.status ?? "unknown"}</p>
         </div>

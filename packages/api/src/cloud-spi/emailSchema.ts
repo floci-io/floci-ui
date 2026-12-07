@@ -5,7 +5,7 @@ const emailColumns: TableColumnSchema[] = [
     {name: 'source', label: 'From', path: 'metadata.source', format: 'code'},
     {name: 'to', label: 'To', path: 'metadata.toAddresses', format: 'list'},
     {name: 'messageType', label: 'Type', path: 'metadata.messageType', format: 'badge'},
-    {name: 'createdAt', label: 'Captured At', format: 'datetime'},
+    {name: 'createdAt', label: 'Captured at', format: 'datetime'},
 ]
 
 const emailFilters: FieldSchema[] = [

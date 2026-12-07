@@ -155,7 +155,7 @@ function ServiceInfoDialog({
             <div className="service-info-dialog" onClick={(event) => event.stopPropagation()}>
                 <div className="service-info-header">
                     <div>
-                        <p className="eyebrow">Service Information</p>
+                        <p className="eyebrow">Service information</p>
                         <h2>{schema?.displayName ?? descriptor?.displayName ?? service}</h2>
                         {descriptor?.description && <p className="muted">{descriptor.description}</p>}
                     </div>
@@ -169,10 +169,10 @@ function ServiceInfoDialog({
                     <InfoCard label="Runtime" value={runtimeValue(status)} detail={runtimeDetail(status, statusLoading)} state={runtimeState(status, statusLoading)}/>
                     <InfoCard label="Adapter" value={adapterValue(cloud, status)} detail={adapterDetail(status, statusLoading)} state={adapterState(cloud, status)}/>
                     <InfoCard label="Connection" value={connectionValue(status, statusLoading)} detail={status?.endpoint ?? 'No runtime endpoint'} state={runtimeState(status, statusLoading)}/>
-                    <InfoCard label="Normalized Contract" value={schema?.columns.length ? `${schema.columns.length} columns · ${schema.filters.length} filters` : 'Loading schema'} detail="Shared table and resource inspector"/>
+                    <InfoCard label="Normalized contract" value={schema?.columns.length ? `${schema.columns.length} columns · ${schema.filters.length} filters` : 'Loading schema'} detail="Shared table and resource inspector"/>
                 </div>
                 <div className="service-info-section">
-                    <p className="eyebrow">Supported Actions</p>
+                    <p className="eyebrow">Supported actions</p>
                     {capabilityList.length ? (
                         <div className="capability-strip">
                             {capabilityList.map((capability) => (

@@ -407,7 +407,7 @@ export function StorageObjectBrowser({cloud, resource, capabilities = [], runtim
                             <th>Name</th>
                             <th>Type</th>
                             <th>Size</th>
-                            <th>Last Modified</th>
+                            <th>Last modified</th>
                             <th aria-label="Actions"/>
                         </tr>
                     </thead>

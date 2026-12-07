@@ -7,7 +7,7 @@ export function azureTableSchema(): ServiceSchema {
         displayName: 'Azure Table Storage',
         fields: [{
             name: 'tableName',
-            label: 'Table Name',
+            label: 'Table name',
             type: 'text',
             required: true,
             description: '3-63 letters and numbers, starting with a letter. The name "tables" is reserved.',
@@ -29,7 +29,7 @@ export function azureTableSchema(): ServiceSchema {
         },
         filters: [{name: 'search', label: 'Search', type: 'text', required: false}],
         columns: [
-            {name: 'name', label: 'Table Name'},
+            {name: 'name', label: 'Table name'},
             {name: 'cloud', label: 'Cloud'},
         ],
     }

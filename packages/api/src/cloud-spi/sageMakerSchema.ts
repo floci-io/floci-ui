@@ -42,7 +42,7 @@ const sagemakerResourceActions: CapabilitySchema<ResourceActionName>[] = [
 const fields: FieldSchema[] = [
     {
         name: 'resourceType',
-        label: 'Resource Type',
+        label: 'Resource type',
         type: 'select',
         required: true,
         defaultValue: 'model',
@@ -56,7 +56,7 @@ const fields: FieldSchema[] = [
     },
     {
         name: 'modelName',
-        label: 'Model Name',
+        label: 'Model name',
         type: 'text',
         required: false,
         requiredWhen: {field: 'resourceType', equals: 'model'},
@@ -66,7 +66,7 @@ const fields: FieldSchema[] = [
     },
     {
         name: 'executionRoleArn',
-        label: 'Execution Role ARN',
+        label: 'Execution role ARN',
         type: 'text',
         required: false,
         visibleWhen: {field: 'resourceType', equals: 'model'},
@@ -75,7 +75,7 @@ const fields: FieldSchema[] = [
     },
     {
         name: 'primaryContainer',
-        label: 'Primary Container JSON',
+        label: 'Primary container JSON',
         type: 'textarea',
         required: false,
         requiredWhen: {field: 'resourceType', equals: 'model'},
@@ -87,7 +87,7 @@ const fields: FieldSchema[] = [
     },
     {
         name: 'endpointConfigName',
-        label: 'Endpoint Config Name',
+        label: 'Endpoint config name',
         type: 'text',
         required: false,
         requiredWhen: {field: 'resourceType', equals: 'endpoint-config'},
@@ -97,7 +97,7 @@ const fields: FieldSchema[] = [
     },
     {
         name: 'productionVariants',
-        label: 'Production Variants JSON',
+        label: 'Production variants JSON',
         type: 'textarea',
         required: false,
         requiredWhen: {field: 'resourceType', equals: 'endpoint-config'},
@@ -109,7 +109,7 @@ const fields: FieldSchema[] = [
     },
     {
         name: 'endpointName',
-        label: 'Endpoint Name',
+        label: 'Endpoint name',
         type: 'text',
         required: false,
         requiredWhen: {field: 'resourceType', equals: 'endpoint'},
@@ -119,7 +119,7 @@ const fields: FieldSchema[] = [
     },
     {
         name: 'endpointConfigNameForEndpoint',
-        label: 'Endpoint Config Name',
+        label: 'Endpoint config name',
         type: 'text',
         required: false,
         requiredWhen: {field: 'resourceType', equals: 'endpoint'},
@@ -129,7 +129,7 @@ const fields: FieldSchema[] = [
     },
     {
         name: 'trainingJobName',
-        label: 'Training Job Name',
+        label: 'Training job name',
         type: 'text',
         required: false,
         requiredWhen: {field: 'resourceType', equals: 'training-job'},
@@ -139,7 +139,7 @@ const fields: FieldSchema[] = [
     },
     {
         name: 'algorithmSpecification',
-        label: 'Algorithm Specification JSON',
+        label: 'Algorithm specification JSON',
         type: 'textarea',
         required: false,
         requiredWhen: {field: 'resourceType', equals: 'training-job'},
@@ -160,7 +160,7 @@ const fields: FieldSchema[] = [
     },
     {
         name: 'outputDataConfig',
-        label: 'Output Data Config JSON',
+        label: 'Output data config JSON',
         type: 'textarea',
         required: false,
         requiredWhen: {field: 'resourceType', equals: 'training-job'},
@@ -171,7 +171,7 @@ const fields: FieldSchema[] = [
     },
     {
         name: 'resourceConfig',
-        label: 'Resource Config JSON',
+        label: 'Resource config JSON',
         type: 'textarea',
         required: false,
         requiredWhen: {field: 'resourceType', equals: 'training-job'},
@@ -182,7 +182,7 @@ const fields: FieldSchema[] = [
     },
     {
         name: 'stoppingCondition',
-        label: 'Stopping Condition JSON',
+        label: 'Stopping condition JSON',
         type: 'textarea',
         required: false,
         requiredWhen: {field: 'resourceType', equals: 'training-job'},
@@ -193,7 +193,7 @@ const fields: FieldSchema[] = [
     },
     {
         name: 'inputDataConfig',
-        label: 'Input Data Config JSON',
+        label: 'Input data config JSON',
         type: 'textarea',
         required: false,
         visibleWhen: {field: 'resourceType', equals: 'training-job'},

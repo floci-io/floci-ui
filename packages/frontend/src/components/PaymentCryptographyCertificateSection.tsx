@@ -66,7 +66,7 @@ function CertificateHeader({description}: {description: string}) {
       <div>
         <p className="eyebrow">Payment Cryptography</p>
         <h2>
-          <KeyRound size={15} /> Public Key Certificate
+          <KeyRound size={15} /> Public key certificate
         </h2>
         <p className="muted compact-text">{description}</p>
       </div>

@@ -10,7 +10,7 @@ const parameterColumns: TableColumnSchema[] = [
     {name: 'parameterType', label: 'Type', path: 'metadata.parameterType', format: 'badge'},
     {name: 'description', label: 'Description', path: 'metadata.description', emptyText: '—'},
     {name: 'version', label: 'Version', path: 'metadata.version'},
-    {name: 'createdAt', label: 'Last Modified', format: 'datetime'},
+    {name: 'createdAt', label: 'Last modified', format: 'datetime'},
 ]
 
 const parameterFilters: FieldSchema[] = [{name: 'search', label: 'Search', type: 'text', required: false}]

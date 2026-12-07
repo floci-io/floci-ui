@@ -5,12 +5,12 @@ const streamFilters: FieldSchema[] = [
 ]
 
 const streamColumns: TableColumnSchema[] = [
-    {name: 'name', label: 'Stream Name'},
+    {name: 'name', label: 'Stream name'},
     {name: 'status', label: 'Status', format: 'badge'},
     {name: 'mode', label: 'Mode', path: 'metadata.streamMode'},
-    {name: 'shards', label: 'Open Shards', path: 'metadata.openShardCount'},
+    {name: 'shards', label: 'Open shards', path: 'metadata.openShardCount'},
     {name: 'retention', label: 'Retention (hours)', path: 'metadata.retentionPeriodHours'},
-    {name: 'createdAt', label: 'Created At', format: 'datetime'},
+    {name: 'createdAt', label: 'Created at', format: 'datetime'},
 ]
 
 const streamActions: CapabilitySchema<ResourceActionName>[] = [
@@ -34,7 +34,7 @@ export function awsKinesisSchema(): ServiceSchema {
         fields: [
             {
                 name: 'name',
-                label: 'Stream Name',
+                label: 'Stream name',
                 type: 'text',
                 required: true,
                 description: '1-128 letters, numbers, underscores, hyphens, or periods.',
@@ -47,7 +47,7 @@ export function awsKinesisSchema(): ServiceSchema {
             },
             {
                 name: 'streamMode',
-                label: 'Capacity Mode',
+                label: 'Capacity mode',
                 type: 'select',
                 required: true,
                 defaultValue: 'PROVISIONED',
@@ -58,7 +58,7 @@ export function awsKinesisSchema(): ServiceSchema {
             },
             {
                 name: 'shardCount',
-                label: 'Shard Count',
+                label: 'Shard count',
                 type: 'text',
                 required: false,
                 requiredWhen: {field: 'streamMode', equals: 'PROVISIONED'},
@@ -78,11 +78,11 @@ export function awsKinesisSchema(): ServiceSchema {
 }
 
 const ociStreamColumns: TableColumnSchema[] = [
-    {name: 'name', label: 'Stream Name'},
-    {name: 'status', label: 'Lifecycle State', format: 'badge'},
+    {name: 'name', label: 'Stream name'},
+    {name: 'status', label: 'Lifecycle state', format: 'badge'},
     {name: 'partitions', label: 'Partitions', path: 'metadata.partitions'},
     {name: 'ocid', label: 'OCID', path: 'metadata.ocid', format: 'code'},
-    {name: 'createdAt', label: 'Created At', format: 'datetime'},
+    {name: 'createdAt', label: 'Created at', format: 'datetime'},
 ]
 
 /** OCI Streaming control plane; streams are created in the tenancy root compartment. */
@@ -94,7 +94,7 @@ export function ociStreamingSchema(): ServiceSchema {
         fields: [
             {
                 name: 'name',
-                label: 'Stream Name',
+                label: 'Stream name',
                 type: 'text',
                 required: true,
                 description: '1-255 characters. Names need not be unique; the OCID identifies the stream.',
@@ -155,7 +155,7 @@ const gcpKafkaColumns: TableColumnSchema[] = [
     {name: 'kind', label: 'Kind', path: 'type', format: 'badge'},
     {name: 'status', label: 'State', format: 'badge', emptyText: '—'},
     {name: 'cluster', label: 'Cluster', path: 'metadata.cluster', emptyText: '—'},
-    {name: 'bootstrapAddress', label: 'Bootstrap Address', path: 'metadata.bootstrapAddress', format: 'code', emptyText: '—'},
+    {name: 'bootstrapAddress', label: 'Bootstrap address', path: 'metadata.bootstrapAddress', format: 'code', emptyText: '—'},
     {name: 'partitions', label: 'Partitions', path: 'metadata.partitionCount', emptyText: '—'},
     {name: 'createdAt', label: 'Created', format: 'datetime'},
 ]
@@ -173,7 +173,7 @@ export function gcpManagedKafkaSchema(): ServiceSchema {
         fields: [
             {
                 name: 'resourceType',
-                label: 'Resource Type',
+                label: 'Resource type',
                 type: 'select',
                 required: true,
                 defaultValue: 'topic',
@@ -185,7 +185,7 @@ export function gcpManagedKafkaSchema(): ServiceSchema {
             },
             {
                 name: 'clusterName',
-                label: 'Cluster Name',
+                label: 'Cluster name',
                 type: 'text',
                 required: false,
                 requiredWhen: {field: 'resourceType', equals: 'cluster'},
@@ -195,7 +195,7 @@ export function gcpManagedKafkaSchema(): ServiceSchema {
             },
             {
                 name: 'topicName',
-                label: 'Topic Name',
+                label: 'Topic name',
                 type: 'text',
                 required: false,
                 requiredWhen: {field: 'resourceType', equals: 'topic'},
@@ -224,7 +224,7 @@ export function gcpManagedKafkaSchema(): ServiceSchema {
             },
             {
                 name: 'replicationFactor',
-                label: 'Replication Factor',
+                label: 'Replication factor',
                 type: 'text',
                 required: false,
                 visibleWhen: {field: 'resourceType', equals: 'topic'},

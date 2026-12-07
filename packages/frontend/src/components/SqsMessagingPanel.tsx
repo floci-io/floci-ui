@@ -219,7 +219,7 @@ export function SqsMessagingPanel({cloud, service, resource, runtimeReachable, c
     <section className="table-panel">
       <div className="dynamic-stage-header">
         <div>
-          <p className="eyebrow">Queue Actions</p>
+          <p className="eyebrow">Queue actions</p>
           <h2><Send size={15} /> Messages</h2>
           <p className="muted compact-text">
             {copy.intro}

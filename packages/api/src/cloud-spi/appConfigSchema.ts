@@ -3,7 +3,7 @@ import type {FieldSchema, ServiceSchema, TableColumnSchema} from './types'
 const applicationColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Name'},
     {name: 'description', label: 'Description', path: 'metadata.description', emptyText: '—'},
-    {name: 'id', label: 'Application Id'},
+    {name: 'id', label: 'Application ID'},
 ]
 
 const applicationFilters: FieldSchema[] = [
@@ -18,7 +18,7 @@ export function awsAppConfigSchema(): ServiceSchema {
         fields: [
             {
                 name: 'name',
-                label: 'Application Name',
+                label: 'Application name',
                 type: 'text',
                 required: true,
                 validation: {
@@ -59,7 +59,7 @@ const azureAppConfigColumns: TableColumnSchema[] = [
     {name: 'kind', label: 'Kind', path: 'metadata.kind', format: 'badge'},
     {name: 'enabled', label: 'Enabled', path: 'metadata.enabled', format: 'boolean', emptyText: '—'},
     {name: 'status', label: 'Status', format: 'badge'},
-    {name: 'lastModified', label: 'Last Modified', path: 'metadata.lastModified', format: 'datetime'},
+    {name: 'lastModified', label: 'Last modified', path: 'metadata.lastModified', format: 'datetime'},
 ]
 
 const enabledOptions = [
@@ -112,7 +112,7 @@ export function azureAppConfigSchema(): ServiceSchema {
             },
             {
                 name: 'contentType',
-                label: 'Content Type',
+                label: 'Content type',
                 type: 'text',
                 required: false,
                 description: 'Optional, for example application/json.',
@@ -121,7 +121,7 @@ export function azureAppConfigSchema(): ServiceSchema {
         ],
         updateFields: [
             {name: 'value', label: 'Value', type: 'textarea', required: false, span: true, valuePath: 'metadata.value'},
-            {name: 'contentType', label: 'Content Type', type: 'text', required: false, valuePath: 'metadata.contentType'},
+            {name: 'contentType', label: 'Content type', type: 'text', required: false, valuePath: 'metadata.contentType'},
             {
                 name: 'enabled',
                 label: 'Feature flag state',

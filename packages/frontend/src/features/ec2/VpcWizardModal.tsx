@@ -398,10 +398,10 @@ export function VpcWizardModal({ onClose, onCreated }: Props) {
               <table style={{ borderCollapse: 'collapse', width: '100%' }}>
                 <tbody>
                   <ResourceRow label="VPC" id={result.vpcId} />
-                  <ResourceRow label="Internet Gateway" id={result.igwId} />
-                  <ResourceRow label="Public Route Table" id={result.publicRouteTableId} />
+                  <ResourceRow label="Internet gateway" id={result.igwId} />
+                  <ResourceRow label="Public route table" id={result.publicRouteTableId} />
                   {result.privateRouteTableId && (
-                    <ResourceRow label="Private Route Table" id={result.privateRouteTableId} />
+                    <ResourceRow label="Private route table" id={result.privateRouteTableId} />
                   )}
                   {result.natGatewayId && (
                     <ResourceRow label="NAT Gateway" id={result.natGatewayId} />
