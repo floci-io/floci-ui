@@ -13,7 +13,7 @@ const awsAthenaColumns: TableColumnSchema[] = [
     {name: 'status', label: 'State', format: 'badge'},
     {name: 'workGroup', label: 'Workgroup', path: 'metadata.workGroup'},
     {name: 'database', label: 'Database', path: 'metadata.database'},
-    {name: 'createdAt', label: 'Created / Submitted', format: 'datetime'},
+    {name: 'createdAt', label: 'Created / submitted', format: 'datetime'},
 ]
 
 /**
@@ -28,7 +28,7 @@ export function awsAthenaSchema(): ServiceSchema {
         fields: [
             {
                 name: 'name',
-                label: 'Workgroup Name',
+                label: 'Workgroup name',
                 type: 'text',
                 required: true,
                 description: AWS_ATHENA_WORKGROUP_MESSAGE,
@@ -44,7 +44,7 @@ export function awsAthenaSchema(): ServiceSchema {
             },
             {
                 name: 'outputLocation',
-                label: 'Query Result Location',
+                label: 'Query result location',
                 type: 'text',
                 required: false,
                 span: true,

@@ -789,7 +789,7 @@ export function LaunchInstanceForm({
             <div className="launch-form-group">Required</div>
 
             <label className="launch-field launch-field--span">
-                <span>Instance Name <em className="field-required">*</em></span>
+                <span>Instance name <em className="field-required">*</em></span>
                 <input className="input" value={name} onChange={(e) => setName(e.target.value)} required placeholder="e.g. my-web-server"/>
             </label>
 
@@ -804,7 +804,7 @@ export function LaunchInstanceForm({
             </label>
 
             <label className="launch-field">
-                <span>Instance Type <em className="field-required">*</em></span>
+                <span>Instance type <em className="field-required">*</em></span>
                 <select className="input" value={instanceType} onChange={(e) => setInstanceType(e.target.value)} required>
                     {INSTANCE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
                 </select>
@@ -814,7 +814,7 @@ export function LaunchInstanceForm({
             <div className="launch-form-group">Networking — optional</div>
 
             <label className="launch-field">
-                <span>Key Pair</span>
+                <span>Key pair</span>
                 <select className="input" value={keyName} onChange={(e) => setKeyName(e.target.value)}>
                     <option value="">None</option>
                     {(keysQ.data ?? []).map((kp: Ec2KeyPair) => (
@@ -853,7 +853,7 @@ export function LaunchInstanceForm({
             {/* ── Security Groups ───────────────────────────────────── */}
             <div className="launch-field launch-field--span">
                 <div className="sg-header">
-                    <span>Security Groups</span>
+                    <span>Security groups</span>
                     <button
                         type="button"
                         className="button small"
@@ -906,7 +906,7 @@ export function LaunchInstanceForm({
                         {/* Inbound Rules */}
                         <div className="sg-rules-section">
                             <div className="sg-rules-header">
-                                <span className="sg-rules-label">Inbound Rules</span>
+                                <span className="sg-rules-label">Inbound rules</span>
                                 <div className="sg-rules-divider"/>
                                 <div className="sg-presets">
                                     {SG_PRESETS.map((p) => (

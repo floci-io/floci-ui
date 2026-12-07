@@ -10,11 +10,11 @@ export const REDIS_LOCATIONS = ['eastus', 'eastus2', 'westus', 'westus2', 'weste
 /** The access keys are deliberately absent: the console never lists them. */
 const azureCacheColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Cache'},
-    {name: 'hostName', label: 'Host Name', path: 'metadata.hostName', format: 'code', emptyText: '-'},
+    {name: 'hostName', label: 'Host name', path: 'metadata.hostName', format: 'code', emptyText: '-'},
     {name: 'sku', label: 'SKU', path: 'metadata.sku', format: 'badge', emptyText: '-'},
     {name: 'port', label: 'Port', path: 'metadata.port', emptyText: '-'},
     {name: 'status', label: 'State', format: 'badge'},
-    {name: 'redisVersion', label: 'Redis Version', path: 'metadata.redisVersion', emptyText: '-'},
+    {name: 'redisVersion', label: 'Redis version', path: 'metadata.redisVersion', emptyText: '-'},
     {name: 'region', label: 'Location'},
     {name: 'resourceGroup', label: 'Resource Group', path: 'metadata.resourceGroup'},
 ]
@@ -30,7 +30,7 @@ export function azureCacheSchema(): ServiceSchema {
         fields: [
             {
                 name: 'name',
-                label: 'Cache Name',
+                label: 'Cache name',
                 type: 'text',
                 required: true,
                 group: 'Required',

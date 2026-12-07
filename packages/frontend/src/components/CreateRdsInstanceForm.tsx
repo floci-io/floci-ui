@@ -132,7 +132,7 @@ export function CreateRdsInstanceForm({
   return (
     <form className="launch-form" onSubmit={handleSubmit} noValidate={false}>
       {/* ── Required Instance Settings ─────────────────────────────── */}
-      <div className="launch-form-group">Instance Configuration</div>
+      <div className="launch-form-group">Instance configuration</div>
 
       <label className="launch-field">
         <span>
@@ -213,7 +213,7 @@ export function CreateRdsInstanceForm({
 
       <label className="launch-field">
         <span>
-          Master User Password <em className="field-required">*</em>
+          Master user password <em className="field-required">*</em>
         </span>
         <input
           type="password"
@@ -233,7 +233,7 @@ export function CreateRdsInstanceForm({
           <div className="launch-form-group">Networking — optional</div>
           <div className="launch-field launch-field--span">
             <span style={{ fontSize: "12px", color: "var(--text-2)" }}>
-              Security Groups
+              Security groups
             </span>
             <div className="sg-checklist" style={{ marginTop: "4px" }}>
               {sgsQuery.isLoading && <span className="muted">Loading…</span>}
@@ -260,7 +260,7 @@ export function CreateRdsInstanceForm({
       <div className="launch-form-group">Database Settings — optional</div>
 
       <label className="launch-field">
-        <span>Master Username</span>
+        <span>Master username</span>
         <input
           className="input"
           value={masterUsername}
@@ -284,7 +284,7 @@ export function CreateRdsInstanceForm({
       </label>
 
       <label className="launch-field">
-        <span>Database Name</span>
+        <span>Database name</span>
         <input
           className="input"
           value={dbName}
@@ -295,7 +295,7 @@ export function CreateRdsInstanceForm({
       </label>
 
       <label className="launch-field">
-        <span>Engine Version</span>
+        <span>Engine version</span>
         <input
           className="input"
           value={engineVersion}

@@ -15,7 +15,7 @@ const openSearchColumns: TableColumnSchema[] = [
     {name: 'status', label: 'State', format: 'badge'},
     {name: 'engine', label: 'Engine', format: 'badge'},
     {name: 'version', label: 'Version'},
-    {name: 'instanceClass', label: 'Instance Type'},
+    {name: 'instanceClass', label: 'Instance type'},
     {name: 'endpoint', label: 'Endpoint', path: 'metadata.endpoint', format: 'code'},
 ]
 
@@ -36,7 +36,7 @@ export function awsOpenSearchSchema(): ServiceSchema {
         fields: [
             {
                 name: 'name',
-                label: 'Domain Name',
+                label: 'Domain name',
                 type: 'text',
                 required: true,
                 group: 'Required',
@@ -50,14 +50,14 @@ export function awsOpenSearchSchema(): ServiceSchema {
             },
             {
                 name: 'engineVersion',
-                label: 'Engine Version',
+                label: 'Engine version',
                 type: 'text',
                 required: false,
                 description: 'For example OpenSearch_2.11. Leave empty for the runtime default.',
             },
             {
                 name: 'instanceType',
-                label: 'Instance Type',
+                label: 'Instance type',
                 type: 'text',
                 required: false,
                 description: 'For example t3.small.search. Leave empty for the runtime default.',

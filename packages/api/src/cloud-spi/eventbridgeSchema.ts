@@ -2,9 +2,9 @@ import type {FieldSchema, ServiceSchema, TableColumnSchema} from './types'
 
 const eventBusColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Name'},
-    {name: 'type', label: 'Resource Type'},
+    {name: 'type', label: 'Resource type'},
     {name: 'region', label: 'Region'},
-    {name: 'createdAt', label: 'Created At', format: 'datetime'},
+    {name: 'createdAt', label: 'Created at', format: 'datetime'},
 ]
 
 const eventBusFilters: FieldSchema[] = [
@@ -20,7 +20,7 @@ export function awsEventBridgeSchema(): ServiceSchema {
         fields: [
             {
                 name: 'name',
-                label: 'Event Bus Name',
+                label: 'Event bus name',
                 type: 'text',
                 required: true,
                 description: 'Letters, numbers, periods, hyphens, and underscores.',

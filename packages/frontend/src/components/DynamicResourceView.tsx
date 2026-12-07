@@ -660,7 +660,7 @@ export function DynamicResourceView({
         <TopbarServiceInfo onOpenInfo={onOpenInfo} />
         <div className="cloud-coming-soon">
           <div>
-            <p className="eyebrow">Coming Soon</p>
+            <p className="eyebrow">Coming soon</p>
             <h2>
               {cloud.toUpperCase()} {service}
             </h2>
@@ -1370,7 +1370,7 @@ export function DynamicResourceView({
               fields={schema.updateFields}
               initialValues={initialEditValues}
               isSubmitting={updateMut.isPending}
-              submitLabel="Save Changes"
+              submitLabel="Save changes"
               pendingLabel="Saving"
               submitError={updateError}
               onCancel={() => setEditingResource(null)}

@@ -5,7 +5,7 @@ const storageColumns: TableColumnSchema[] = [
     {name: 'type', label: 'Type'},
     {name: 'cloud', label: 'Cloud'},
     {name: 'region', label: 'Region'},
-    {name: 'createdAt', label: 'Created At', format: 'datetime'},
+    {name: 'createdAt', label: 'Created at', format: 'datetime'},
 ]
 
 const storageFilters: FieldSchema[] = [
@@ -46,7 +46,7 @@ export function awsStorageSchema(): ServiceSchema {
         fields: [
             {
                 name: 'bucketName',
-                label: 'Bucket Name',
+                label: 'Bucket name',
                 type: 'text',
                 required: true,
                 description: '3-63 characters. Lowercase letters, numbers, dots, and hyphens.',
@@ -81,7 +81,7 @@ export function azureStorageSchema(): ServiceSchema {
         fields: [
             {
                 name: 'containerName',
-                label: 'Container Name',
+                label: 'Container name',
                 type: 'text',
                 required: true,
                 description: '3-63 characters. Lowercase letters, numbers, and hyphens.',
@@ -112,7 +112,7 @@ export function gcpStorageSchema(): ServiceSchema {
         fields: [
             {
                 name: 'bucketName',
-                label: 'Bucket Name',
+                label: 'Bucket name',
                 type: 'text',
                 required: true,
                 description: '3-63 characters. Lowercase letters, numbers, dots, underscores, and hyphens.',
@@ -143,7 +143,7 @@ export function ociStorageSchema(): ServiceSchema {
         fields: [
             {
                 name: 'bucketName',
-                label: 'Bucket Name',
+                label: 'Bucket name',
                 type: 'text',
                 required: true,
                 description: 'Up to 256 characters. Letters, numbers, dashes, underscores, and periods.',

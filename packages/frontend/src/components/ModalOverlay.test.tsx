@@ -12,7 +12,7 @@ function Harness({onClose, autoFocusField = false}: {onClose: () => void; autoFo
             {open && (
                 <ModalOverlay onClose={() => { onClose(); setOpen(false) }}>
                     <div>
-                        <h2>Create Route Table</h2>
+                        <h2>Create route table</h2>
                         <input aria-label="Name" autoFocus={autoFocusField}/>
                         <button type="button">Create</button>
                     </div>
@@ -27,7 +27,7 @@ describe('ModalOverlay', () => {
         render(<Harness onClose={() => {}}/>)
         await userEvent.click(screen.getByRole('button', {name: 'Open'}))
 
-        const dialog = screen.getByRole('dialog', {name: 'Create Route Table'})
+        const dialog = screen.getByRole('dialog', {name: 'Create route table'})
         expect(dialog).toHaveAttribute('aria-modal', 'true')
         expect(screen.getByRole('textbox', {name: 'Name'})).toHaveFocus()
     })
@@ -79,7 +79,7 @@ describe('ModalOverlay', () => {
         render(<Harness onClose={onClose}/>)
         await userEvent.click(screen.getByRole('button', {name: 'Open'}))
 
-        await userEvent.click(screen.getByRole('heading', {name: 'Create Route Table'}))
+        await userEvent.click(screen.getByRole('heading', {name: 'Create route table'}))
         expect(onClose).not.toHaveBeenCalled()
         await userEvent.click(screen.getByRole('dialog'))
         expect(onClose).toHaveBeenCalledTimes(1)

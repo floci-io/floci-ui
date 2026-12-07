@@ -247,7 +247,7 @@ export function ociIdentitySchema(): ServiceSchema {
             },
             {
                 name: 'statements',
-                label: 'Policy Statements',
+                label: 'Policy statements',
                 type: 'textarea',
                 required: false,
                 requiredWhen: {field: 'kind', equals: 'policies'},
@@ -355,7 +355,7 @@ const gcpIdentityColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Name'},
     {name: 'type', label: 'Kind', format: 'badge'},
     {name: 'status', label: 'State', format: 'badge'},
-    {name: 'displayName', label: 'Display Name', path: 'metadata.displayName', emptyText: '-'},
+    {name: 'displayName', label: 'Display name', path: 'metadata.displayName', emptyText: '-'},
     {name: 'email', label: 'Email', path: 'metadata.email', emptyText: '-'},
     {name: 'createdAt', label: 'Created', format: 'datetime'},
 ]
@@ -397,7 +397,7 @@ export function gcpIdentitySchema(): ServiceSchema {
             },
             {
                 name: 'accountId',
-                label: 'Service Account ID',
+                label: 'Service account ID',
                 type: 'text',
                 required: false,
                 requiredWhen: {field: 'kind', equals: 'serviceAccounts'},
@@ -408,7 +408,7 @@ export function gcpIdentitySchema(): ServiceSchema {
             },
             {
                 name: 'displayName',
-                label: 'Display Name',
+                label: 'Display name',
                 type: 'text',
                 required: false,
                 visibleWhen: {field: 'kind', equals: 'serviceAccounts'},
@@ -454,7 +454,7 @@ export function gcpIdentitySchema(): ServiceSchema {
             },
             {
                 name: 'stage',
-                label: 'Launch Stage',
+                label: 'Launch stage',
                 type: 'select',
                 required: false,
                 visibleWhen: {field: 'kind', equals: 'roles'},

@@ -9,7 +9,7 @@ export function awsSnsSchema(): ServiceSchema {
         fields: [
             {
                 name: 'name',
-                label: 'Topic Name',
+                label: 'Topic name',
                 type: 'text',
                 required: true,
                 description: 'Up to 256 letters, numbers, hyphens, or underscores. FIFO topics end in .fifo.',

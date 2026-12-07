@@ -31,9 +31,9 @@ const azureSecretsFilters: FieldSchema[] = [
 // The list endpoint returns base secret identifiers without a version, so a Version
 // column would be blank for every row. Versions are surfaced on inspect instead.
 const secretsColumns: TableColumnSchema[] = [
-    {name: 'name', label: 'Secret Name'},
+    {name: 'name', label: 'Secret name'},
     {name: 'status', label: 'Status'},
-    {name: 'createdAt', label: 'Created At', format: 'datetime'},
+    {name: 'createdAt', label: 'Created at', format: 'datetime'},
 ]
 
 export function azureSecretsSchema(): ServiceSchema {
@@ -45,7 +45,7 @@ export function azureSecretsSchema(): ServiceSchema {
         fields: [
             {
                 name: 'secretName',
-                label: 'Secret Name',
+                label: 'Secret name',
                 type: 'text',
                 required: true,
                 description: 'Unique Key Vault secret name.',
@@ -58,7 +58,7 @@ export function azureSecretsSchema(): ServiceSchema {
             },
             {
                 name: 'secretValue',
-                label: 'Secret Value',
+                label: 'Secret value',
                 type: 'password',
                 required: true,
                 description: 'Value stored in the secret.',
@@ -66,7 +66,7 @@ export function azureSecretsSchema(): ServiceSchema {
             },
             {
                 name: 'contentType',
-                label: 'Content Type',
+                label: 'Content type',
                 type: 'text',
                 required: false,
                 description: 'Optional content type, for example application/json.',
@@ -89,7 +89,7 @@ export function azureSecretsSchema(): ServiceSchema {
         updateFields: [
             {
                 name: 'contentType',
-                label: 'Content Type',
+                label: 'Content type',
                 type: 'text',
                 required: false,
                 valuePath: 'metadata.contentType',
@@ -120,14 +120,14 @@ export function azureSecretsSchema(): ServiceSchema {
 }
 
 const awsSecretsColumns: TableColumnSchema[] = [
-    {name: 'name', label: 'Secret Name'},
+    {name: 'name', label: 'Secret name'},
     {name: 'status', label: 'Status'},
-    {name: 'createdAt', label: 'Created At', format: 'datetime'},
+    {name: 'createdAt', label: 'Created at', format: 'datetime'},
 ]
 
 const gcpSecretsColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Name'},
-    {name: 'createdAt', label: 'Created At', format: 'datetime'},
+    {name: 'createdAt', label: 'Created at', format: 'datetime'},
     {name: 'replication', label: 'Replication', path: 'metadata.replication'},
 ]
 
@@ -138,11 +138,11 @@ export function awsSecretsSchema(): ServiceSchema {
         displayName: 'AWS Secrets Manager',
         resourceName: 'secrets',
         fields: [
-            {name: 'secretName', label: 'Secret Name', type: 'text', required: true},
+            {name: 'secretName', label: 'Secret name', type: 'text', required: true},
             {name: 'description', label: 'Description', type: 'text', required: false},
             {
                 name: 'secretValue',
-                label: 'Secret Value',
+                label: 'Secret value',
                 type: 'password',
                 required: false,
                 description: 'Optional initial value. Stored by the runtime and never read back into the console.',
@@ -172,7 +172,7 @@ export function gcpSecretsSchema(): ServiceSchema {
         fields: [
             {
                 name: 'secretName',
-                label: 'Secret Name',
+                label: 'Secret name',
                 type: 'text',
                 required: true,
                 description: 'Letters, numbers, hyphens, and underscores.',
@@ -198,13 +198,13 @@ export const OCI_SECRET_NAME_MESSAGE =
     'Use a valid OCI secret name: 1-255 letters, numbers, hyphens, underscores, or periods.'
 
 const ociSecretsColumns: TableColumnSchema[] = [
-    {name: 'name', label: 'Secret Name'},
-    {name: 'status', label: 'Lifecycle State', format: 'badge'},
-    {name: 'version', label: 'Current Version', emptyText: 'No content'},
-    {name: 'createdAt', label: 'Created At', format: 'datetime'},
+    {name: 'name', label: 'Secret name'},
+    {name: 'status', label: 'Lifecycle state', format: 'badge'},
+    {name: 'version', label: 'Current version', emptyText: 'No content'},
+    {name: 'createdAt', label: 'Created at', format: 'datetime'},
     {
         name: 'timeOfDeletion',
-        label: 'Deletion Scheduled For',
+        label: 'Deletion scheduled for',
         path: 'metadata.timeOfDeletion',
         format: 'datetime',
         emptyText: '-',
@@ -220,7 +220,7 @@ export function ociSecretsSchema(): ServiceSchema {
         fields: [
             {
                 name: 'secretName',
-                label: 'Secret Name',
+                label: 'Secret name',
                 type: 'text',
                 required: true,
                 description: 'Unique within the vault. Letters, numbers, hyphens, underscores, and periods.',
@@ -243,7 +243,7 @@ export function ociSecretsSchema(): ServiceSchema {
             },
             {
                 name: 'keyId',
-                label: 'Master Encryption Key OCID',
+                label: 'Master encryption key OCID',
                 type: 'text',
                 required: true,
                 description: 'OCID of an ENABLED AES key in that vault (ocid1.key...). OCI encrypts the secret with it.',
@@ -251,7 +251,7 @@ export function ociSecretsSchema(): ServiceSchema {
             },
             {
                 name: 'secretValue',
-                label: 'Secret Value',
+                label: 'Secret value',
                 type: 'password',
                 required: true,
                 description: 'Stored as version 1, base64-encoded as OCI requires. Never read back into the console.',

@@ -34,7 +34,7 @@ export const AZURE_CERTIFICATE_STATES = ['active', 'deleted'] as const
 
 // The list endpoint returns identifiers and attributes only, so subject and key type are shown on inspect.
 const azureCertificateColumns: TableColumnSchema[] = [
-    {name: 'name', label: 'Certificate Name'},
+    {name: 'name', label: 'Certificate name'},
     {name: 'status', label: 'State', format: 'badge'},
     {name: 'createdAt', label: 'Created', format: 'datetime'},
 ]
@@ -48,7 +48,7 @@ export function azureCertificatesSchema(): ServiceSchema {
         fields: [
             {
                 name: 'certificateName',
-                label: 'Certificate Name',
+                label: 'Certificate name',
                 type: 'text',
                 required: true,
                 description: 'Unique Key Vault certificate name.',
@@ -75,7 +75,7 @@ export function azureCertificatesSchema(): ServiceSchema {
             },
             {
                 name: 'keyShape',
-                label: 'Key Shape',
+                label: 'Key shape',
                 type: 'select',
                 required: false,
                 defaultValue: 'RSA_2048',
@@ -152,7 +152,7 @@ const awsCertificateColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Domain'},
     {name: 'status', label: 'Status', format: 'badge'},
     {name: 'type', label: 'Type', path: 'metadata.type'},
-    {name: 'keyAlgorithm', label: 'Key Algorithm', path: 'metadata.keyAlgorithm'},
+    {name: 'keyAlgorithm', label: 'Key algorithm', path: 'metadata.keyAlgorithm'},
     {name: 'notAfter', label: 'Expires', path: 'metadata.notAfter', format: 'datetime'},
     {name: 'createdAt', label: 'Created', format: 'datetime'},
 ]

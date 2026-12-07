@@ -12,7 +12,7 @@ const kmsColumns: TableColumnSchema[] = [
     {name: 'keyUsage', label: 'Usage', path: 'metadata.keyUsage'},
     {
         name: 'deletionDate',
-        label: 'Deletion Date',
+        label: 'Deletion date',
         path: 'metadata.deletionDate',
         format: 'datetime',
         emptyText: '—',
@@ -71,14 +71,14 @@ export function awsKmsSchema(): ServiceSchema {
             },
             {
                 name: 'keyUsage',
-                label: 'Key Usage',
+                label: 'Key usage',
                 type: 'select',
                 required: false,
                 options: KMS_KEY_USAGES.map((value) => ({label: value, value})),
             },
             {
                 name: 'keySpec',
-                label: 'Key Spec',
+                label: 'Key spec',
                 type: 'select',
                 required: false,
                 description:
@@ -143,12 +143,12 @@ export const OCI_DISPLAY_NAME_MAX_LENGTH = 255
 const ociKmsColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Name'},
     {name: 'kind', label: 'Kind', path: 'type', format: 'badge'},
-    {name: 'status', label: 'Lifecycle State', format: 'badge', emptyText: '—'},
-    {name: 'keyShape', label: 'Key Shape', path: 'metadata.keyShapeLabel', emptyText: '—'},
+    {name: 'status', label: 'Lifecycle state', format: 'badge', emptyText: '—'},
+    {name: 'keyShape', label: 'Key shape', path: 'metadata.keyShapeLabel', emptyText: '—'},
     {name: 'vault', label: 'Vault', path: 'metadata.vaultName', emptyText: '—'},
     {
         name: 'timeOfDeletion',
-        label: 'Deletion Date',
+        label: 'Deletion date',
         path: 'metadata.timeOfDeletion',
         format: 'datetime',
         emptyText: '—',
@@ -164,7 +164,7 @@ export function ociKmsSchema(): ServiceSchema {
         fields: [
             {
                 name: 'resourceType',
-                label: 'Resource Type',
+                label: 'Resource type',
                 type: 'select',
                 required: true,
                 defaultValue: 'key',
@@ -187,7 +187,7 @@ export function ociKmsSchema(): ServiceSchema {
             },
             {
                 name: 'vaultType',
-                label: 'Vault Type',
+                label: 'Vault type',
                 type: 'select',
                 required: false,
                 defaultValue: 'DEFAULT',
@@ -205,7 +205,7 @@ export function ociKmsSchema(): ServiceSchema {
             },
             {
                 name: 'keyShape',
-                label: 'Key Shape',
+                label: 'Key shape',
                 type: 'select',
                 required: false,
                 defaultValue: 'AES_256',
@@ -218,7 +218,7 @@ export function ociKmsSchema(): ServiceSchema {
             },
             {
                 name: 'protectionMode',
-                label: 'Protection Mode',
+                label: 'Protection mode',
                 type: 'select',
                 required: false,
                 defaultValue: 'HSM',
@@ -286,7 +286,7 @@ export const AZURE_KEY_STATES = ['active', 'deleted'] as const
 
 // The list endpoint returns identifiers and attributes only, so the key type and size are shown on inspect.
 const azureKmsColumns: TableColumnSchema[] = [
-    {name: 'name', label: 'Key Name'},
+    {name: 'name', label: 'Key name'},
     {name: 'status', label: 'State', format: 'badge'},
     {name: 'createdAt', label: 'Created', format: 'datetime'},
 ]
@@ -300,7 +300,7 @@ export function azureKmsSchema(): ServiceSchema {
         fields: [
             {
                 name: 'keyName',
-                label: 'Key Name',
+                label: 'Key name',
                 type: 'text',
                 required: true,
                 description: 'Unique Key Vault key name.',
@@ -313,7 +313,7 @@ export function azureKmsSchema(): ServiceSchema {
             },
             {
                 name: 'keyShape',
-                label: 'Key Shape',
+                label: 'Key shape',
                 type: 'select',
                 required: false,
                 defaultValue: 'RSA_2048',
@@ -367,8 +367,8 @@ export const GCP_KMS_ID_MESSAGE = 'Use 1-63 letters, numbers, hyphens, or unders
 const gcpKmsColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Name'},
     {name: 'kind', label: 'Kind', path: 'type', format: 'badge'},
-    {name: 'status', label: 'Primary Version', format: 'badge', emptyText: '—'},
-    {name: 'keyRing', label: 'Key Ring', path: 'metadata.keyRing', emptyText: '—'},
+    {name: 'status', label: 'Primary version', format: 'badge', emptyText: '—'},
+    {name: 'keyRing', label: 'Key ring', path: 'metadata.keyRing', emptyText: '—'},
     {name: 'purpose', label: 'Purpose', path: 'metadata.purpose', emptyText: '—'},
     {name: 'algorithm', label: 'Algorithm', path: 'metadata.algorithm', emptyText: '—'},
     {name: 'createdAt', label: 'Created', format: 'datetime'},
@@ -386,7 +386,7 @@ export function gcpKmsSchema(): ServiceSchema {
         fields: [
             {
                 name: 'resourceType',
-                label: 'Resource Type',
+                label: 'Resource type',
                 type: 'select',
                 required: true,
                 defaultValue: 'key',
@@ -405,7 +405,7 @@ export function gcpKmsSchema(): ServiceSchema {
             },
             {
                 name: 'keyRing',
-                label: 'Key Ring',
+                label: 'Key ring',
                 type: 'text',
                 required: false,
                 requiredWhen: {field: 'resourceType', equals: 'key'},

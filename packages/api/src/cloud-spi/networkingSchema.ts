@@ -90,7 +90,7 @@ export function azureNetworkingSchema(): ServiceSchema {
             },
             {
                 name: 'subnetName',
-                label: 'First Subnet Name',
+                label: 'First subnet name',
                 type: 'text',
                 required: false,
                 group: 'First subnet — optional',
@@ -98,7 +98,7 @@ export function azureNetworkingSchema(): ServiceSchema {
             },
             {
                 name: 'subnetPrefix',
-                label: 'First Subnet CIDR',
+                label: 'First subnet CIDR',
                 type: 'text',
                 required: false,
                 group: 'First subnet — optional',
@@ -110,7 +110,7 @@ export function azureNetworkingSchema(): ServiceSchema {
         filters: networkingFilters,
         columns: [
             {name: 'name', label: 'Name'},
-            {name: 'version', label: 'Address Space', path: 'metadata.cidrBlock', format: 'code'},
+            {name: 'version', label: 'Address space', path: 'metadata.cidrBlock', format: 'code'},
             {name: 'status', label: 'State', format: 'badge'},
             {name: 'region', label: 'Location'},
             {name: 'subnetCount', label: 'Subnets', path: 'metadata.subnetCount'},

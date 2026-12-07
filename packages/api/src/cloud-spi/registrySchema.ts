@@ -15,7 +15,7 @@ const ecrColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Repository'},
     {name: 'repositoryUri', label: 'URI', path: 'metadata.repositoryUri', format: 'code', emptyText: '-'},
     {name: 'createdAt', label: 'Created', format: 'datetime'},
-    {name: 'imageTagMutability', label: 'Tag Mutability', path: 'metadata.imageTagMutability', format: 'badge'},
+    {name: 'imageTagMutability', label: 'Tag mutability', path: 'metadata.imageTagMutability', format: 'badge'},
     {name: 'scanOnPush', label: 'Scan on Push', path: 'metadata.scanOnPush', format: 'boolean', emptyText: '-'},
     {name: 'encryptionType', label: 'Encryption', path: 'metadata.encryptionType', emptyText: '-'},
 ]
@@ -31,7 +31,7 @@ export function awsRegistrySchema(): ServiceSchema {
         fields: [
             {
                 name: 'repositoryName',
-                label: 'Repository Name',
+                label: 'Repository name',
                 type: 'text',
                 required: true,
                 span: true,
@@ -45,7 +45,7 @@ export function awsRegistrySchema(): ServiceSchema {
             },
             {
                 name: 'imageTagMutability',
-                label: 'Tag Mutability',
+                label: 'Tag mutability',
                 type: 'select',
                 required: false,
                 defaultValue: 'MUTABLE',
@@ -99,10 +99,10 @@ export const ACR_LOCATIONS = ['eastus', 'eastus2', 'westus', 'westus2', 'westeur
 /** The admin credentials are deliberately absent: the console never lists them. */
 const azureRegistryColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Registry'},
-    {name: 'loginServer', label: 'Login Server', path: 'metadata.loginServer', format: 'code', emptyText: '-'},
+    {name: 'loginServer', label: 'Login server', path: 'metadata.loginServer', format: 'code', emptyText: '-'},
     {name: 'sku', label: 'SKU', path: 'metadata.sku', format: 'badge', emptyText: '-'},
     {name: 'status', label: 'State', format: 'badge'},
-    {name: 'adminUserEnabled', label: 'Admin User', path: 'metadata.adminUserEnabled', format: 'boolean', emptyText: '-'},
+    {name: 'adminUserEnabled', label: 'Admin user', path: 'metadata.adminUserEnabled', format: 'boolean', emptyText: '-'},
     {name: 'region', label: 'Location'},
     {name: 'createdAt', label: 'Created', format: 'datetime'},
     {name: 'resourceGroup', label: 'Resource Group', path: 'metadata.resourceGroup'},
@@ -117,7 +117,7 @@ export function azureRegistrySchema(): ServiceSchema {
         fields: [
             {
                 name: 'name',
-                label: 'Registry Name',
+                label: 'Registry name',
                 type: 'text',
                 required: true,
                 group: 'Required',
@@ -153,7 +153,7 @@ export function azureRegistrySchema(): ServiceSchema {
             },
             {
                 name: 'adminUserEnabled',
-                label: 'Admin User',
+                label: 'Admin user',
                 type: 'select',
                 required: false,
                 group: 'Optional',

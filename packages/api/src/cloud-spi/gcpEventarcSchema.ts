@@ -17,7 +17,7 @@ export const GCP_EVENTARC_DESTINATION_TYPES = ['cloudRun', 'httpEndpoint'] as co
 
 const eventarcColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Trigger'},
-    {name: 'eventType', label: 'Event Type', path: 'metadata.eventType', format: 'badge', emptyText: '-'},
+    {name: 'eventType', label: 'Event type', path: 'metadata.eventType', format: 'badge', emptyText: '-'},
     {name: 'filters', label: 'Filters', path: 'metadata.filterSummary', format: 'list', emptyText: '-'},
     {name: 'destination', label: 'Destination', path: 'metadata.destination', format: 'code', emptyText: '-'},
     {name: 'region', label: 'Location'},
@@ -48,7 +48,7 @@ export function gcpEventarcSchema(): ServiceSchema {
         fields: [
             {
                 name: 'name',
-                label: 'Trigger Name',
+                label: 'Trigger name',
                 type: 'text',
                 required: true,
                 group: 'Required',
@@ -61,7 +61,7 @@ export function gcpEventarcSchema(): ServiceSchema {
             },
             {
                 name: 'eventType',
-                label: 'Event Type',
+                label: 'Event type',
                 type: 'select',
                 required: true,
                 group: 'Required',
@@ -70,7 +70,7 @@ export function gcpEventarcSchema(): ServiceSchema {
             },
             {
                 name: 'filters',
-                label: 'Extra Filters',
+                label: 'Extra filters',
                 type: 'textarea',
                 required: false,
                 group: 'Filters',

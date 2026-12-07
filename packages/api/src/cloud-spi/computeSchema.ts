@@ -16,7 +16,7 @@ const computeFields: FieldSchema[] = [
     // ── Required ──────────────────────────────────────────────────────
     {
         name: 'name',
-        label: 'Instance Name',
+        label: 'Instance name',
         type: 'text',
         required: true,
         span: true,
@@ -36,7 +36,7 @@ const computeFields: FieldSchema[] = [
     },
     {
         name: 'instanceType',
-        label: 'Instance Type',
+        label: 'Instance type',
         type: 'select',
         required: true,
         options: [
@@ -57,7 +57,7 @@ const computeFields: FieldSchema[] = [
     // ── Networking (optional) ─────────────────────────────────────────
     {
         name: 'keyName',
-        label: 'Key Pair',
+        label: 'Key pair',
         type: 'text',
         required: false,
         group: 'Networking — optional',
@@ -72,7 +72,7 @@ const computeFields: FieldSchema[] = [
     },
     {
         name: 'securityGroupIds',
-        label: 'Security Group IDs',
+        label: 'Security group IDs',
         type: 'text',
         required: false,
         span: true,
@@ -171,7 +171,7 @@ export function azureComputeSchema(): ServiceSchema {
             },
             {
                 name: 'adminUsername',
-                label: 'Admin Username',
+                label: 'Admin username',
                 type: 'text',
                 required: false,
                 group: 'Optional',
@@ -212,7 +212,7 @@ export function azureComputeSchema(): ServiceSchema {
         filters: computeFilters,
         columns: [
             {name: 'name', label: 'Name'},
-            {name: 'status', label: 'Power State'},
+            {name: 'status', label: 'Power state'},
             {name: 'instanceClass', label: 'Size'},
             {name: 'region', label: 'Location'},
             {name: 'resourceGroup', label: 'Resource Group', path: 'metadata.resourceGroup'},
@@ -270,7 +270,7 @@ const gcpComputeColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Name'},
     {name: 'type', label: 'Kind', format: 'badge'},
     {name: 'status', label: 'Status', format: 'badge'},
-    {name: 'instanceClass', label: 'Machine Type'},
+    {name: 'instanceClass', label: 'Machine type'},
     {name: 'region', label: 'Zone'},
     {name: 'internalIp', label: 'Internal IP', path: 'metadata.internalIp', format: 'code'},
     {name: 'createdAt', label: 'Created', format: 'datetime'},
@@ -284,7 +284,7 @@ export function gcpComputeSchema(): ServiceSchema {
         fields: [
             {
                 name: 'name',
-                label: 'Instance Name',
+                label: 'Instance name',
                 type: 'text',
                 required: true,
                 span: true,
@@ -307,7 +307,7 @@ export function gcpComputeSchema(): ServiceSchema {
             },
             {
                 name: 'machineType',
-                label: 'Machine Type',
+                label: 'Machine type',
                 type: 'select',
                 required: true,
                 options: GCP_MACHINE_TYPES.map((value) => ({label: value, value})),

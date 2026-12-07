@@ -49,7 +49,7 @@ export function CreateNatGwModal({ onClose, onCreated }: Props) {
     <ModalOverlay onClose={onClose}>
       <div className="create-table-modal" style={{ width: 520 }} onClick={(e) => e.stopPropagation()}>
         <h2 style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <Waypoints size={14} /> Create NAT Gateway
+          <Waypoints size={14} /> Create NAT gateway
         </h2>
 
         <div className="modal-section">

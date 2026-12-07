@@ -182,7 +182,7 @@ export function StreamMessagesPanel({cloud, resource, runtimeReachable}: StreamM
     <section className="table-panel">
       <div className="dynamic-stage-header">
         <div>
-          <p className="eyebrow">Stream Actions</p>
+          <p className="eyebrow">Stream actions</p>
           <h2><Send size={15} /> Messages</h2>
           <p className="muted compact-text">
             Put a message on this stream, or read a partition from the position you choose. Reads do not consume messages.

@@ -73,7 +73,7 @@ function EksNodegroupsSection({cloud, clusterName}: {cloud: CloudProvider; clust
     return (
         <section className="inspector-section">
             <div className="inspector-section-header">
-                <p className="metric-label">Managed Nodegroups</p>
+                <p className="metric-label">Managed nodegroups</p>
                 <button className="button compact" type="button" onClick={() => nodegroupsQuery.refetch()}>
                     Refresh
                 </button>

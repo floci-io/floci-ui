@@ -118,7 +118,7 @@ const clearPayload = () => {
     <section className="table-panel">
       <div className="dynamic-stage-header">
         <div>
-          <p className="eyebrow">Serverless Actions</p>
+          <p className="eyebrow">Serverless actions</p>
           <h2>
             <Zap size={15} />
             Invoke {providerLabel.name}
@@ -202,7 +202,7 @@ const clearPayload = () => {
           {invokeResult && (
             <div className="inspector-section" ref={resultRef}>
               <div className="inspector-section-header">
-                <p className="metric-label">Invocation Result</p>
+                <p className="metric-label">Invocation result</p>
                 <span className={`runtime-state ${isInvokeError ? "unavailable" : "ready"}`}>
                   HTTP {invokeResult.statusCode}
                 </span>

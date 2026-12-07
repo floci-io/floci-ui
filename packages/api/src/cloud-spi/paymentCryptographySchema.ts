@@ -456,10 +456,10 @@ const paymentCryptographyColumns: TableColumnSchema[] = [
         unknownWhen: 'namesUnavailable',
     },
     {name: 'arn', label: 'ARN', path: 'metadata.arn', format: 'code', emptyText: '—'},
-    {name: 'keyClass', label: 'Key Type', path: 'metadata.keyClass', format: 'badge', emptyText: '—'},
-    {name: 'keyUsage', label: 'Key Usage', path: 'metadata.keyUsage', emptyText: '—'},
-    {name: 'keyAlgorithm', label: 'Key Algorithm', path: 'metadata.keyAlgorithm', emptyText: '—'},
-    {name: 'targetKey', label: 'Target Key', path: 'metadata.targetKeyArn', format: 'code', emptyText: '—'},
+    {name: 'keyClass', label: 'Key type', path: 'metadata.keyClass', format: 'badge', emptyText: '—'},
+    {name: 'keyUsage', label: 'Key usage', path: 'metadata.keyUsage', emptyText: '—'},
+    {name: 'keyAlgorithm', label: 'Key algorithm', path: 'metadata.keyAlgorithm', emptyText: '—'},
+    {name: 'targetKey', label: 'Target key', path: 'metadata.targetKeyArn', format: 'code', emptyText: '—'},
     {name: 'status', label: 'State', format: 'badge', emptyText: '—'},
     {name: 'enabled', label: 'Enabled', path: 'metadata.enabled', format: 'boolean', emptyText: '—'},
     {name: 'exportable', label: 'Exportable', path: 'metadata.exportable', format: 'boolean', emptyText: '—'},
@@ -546,7 +546,7 @@ export function awsPaymentCryptographySchema(): ServiceSchema {
             },
             {
                 name: 'keyUsage',
-                label: 'Key Usage',
+                label: 'Key usage',
                 type: 'select',
                 required: true,
                 group: 'Key',
@@ -560,7 +560,7 @@ export function awsPaymentCryptographySchema(): ServiceSchema {
             },
             {
                 name: 'keyAlgorithm',
-                label: 'Key Algorithm',
+                label: 'Key algorithm',
                 type: 'select',
                 required: false,
                 group: 'Key',
@@ -595,7 +595,7 @@ export function awsPaymentCryptographySchema(): ServiceSchema {
             ...modeFields(),
             {
                 name: 'wrappingKeyArn',
-                label: 'Wrapping Key',
+                label: 'Wrapping key',
                 type: 'select',
                 required: false,
                 group: 'Import',
@@ -613,7 +613,7 @@ export function awsPaymentCryptographySchema(): ServiceSchema {
             },
             {
                 name: 'wrappedKeyBlock',
-                label: 'Wrapped Key Block',
+                label: 'Wrapped key block',
                 type: 'textarea',
                 required: false,
                 group: 'Import',
@@ -626,7 +626,7 @@ export function awsPaymentCryptographySchema(): ServiceSchema {
                 // gives it an identity of its own, so the name it is known by
                 // is an alias the console makes for it.
                 name: 'importAliasName',
-                label: 'Alias Name',
+                label: 'Alias name',
                 type: 'text',
                 required: false,
                 group: 'Import',
@@ -651,7 +651,7 @@ export function awsPaymentCryptographySchema(): ServiceSchema {
             },
             {
                 name: 'aliasName',
-                label: 'Alias Name',
+                label: 'Alias name',
                 type: 'text',
                 required: false,
                 group: 'Alias',
@@ -665,7 +665,7 @@ export function awsPaymentCryptographySchema(): ServiceSchema {
             },
             {
                 name: 'aliasTargetKey',
-                label: 'Target Key',
+                label: 'Target key',
                 type: 'select',
                 required: false,
                 group: 'Alias',

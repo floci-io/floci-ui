@@ -370,7 +370,7 @@ describe("DynamicResourceView", () => {
       updateFields: [
         {
           name: "visibilityTimeout",
-          label: "Visibility Timeout",
+          label: "Visibility timeout",
           type: "text",
           required: false,
           valuePath: "metadata.visibilityTimeout",
@@ -423,12 +423,12 @@ describe("DynamicResourceView", () => {
     await user.click(editButton);
 
     expect(await screen.findByRole("heading", { name: "Edit AWS SQS: orders-queue" })).toBeInTheDocument();
-    const input = screen.getByLabelText(/Visibility Timeout/i) as HTMLInputElement;
+    const input = screen.getByLabelText(/Visibility timeout/i) as HTMLInputElement;
     expect(input.value).toBe("30");
 
     await user.clear(input);
     await user.type(input, "60");
-    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() =>
       expect(updateCloudResource).toHaveBeenCalledWith("aws", "messaging", "orders-queue", {
@@ -1423,7 +1423,7 @@ describe("DynamicResourceView Empty bucket and object writes already sent", () =
         },
       ],
       actions: ["list", "delete", "inspect"],
-      columns: [{ name: "name", label: "Secret Name" }, { name: "status", label: "Status" }],
+      columns: [{ name: "name", label: "Secret name" }, { name: "status", label: "Status" }],
     };
     const azureStatus: CloudStatus = { ...cloudStatus, cloud: "azure", endpoint: "http://localhost:4577" };
     const activeSecret: CloudResource = {
@@ -1606,7 +1606,7 @@ describe("DynamicResourceView a field that names another resource", () => {
       },
       {
         name: "aliasTargetKey",
-        label: "Target Key",
+        label: "Target key",
         type: "select",
         required: false,
         visibleWhen: {field: "kind", equals: "aliases"},
@@ -1709,7 +1709,7 @@ describe("DynamicResourceView a field that names another resource", () => {
 
     const reopened = await openCreateForm();
     await user.selectOptions(reopened.getByLabelText(/Kind/), "aliases");
-    const target = reopened.getByLabelText(/Target Key/);
+    const target = reopened.getByLabelText(/Target key/);
     const values = within(target)
       .getAllByRole("option")
       .map((option) => (option as HTMLOptionElement).value);
@@ -2462,7 +2462,7 @@ describe("DynamicResourceView the material a payment key leaves under", () => {
     fields: [
       {
         name: "wrappingKeyArn",
-        label: "Wrapping Key",
+        label: "Wrapping key",
         type: "select",
         required: false,
         optionsFrom: "key",
@@ -2603,7 +2603,7 @@ describe("DynamicResourceView the material a payment key leaves under", () => {
       fields: [
         {
           name: "wrappingKeyArn",
-          label: "Wrapping Key",
+          label: "Wrapping key",
           type: "select",
           required: false,
           optionsFrom: "key",
@@ -2630,7 +2630,7 @@ describe("DynamicResourceView the material a payment key leaves under", () => {
 
     await user.click(await screen.findByRole("button", {name: /^Create$/}));
 
-    const select = await screen.findByLabelText("Wrapping Key");
+    const select = await screen.findByLabelText("Wrapping key");
     const values = within(select)
       .getAllByRole("option")
       .map((option) => (option as HTMLOptionElement).value);
@@ -2786,12 +2786,12 @@ describe("DynamicResourceView message panel", () => {
     fields: [],
     filters: [],
     actions: ["list", "inspect"],
-    columns: [{ name: "name", label: "Queue Name" }],
+    columns: [{ name: "name", label: "Queue name" }],
     capabilities: {
       resourceActions: [
         { name: "list", label: "List queues", enabled: true, status: "available" },
         ...(withMessages
-          ? [{ name: "sendMessage" as const, label: "Send Message", enabled: true, status: "available" as const }]
+          ? [{ name: "sendMessage" as const, label: "Send message", enabled: true, status: "available" as const }]
           : []),
       ],
     },

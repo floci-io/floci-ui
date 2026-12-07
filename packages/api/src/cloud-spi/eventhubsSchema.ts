@@ -16,7 +16,7 @@ export function azureEventHubsSchema(): ServiceSchema {
         fields: [
             {
                 name: 'namespaceName',
-                label: 'Namespace Name',
+                label: 'Namespace name',
                 type: 'text',
                 required: true,
                 description: '6-50 characters. Letters, numbers, and hyphens; starts with a letter, ends with a letter or number.',

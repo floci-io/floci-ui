@@ -23,7 +23,7 @@ export function gcpContainersSchema(): ServiceSchema {
         fields: [
             {
                 name: 'name',
-                label: 'Service Name',
+                label: 'Service name',
                 type: 'text',
                 required: true,
                 validation: {
@@ -35,7 +35,7 @@ export function gcpContainersSchema(): ServiceSchema {
             },
             {
                 name: 'image',
-                label: 'Container Image',
+                label: 'Container image',
                 type: 'text',
                 required: true,
                 span: true,
@@ -45,7 +45,7 @@ export function gcpContainersSchema(): ServiceSchema {
             },
             {
                 name: 'port',
-                label: 'Container Port',
+                label: 'Container port',
                 type: 'text',
                 required: false,
                 description: 'Overrides the port passed to the container. Defaults to 8080.',
@@ -77,8 +77,8 @@ const ecsColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Cluster'},
     {name: 'status', label: 'Status', format: 'badge'},
     {name: 'activeServicesCount', label: 'Services', path: 'metadata.activeServicesCount'},
-    {name: 'runningTasksCount', label: 'Running Tasks', path: 'metadata.runningTasksCount'},
-    {name: 'pendingTasksCount', label: 'Pending Tasks', path: 'metadata.pendingTasksCount'},
+    {name: 'runningTasksCount', label: 'Running tasks', path: 'metadata.runningTasksCount'},
+    {name: 'pendingTasksCount', label: 'Pending tasks', path: 'metadata.pendingTasksCount'},
 ]
 
 export function awsContainersSchema(): ServiceSchema {
@@ -90,7 +90,7 @@ export function awsContainersSchema(): ServiceSchema {
         fields: [
             {
                 name: 'clusterName',
-                label: 'Cluster Name',
+                label: 'Cluster name',
                 type: 'text',
                 required: true,
                 description: 'Up to 255 letters, numbers, hyphens and underscores. Creating an existing name returns that cluster.',
@@ -184,7 +184,7 @@ export function azureContainersSchema(): ServiceSchema {
             },
             {
                 name: 'environment',
-                label: 'Managed Environment',
+                label: 'Managed environment',
                 type: 'text',
                 required: false,
                 requiredWhen: IS_APP,
@@ -194,7 +194,7 @@ export function azureContainersSchema(): ServiceSchema {
             },
             {
                 name: 'image',
-                label: 'Container Image',
+                label: 'Container image',
                 type: 'text',
                 required: false,
                 requiredWhen: IS_APP,
@@ -216,7 +216,7 @@ export function azureContainersSchema(): ServiceSchema {
             },
             {
                 name: 'targetPort',
-                label: 'Ingress Target Port',
+                label: 'Ingress target port',
                 type: 'text',
                 required: false,
                 visibleWhen: IS_APP,

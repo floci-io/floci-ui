@@ -48,7 +48,7 @@ const S3_EVENT_OPTIONS = [
   { value: "s3:ObjectCreated:Put", label: "Put (s3:ObjectCreated:Put)" },
   { value: "s3:ObjectCreated:Post", label: "Post (s3:ObjectCreated:Post)" },
   { value: "s3:ObjectCreated:Copy", label: "Copy (s3:ObjectCreated:Copy)" },
-  { value: "s3:ObjectCreated:CompleteMultipartUpload", label: "Complete Multipart Upload" },
+  { value: "s3:ObjectCreated:CompleteMultipartUpload", label: "Complete multipart upload" },
   { value: "s3:ObjectRemoved:*", label: "All object removal events (s3:ObjectRemoved:*)" },
   { value: "s3:ObjectRemoved:Delete", label: "Delete (s3:ObjectRemoved:Delete)" },
 ];
@@ -371,7 +371,7 @@ export function LambdaTriggerPanel({
           {/* Trigger Source Type Selector */}
           <div>
             <label className="metric-label" style={{ display: "block", marginBottom: "4px" }}>
-              Trigger Source
+              Trigger source
             </label>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: "6px" }}>
               <button
@@ -558,7 +558,7 @@ export function LambdaTriggerPanel({
                 </div>
                 <div style={{ minWidth: 0 }}>
                   <label className="metric-label" htmlFor="trigger-dynamo-pos" style={{ display: "block", marginBottom: "3px" }}>
-                    Starting Position
+                    Starting position
                   </label>
                   <select
                     id="trigger-dynamo-pos"
@@ -682,7 +682,7 @@ export function LambdaTriggerPanel({
               <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "8px" }}>
                 <div style={{ minWidth: 0 }}>
                   <label className="metric-label" htmlFor="trigger-kinesis-batch" style={{ display: "block", marginBottom: "3px" }}>
-                    Batch Size
+                    Batch size
                   </label>
                   <input
                     id="trigger-kinesis-batch"
@@ -695,7 +695,7 @@ export function LambdaTriggerPanel({
                 </div>
                 <div style={{ minWidth: 0 }}>
                   <label className="metric-label" htmlFor="trigger-kinesis-pos" style={{ display: "block", marginBottom: "3px" }}>
-                    Starting Position
+                    Starting position
                   </label>
                   <select
                     id="trigger-kinesis-pos"

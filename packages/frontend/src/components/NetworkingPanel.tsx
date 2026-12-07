@@ -343,7 +343,7 @@ function CreateSgModal({vpcs, onClose}: {vpcs: Ec2Vpc[]; onClose: () => void}) {
     return (
         <ModalOverlay onClose={onClose}>
             <div className="create-table-modal" style={{maxWidth: 400}}>
-                <h2>Create Security Group</h2>
+                <h2>Create security group</h2>
                 <div className="modal-section">
                     <p className="modal-section-title">Name</p>
                     <input aria-label="Name" className="input" style={{width: '100%', minWidth: 'unset'}} autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && mut.mutate()}/>
@@ -490,7 +490,7 @@ function CreateKpModal({onClose, onCreated}: {onClose: () => void; onCreated: (m
     return (
         <ModalOverlay onClose={onClose}>
             <div className="create-table-modal" style={{maxWidth: 380}}>
-                <h2>Create Key Pair</h2>
+                <h2>Create key pair</h2>
                 <div className="modal-section">
                     <p className="modal-section-title">Name</p>
                     <input aria-label="Name"
@@ -684,7 +684,7 @@ function WizardModal({onClose}: {onClose: () => void}) {
                                                 <option value="auto">auto</option>
                                                 {[20,21,22,23,24,25,26,27,28].map((p) => <option key={p} value={p}>/{p}</option>)}
                                             </select>
-                                            <select aria-label="Availability Zone" className="input" style={{minWidth: 0, width: '100%', fontSize: 11, padding: '2px 2px', height: 26}} value={g.az ?? '(auto)'} onChange={(e) => updateGroup(idx, {az: e.target.value === '(auto)' ? undefined : e.target.value})}>
+                                            <select aria-label="Availability zone" className="input" style={{minWidth: 0, width: '100%', fontSize: 11, padding: '2px 2px', height: 26}} value={g.az ?? '(auto)'} onChange={(e) => updateGroup(idx, {az: e.target.value === '(auto)' ? undefined : e.target.value})}>
                                                 {AZ_OPTIONS.map((a) => <option key={a} value={a}>{AZ_LABELS[a]}</option>)}
                                             </select>
                                             <button className="icon-btn danger" onClick={() => removeGroup(idx)}><Trash2 size={12}/></button>
@@ -826,7 +826,7 @@ function CreateSubnetModal({vpcs, onClose}: {vpcs: Ec2Vpc[]; onClose: () => void
     return (
         <ModalOverlay onClose={onClose}>
             <div className="create-table-modal" style={{maxWidth: 400}}>
-                <h2>Create Subnet</h2>
+                <h2>Create subnet</h2>
                 <div className="modal-section">
                     <p className="modal-section-title">VPC</p>
                     <select aria-label="VPC" className="input" style={{width: '100%', minWidth: 'unset'}} value={vpcId} onChange={(e) => setVpcId(e.target.value)}>
@@ -840,7 +840,7 @@ function CreateSubnetModal({vpcs, onClose}: {vpcs: Ec2Vpc[]; onClose: () => void
                 </div>
                 <div className="modal-section">
                     <p className="modal-section-title">Availability Zone — optional</p>
-                    <select aria-label="Availability Zone" className="input" style={{width: '100%', minWidth: 'unset'}} value={az} onChange={(e) => setAz(e.target.value)}>
+                    <select aria-label="Availability zone" className="input" style={{width: '100%', minWidth: 'unset'}} value={az} onChange={(e) => setAz(e.target.value)}>
                         <option value="">No preference</option>
                         {AZ_OPTIONS.filter((a) => a !== '(auto)').map((a) => <option key={a} value={a}>{a}</option>)}
                     </select>
@@ -877,7 +877,7 @@ function CreateIgwModal({onClose}: {onClose: () => void}) {
     return (
         <ModalOverlay onClose={onClose}>
             <div className="create-table-modal" style={{maxWidth: 360}}>
-                <h2>Create Internet Gateway</h2>
+                <h2>Create internet gateway</h2>
                 <div className="modal-section">
                     <p className="modal-section-title">Name — optional</p>
                     <input aria-label="Name" className="input" style={{width: '100%', minWidth: 'unset'}} autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && mut.mutate()} placeholder="my-igw"/>
@@ -915,7 +915,7 @@ function CreateRtbModal({vpcs, onClose}: {vpcs: Ec2Vpc[]; onClose: () => void}) 
     return (
         <ModalOverlay onClose={onClose}>
             <div className="create-table-modal" style={{maxWidth: 380}}>
-                <h2>Create Route Table</h2>
+                <h2>Create route table</h2>
                 <div className="modal-section">
                     <p className="modal-section-title">VPC</p>
                     <select aria-label="VPC" className="input" style={{width: '100%', minWidth: 'unset'}} value={vpcId} onChange={(e) => setVpcId(e.target.value)}>
@@ -1659,13 +1659,13 @@ export function NetworkingPanel({cloud, resource, runtimeReachable}: NetworkingP
                         {/* Left pane — section list */}
                         <div className="net-split-list">
                             <NetSection
-                                title="Security Groups" icon={Shield} section="sg" selected={selected} onSelect={setSelected}
+                                title="Security groups" icon={Shield} section="sg" selected={selected} onSelect={setSelected}
                                 items={sgs.map((x) => ({id: x.groupId, label: x.groupName, sub: x.groupId}))}
                                 isLoading={sgsQ.isLoading}
                                 onCreate={() => setModal({type: 'create-sg'})}
                             />
                             <NetSection
-                                title="Key Pairs" icon={Key} section="kp" selected={selected} onSelect={setSelected}
+                                title="Key pairs" icon={Key} section="kp" selected={selected} onSelect={setSelected}
                                 items={kps.map((x) => ({id: x.keyPairId, label: x.keyName, sub: x.keyPairId}))}
                                 isLoading={kpsQ.isLoading}
                                 onCreate={() => setModal({type: 'create-kp'})}
@@ -1684,13 +1684,13 @@ export function NetworkingPanel({cloud, resource, runtimeReachable}: NetworkingP
                                 onCreate={() => setModal({type: 'create-subnet'})}
                             />
                             <NetSection
-                                title="Internet Gateways" icon={Globe} section="igw" selected={selected} onSelect={setSelected}
+                                title="Internet gateways" icon={Globe} section="igw" selected={selected} onSelect={setSelected}
                                 items={igws.map((x) => ({id: x.internetGatewayId, label: nameTag(x.tags) || x.internetGatewayId, sub: x.attachments.length > 0 ? `attached: ${x.attachments[0].vpcId}` : 'detached'}))}
                                 isLoading={igwsQ.isLoading}
                                 onCreate={() => setModal({type: 'create-igw'})}
                             />
                             <NetSection
-                                title="Route Tables" icon={Router} section="rtb" selected={selected} onSelect={setSelected}
+                                title="Route tables" icon={Router} section="rtb" selected={selected} onSelect={setSelected}
                                 items={rtbs.map((x) => ({id: x.routeTableId, label: nameTag(x.tags) || x.routeTableId, sub: x.vpcId}))}
                                 isLoading={rtbsQ.isLoading}
                                 onCreate={() => setModal({type: 'create-rtb'})}
@@ -1716,7 +1716,7 @@ export function NetworkingPanel({cloud, resource, runtimeReachable}: NetworkingP
                                     onEdit={() => setModal({type: 'edit-sg-rules', sg: selectedSg})}
                                     onDelete={() => setModal({
                                         type: 'confirm-delete',
-                                        title: 'Delete Security Group',
+                                        title: 'Delete security group',
                                         detail: `Delete "${selectedSg.groupName}" (${selectedSg.groupId})?`,
                                         isPending: delSgMut.isPending,
                                         onConfirm: () => { delSgMut.mutate(selectedSg.groupId); setModal(null) },
@@ -1729,7 +1729,7 @@ export function NetworkingPanel({cloud, resource, runtimeReachable}: NetworkingP
                                     kp={selectedKp}
                                     onDelete={() => setModal({
                                         type: 'confirm-delete',
-                                        title: 'Delete Key Pair',
+                                        title: 'Delete key pair',
                                         detail: `Delete key pair "${selectedKp.keyName}"? This cannot be undone.`,
                                         isPending: delKpMut.isPending,
                                         onConfirm: () => { delKpMut.mutate(selectedKp.keyName); setModal(null) },
@@ -1759,7 +1759,7 @@ export function NetworkingPanel({cloud, resource, runtimeReachable}: NetworkingP
                                     vpcs={vpcs}
                                     onDelete={() => setModal({
                                         type: 'confirm-delete',
-                                        title: 'Delete Subnet',
+                                        title: 'Delete subnet',
                                         detail: `Delete subnet "${selectedSubnet.subnetId}" (${selectedSubnet.cidrBlock})?`,
                                         isPending: delSubnetMut.isPending,
                                         onConfirm: () => { delSubnetMut.mutate(selectedSubnet.subnetId); setModal(null) },
@@ -1773,7 +1773,7 @@ export function NetworkingPanel({cloud, resource, runtimeReachable}: NetworkingP
                                     vpcs={vpcs}
                                     onDelete={() => setModal({
                                         type: 'confirm-delete',
-                                        title: 'Delete Internet Gateway',
+                                        title: 'Delete internet gateway',
                                         detail: `Delete "${selectedIgw.internetGatewayId}"?`,
                                         isPending: delIgwMut.isPending,
                                         onConfirm: () => { delIgwMut.mutate(selectedIgw.internetGatewayId); setModal(null) },
@@ -1788,7 +1788,7 @@ export function NetworkingPanel({cloud, resource, runtimeReachable}: NetworkingP
                                     igws={igws}
                                     onDelete={() => setModal({
                                         type: 'confirm-delete',
-                                        title: 'Delete Route Table',
+                                        title: 'Delete route table',
                                         detail: `Delete "${selectedRtb.routeTableId}"?`,
                                         isPending: delRtbMut.isPending,
                                         onConfirm: () => { delRtbMut.mutate(selectedRtb.routeTableId); setModal(null) },

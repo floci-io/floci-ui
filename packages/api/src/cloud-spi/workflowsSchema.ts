@@ -30,7 +30,7 @@ export function awsWorkflowsSchema(): ServiceSchema {
         fields: [
             {
                 name: 'name',
-                label: 'State Machine Name',
+                label: 'State machine name',
                 type: 'text',
                 required: true,
                 group: 'Required',
@@ -43,7 +43,7 @@ export function awsWorkflowsSchema(): ServiceSchema {
             },
             {
                 name: 'roleArn',
-                label: 'Execution Role ARN',
+                label: 'Execution role ARN',
                 type: 'text',
                 required: true,
                 group: 'Required',

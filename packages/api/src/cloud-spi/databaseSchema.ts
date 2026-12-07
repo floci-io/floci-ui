@@ -54,7 +54,7 @@ export function awsDatabaseSchema(): ServiceSchema {
             },
             {
                 name: 'masterUserPassword',
-                label: 'Master User Password',
+                label: 'Master user password',
                 type: 'password',
                 required: true,
                 span: true,
@@ -69,7 +69,7 @@ export function awsDatabaseSchema(): ServiceSchema {
             },
             {
                 name: 'allocatedStorage',
-                label: 'Allocated Storage',
+                label: 'Allocated storage',
                 type: 'text',
                 required: false,
                 defaultValue: '20',
@@ -77,7 +77,7 @@ export function awsDatabaseSchema(): ServiceSchema {
             },
             {
                 name: 'masterUsername',
-                label: 'Master Username',
+                label: 'Master username',
                 type: 'text',
                 required: false,
                 defaultValue: 'root',
@@ -85,7 +85,7 @@ export function awsDatabaseSchema(): ServiceSchema {
             },
             {
                 name: 'dbName',
-                label: 'Database Name',
+                label: 'Database name',
                 type: 'text',
                 required: false,
                 defaultValue: '',
@@ -93,14 +93,14 @@ export function awsDatabaseSchema(): ServiceSchema {
             },
             {
                 name: 'engineVersion',
-                label: 'Engine Version',
+                label: 'Engine version',
                 type: 'text',
                 required: false,
                 defaultValue: '',
             },
             {
                 name: 'securityGroupIds',
-                label: 'Security Group IDs',
+                label: 'Security group IDs',
                 type: 'text',
                 required: false,
                 span: true,
@@ -139,7 +139,7 @@ export function awsDatabaseSchema(): ServiceSchema {
         updateFields: [
             {
                 name: 'masterUserPassword',
-                label: 'Master Password',
+                label: 'Master password',
                 type: 'password',
                 required: false,
                 span: true,
@@ -176,7 +176,7 @@ export function awsDatabaseSchema(): ServiceSchema {
             },
             {
                 name: 'optionGroupName',
-                label: 'Option Group',
+                label: 'Option group',
                 type: 'text',
                 required: false,
                 valuePath: 'metadata.optionGroupName',
@@ -184,7 +184,7 @@ export function awsDatabaseSchema(): ServiceSchema {
             },
             {
                 name: 'autoMinorVersionUpgrade',
-                label: 'Auto Minor Version Upgrade',
+                label: 'Auto minor version upgrade',
                 type: 'select',
                 required: false,
                 valuePath: 'metadata.autoMinorVersionUpgrade',
@@ -206,7 +206,7 @@ export function azureDatabaseSchema(defaultLocation = 'eastus'): ServiceSchema {
         fields: [
             {
                 name: 'engine',
-                label: 'Database Engine',
+                label: 'Database engine',
                 type: 'select',
                 required: true,
                 defaultValue: 'azure-sql',
@@ -217,7 +217,7 @@ export function azureDatabaseSchema(defaultLocation = 'eastus'): ServiceSchema {
             },
             {
                 name: 'serverName',
-                label: 'Server Name',
+                label: 'Server name',
                 type: 'text',
                 required: true,
                 validation: {
@@ -236,14 +236,14 @@ export function azureDatabaseSchema(defaultLocation = 'eastus'): ServiceSchema {
             },
             {
                 name: 'administratorLogin',
-                label: 'Administrator Login',
+                label: 'Administrator login',
                 type: 'text',
                 required: true,
                 defaultValue: 'sa',
             },
             {
                 name: 'administratorLoginPassword',
-                label: 'Administrator Password',
+                label: 'Administrator password',
                 type: 'password',
                 required: true,
                 span: true,
@@ -282,14 +282,14 @@ export function gcpDatabaseSchema(): ServiceSchema {
         fields: [
             {
                 name: 'instanceName',
-                label: 'Instance Name',
+                label: 'Instance name',
                 type: 'text',
                 required: true,
                 description: 'Lowercase letters, numbers, and hyphens; must start with a letter.',
             },
             {
                 name: 'databaseVersion',
-                label: 'Database Version',
+                label: 'Database version',
                 type: 'select',
                 required: false,
                 // The runtime backs instances with real Postgres containers and
@@ -309,7 +309,7 @@ export function gcpDatabaseSchema(): ServiceSchema {
             },
             {
                 name: 'tier',
-                label: 'Machine Tier',
+                label: 'Machine tier',
                 type: 'text',
                 required: false,
                 description: 'Defaults to db-f1-micro.',
@@ -403,14 +403,14 @@ export function ociDatabaseSchema(): ServiceSchema {
             },
             {
                 name: 'adminUsername',
-                label: 'Administrator Username',
+                label: 'Administrator username',
                 type: 'text',
                 required: true,
                 defaultValue: 'admin',
             },
             {
                 name: 'adminPassword',
-                label: 'Administrator Password',
+                label: 'Administrator password',
                 type: 'password',
                 required: true,
                 span: true,
