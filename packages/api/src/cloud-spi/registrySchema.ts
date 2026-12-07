@@ -27,6 +27,7 @@ export function awsRegistrySchema(): ServiceSchema {
         cloud: 'aws',
         service: 'registry',
         displayName: 'ECR Repositories',
+        resourceName: 'repositories',
         fields: [
             {
                 name: 'repositoryName',
@@ -112,6 +113,7 @@ export function azureRegistrySchema(): ServiceSchema {
         cloud: 'azure',
         service: 'registry',
         displayName: 'Container Registry',
+        resourceName: 'registries',
         fields: [
             {
                 name: 'name',

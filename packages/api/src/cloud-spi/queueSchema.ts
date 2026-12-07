@@ -16,6 +16,7 @@ export function azureQueueSchema(): ServiceSchema {
         cloud: 'azure',
         service: 'queue',
         displayName: 'Azure Queue Storage',
+        resourceName: 'queues',
         fields: [
             {
                 name: 'queueName',

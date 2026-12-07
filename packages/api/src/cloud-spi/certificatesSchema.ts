@@ -44,6 +44,7 @@ export function azureCertificatesSchema(): ServiceSchema {
         cloud: 'azure',
         service: 'certificates',
         displayName: 'Key Vault Certificates',
+        resourceName: 'certificates',
         fields: [
             {
                 name: 'certificateName',
@@ -161,6 +162,7 @@ export function awsCertificatesSchema(): ServiceSchema {
         cloud: 'aws',
         service: 'certificates',
         displayName: 'AWS Certificate Manager',
+        resourceName: 'certificates',
         fields: [
             {
                 name: 'source',

@@ -55,6 +55,7 @@ export function awsKmsSchema(): ServiceSchema {
         cloud: 'aws',
         service: 'kms',
         displayName: 'AWS KMS',
+        resourceName: 'keys',
         fields: [
             {
                 name: 'description',
@@ -295,6 +296,7 @@ export function azureKmsSchema(): ServiceSchema {
         cloud: 'azure',
         service: 'kms',
         displayName: 'Key Vault Keys',
+        resourceName: 'keys',
         fields: [
             {
                 name: 'keyName',

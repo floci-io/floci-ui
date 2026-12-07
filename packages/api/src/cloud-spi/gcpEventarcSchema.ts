@@ -44,6 +44,7 @@ export function gcpEventarcSchema(): ServiceSchema {
         cloud: 'gcp',
         service: 'events',
         displayName: 'Eventarc',
+        resourceName: 'triggers',
         fields: [
             {
                 name: 'name',

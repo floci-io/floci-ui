@@ -14,6 +14,7 @@ export function awsCloudWatchSchema(): ServiceSchema {
         cloud: 'aws',
         service: 'cloudwatch',
         displayName: 'CloudWatch Alarms',
+        resourceName: 'alarms',
         fields: [
             {
                 name: 'name',
@@ -119,6 +120,7 @@ export function gcpMonitoringSchema(): ServiceSchema {
         cloud: 'gcp',
         service: 'cloudwatch',
         displayName: 'Cloud Monitoring',
+        resourceName: 'metric descriptors',
         fields: [
             {
                 name: 'name',

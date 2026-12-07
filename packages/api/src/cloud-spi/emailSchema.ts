@@ -22,6 +22,7 @@ export function awsSesEmailSchema(): ServiceSchema {
         cloud: 'aws',
         service: 'email',
         displayName: 'SES Mailbox',
+        resourceName: 'emails',
         fields: [],
         actions: ['list', 'inspect'],
         capabilities: {resourceActions: emailResourceActions},

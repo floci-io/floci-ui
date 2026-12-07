@@ -19,6 +19,7 @@ export function gcpContainersSchema(): ServiceSchema {
         cloud: 'gcp',
         service: 'containers',
         displayName: 'Cloud Run',
+        resourceName: 'services',
         fields: [
             {
                 name: 'name',
@@ -85,6 +86,7 @@ export function awsContainersSchema(): ServiceSchema {
         cloud: 'aws',
         service: 'containers',
         displayName: 'ECS Clusters',
+        resourceName: 'clusters',
         fields: [
             {
                 name: 'clusterName',

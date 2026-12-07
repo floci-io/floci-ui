@@ -56,8 +56,9 @@ export function ResourceTable({
 
   if (resources.length === 0) {
     const inRegion = region ? ` in ${region}` : '';
-    const emptyTitle = `No ${schema.displayName} found${inRegion}.`;
-    const emptyDescription = `The connected runtime did not return any ${schema.displayName} resources${inRegion}.`;
+    const noun = schema.resourceName ?? 'resources';
+    const emptyTitle = `No ${noun}${inRegion} yet.`;
+    const emptyDescription = `The connected runtime returned no ${noun} for ${schema.displayName}${inRegion}.`;
     return (
       <div className="empty compact">
         <h2>{emptyTitle}</h2>

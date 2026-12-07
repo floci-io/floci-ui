@@ -16,6 +16,7 @@ export function azureNoSqlSchema(): ServiceSchema {
         cloud: 'azure',
         service: 'nosql',
         displayName: 'Azure Cosmos DB NoSQL',
+        resourceName: 'databases',
         fields: [
             {
                 name: 'databaseName',
@@ -55,6 +56,7 @@ export function gcpNoSqlSchema(): ServiceSchema {
         cloud: 'gcp',
         service: 'nosql',
         displayName: 'Firestore',
+        resourceName: 'collections',
         fields: [
             {
                 name: 'collectionId',

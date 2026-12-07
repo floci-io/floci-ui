@@ -2050,39 +2050,39 @@ describe("DynamicResourceView empty list", () => {
     setRegion("eu-west-3");
     renderEmpty("aws", "messaging", "Amazon SQS", { ...cloudStatus, region: "us-east-1" });
 
-    expect(await screen.findByRole("heading", { name: "No Amazon SQS found in eu-west-3." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No resources in eu-west-3 yet." })).toBeInTheDocument();
     expect(
-      screen.getByText("The connected runtime did not return any Amazon SQS resources in eu-west-3."),
+      screen.getByText("The connected runtime returned no resources for Amazon SQS in eu-west-3."),
     ).toBeInTheDocument();
   });
 
   it("names no region on the console default, whatever the last status answer said", async () => {
     renderEmpty("aws", "messaging", "Amazon SQS", { ...cloudStatus, region: "eu-west-3" });
 
-    expect(await screen.findByRole("heading", { name: "No Amazon SQS found." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No resources yet." })).toBeInTheDocument();
   });
 
   it("names no region for the shared SES inbox", async () => {
     setRegion("eu-west-3");
     renderEmpty("aws", "email", "Amazon SES", { ...cloudStatus, region: "eu-west-3" }, true);
 
-    expect(await screen.findByRole("heading", { name: "No Amazon SES found." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No resources yet." })).toBeInTheDocument();
   });
 
   it("names no region for a global AWS service", async () => {
     setRegion("eu-west-3");
     renderEmpty("aws", "storage", "Amazon S3", { ...cloudStatus, region: "eu-west-3" }, true);
 
-    expect(await screen.findByRole("heading", { name: "No Amazon S3 found." })).toBeInTheDocument();
-    expect(screen.getByText("The connected runtime did not return any Amazon S3 resources.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No resources yet." })).toBeInTheDocument();
+    expect(screen.getByText("The connected runtime returned no resources for Amazon S3.")).toBeInTheDocument();
   });
 
   it("names no region for Azure", async () => {
     setRegion("eu-west-3");
     renderEmpty("azure", "messaging", "Service Bus", { ...cloudStatus, cloud: "azure" });
 
-    expect(await screen.findByRole("heading", { name: "No Service Bus found." })).toBeInTheDocument();
-    expect(screen.getByText("The connected runtime did not return any Service Bus resources.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No resources yet." })).toBeInTheDocument();
+    expect(screen.getByText("The connected runtime returned no resources for Service Bus.")).toBeInTheDocument();
   });
 });
 
@@ -2724,7 +2724,7 @@ describe("DynamicResourceView bulk delete", () => {
     vi.mocked(listCloudResources).mockResolvedValue([]);
     renderTopics();
 
-    await screen.findByRole("heading", { name: /No Amazon SNS found/ });
+    await screen.findByRole("heading", { name: /No resources yet/ });
     expect(screen.queryByRole("button", { name: /Delete/ })).not.toBeInTheDocument();
   });
 
@@ -2759,7 +2759,7 @@ describe("DynamicResourceView bulk delete", () => {
     vi.mocked(listCloudResources).mockResolvedValue([]);
     renderTopics();
 
-    await screen.findByRole("heading", { name: /No Amazon SNS found/ });
+    await screen.findByRole("heading", { name: /No resources yet/ });
     const primary = document.querySelectorAll(".resource-table-tools .button.primary");
     expect(primary).toHaveLength(1);
     expect(primary[0]).toHaveTextContent(/Create/);

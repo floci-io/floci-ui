@@ -22,6 +22,7 @@ export function awsLoadBalancingSchema(): ServiceSchema {
         cloud: 'aws',
         service: 'loadbalancing',
         displayName: 'AWS Elastic Load Balancing',
+        resourceName: 'load balancers',
         fields: [
             {
                 name: 'name',

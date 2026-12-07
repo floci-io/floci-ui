@@ -32,6 +32,7 @@ export function awsDsqlSchema(): ServiceSchema {
         cloud: 'aws',
         service: 'dsql',
         displayName: 'Aurora DSQL',
+        resourceName: 'clusters',
         fields: [
             {
                 name: 'deletionProtectionEnabled',

@@ -292,6 +292,7 @@ export function azureIdentitySchema(): ServiceSchema {
         cloud: 'azure',
         service: 'identity',
         displayName: 'Managed Identity',
+        resourceName: 'identities',
         fields: [
             {
                 name: 'name',

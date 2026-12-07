@@ -21,6 +21,7 @@ export function awsCdnSchema(): ServiceSchema {
         cloud: 'aws',
         service: 'cdn',
         displayName: 'CloudFront Distributions',
+        resourceName: 'distributions',
         fields: [
             {
                 name: 'originDomainName',

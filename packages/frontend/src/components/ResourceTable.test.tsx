@@ -107,18 +107,27 @@ describe("ResourceTable selection", () => {
 });
 
 describe("ResourceTable empty state", () => {
-  it("names the region it was given", () => {
-    render(<ResourceTable schema={schema} resources={[]} onSelect={vi.fn()} onDelete={vi.fn()} region="eu-west-3" />);
+  const named = { ...schema, resourceName: "buckets" };
 
-    expect(screen.getByRole("heading", { name: "No Buckets found in eu-west-3." })).toBeInTheDocument();
-    expect(screen.getByText("The connected runtime did not return any Buckets resources in eu-west-3.")).toBeInTheDocument();
+  it("names the resource and the region it was given", () => {
+    render(<ResourceTable schema={named} resources={[]} onSelect={vi.fn()} onDelete={vi.fn()} region="eu-west-3" />);
+
+    expect(screen.getByRole("heading", { name: "No buckets in eu-west-3 yet." })).toBeInTheDocument();
+    expect(screen.getByText("The connected runtime returned no buckets for Buckets in eu-west-3.")).toBeInTheDocument();
   });
 
   it("names no region without one", () => {
+    render(<ResourceTable schema={named} resources={[]} onSelect={vi.fn()} onDelete={vi.fn()} />);
+
+    expect(screen.getByRole("heading", { name: "No buckets yet." })).toBeInTheDocument();
+    expect(screen.getByText("The connected runtime returned no buckets for Buckets.")).toBeInTheDocument();
+  });
+
+  it("falls back to resources and keeps the service name when the list mixes kinds", () => {
     render(<ResourceTable schema={schema} resources={[]} onSelect={vi.fn()} onDelete={vi.fn()} />);
 
-    expect(screen.getByRole("heading", { name: "No Buckets found." })).toBeInTheDocument();
-    expect(screen.getByText("The connected runtime did not return any Buckets resources.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "No resources yet." })).toBeInTheDocument();
+    expect(screen.getByText("The connected runtime returned no resources for Buckets.")).toBeInTheDocument();
   });
 });
 

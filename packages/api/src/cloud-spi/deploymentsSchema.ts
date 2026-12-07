@@ -20,6 +20,7 @@ export function azureDeploymentsSchema(): ServiceSchema {
         cloud: 'azure',
         service: 'iac',
         displayName: 'ARM Deployments',
+        resourceName: 'deployments',
         fields: [],
         actions: ['list', 'inspect'],
         capabilities: {

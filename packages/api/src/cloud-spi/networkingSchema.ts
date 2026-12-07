@@ -46,6 +46,7 @@ export function azureNetworkingSchema(): ServiceSchema {
         cloud: 'azure',
         service: 'networking',
         displayName: 'Azure Virtual Networks',
+        resourceName: 'VNets',
         fields: [
             {
                 name: 'name',

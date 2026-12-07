@@ -26,6 +26,7 @@ export function gcpSchedulerSchema(): ServiceSchema {
         cloud: 'gcp',
         service: 'scheduler',
         displayName: 'Cloud Scheduler',
+        resourceName: 'jobs',
         fields: [
             {
                 name: 'jobName',
@@ -95,6 +96,7 @@ export function awsSchedulerSchema(): ServiceSchema {
         cloud: 'aws',
         service: 'scheduler',
         displayName: 'EventBridge Scheduler',
+        resourceName: 'schedules',
         fields: [
             {
                 name: 'name',

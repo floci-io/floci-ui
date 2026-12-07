@@ -32,6 +32,7 @@ export function awsOpenSearchSchema(): ServiceSchema {
         cloud: 'aws',
         service: 'search',
         displayName: 'AWS OpenSearch Service',
+        resourceName: 'domains',
         fields: [
             {
                 name: 'name',

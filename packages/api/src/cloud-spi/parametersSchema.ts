@@ -25,6 +25,7 @@ export function awsParametersSchema(): ServiceSchema {
         cloud: 'aws',
         service: 'parameters',
         displayName: 'SSM Parameter Store',
+        resourceName: 'parameters',
         fields: [
             {
                 name: 'name',

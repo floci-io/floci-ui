@@ -12,6 +12,7 @@ export function azureEventHubsSchema(): ServiceSchema {
         cloud: 'azure',
         service: 'streams',
         displayName: 'Event Hubs',
+        resourceName: 'namespaces',
         fields: [
             {
                 name: 'namespaceName',

@@ -22,6 +22,7 @@ export function awsDynamoDbSchema(): ServiceSchema {
         cloud: 'aws',
         service: 'nosql',
         displayName: 'DynamoDB',
+        resourceName: 'tables',
         fields: [
             {
                 name: 'tableName',

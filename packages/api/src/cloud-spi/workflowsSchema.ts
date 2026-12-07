@@ -26,6 +26,7 @@ export function awsWorkflowsSchema(): ServiceSchema {
         cloud: 'aws',
         service: 'workflows',
         displayName: 'AWS Step Functions',
+        resourceName: 'state machines',
         fields: [
             {
                 name: 'name',

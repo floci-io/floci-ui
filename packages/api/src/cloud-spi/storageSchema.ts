@@ -42,6 +42,7 @@ export function awsStorageSchema(): ServiceSchema {
         cloud: 'aws',
         service: 'storage',
         displayName: 'S3 Storage',
+        resourceName: 'buckets',
         fields: [
             {
                 name: 'bucketName',
@@ -76,6 +77,7 @@ export function azureStorageSchema(): ServiceSchema {
         cloud: 'azure',
         service: 'storage',
         displayName: 'Azure Blob Storage',
+        resourceName: 'containers',
         fields: [
             {
                 name: 'containerName',
@@ -106,6 +108,7 @@ export function gcpStorageSchema(): ServiceSchema {
         cloud: 'gcp',
         service: 'storage',
         displayName: 'Google Cloud Storage',
+        resourceName: 'buckets',
         fields: [
             {
                 name: 'bucketName',
@@ -136,6 +139,7 @@ export function ociStorageSchema(): ServiceSchema {
         cloud: 'oci',
         service: 'storage',
         displayName: 'OCI Object Storage',
+        resourceName: 'buckets',
         fields: [
             {
                 name: 'bucketName',

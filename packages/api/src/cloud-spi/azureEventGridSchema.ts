@@ -34,6 +34,7 @@ export function azureEventGridSchema(): ServiceSchema {
         cloud: 'azure',
         service: 'events',
         displayName: 'Azure Event Grid',
+        resourceName: 'topics',
         fields: [
             {
                 name: 'name',
