@@ -20,6 +20,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Databases | NoSQL (AWS: DynamoDB, Azure: Cosmos DB NoSQL, GCP: Firestore) | ✅ | ✅ | ✅ | – |
 | Databases | Search (AWS: OpenSearch) | ✅ | – | – | – |
 | Databases | Analytics (AWS: Athena, GCP: BigQuery) | ✅ | – | ✅ | – |
+| Databases | Data Catalog (AWS: Glue) | ✅ | – | – | – |
 | Networking | Networking | 👁 | ✅ | ✅ | – |
 | Networking | Load Balancing (AWS: ELB) | ✅ | – | – | – |
 | Networking | CDN (AWS: CloudFront) | ✅ | – | – | – |

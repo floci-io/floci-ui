@@ -132,6 +132,7 @@ const NOT_FOUND_NAMES = new Set([
     'NoSuchHostedZone',
     'NoSuchHealthCheck',
     'NoSuchResourceException',
+    'EntityNotFoundException',
     'InvalidInstanceID.NotFound',
     'InvalidVpcID.NotFound',
     'InvalidSubnetID.NotFound',

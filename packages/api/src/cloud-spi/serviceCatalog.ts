@@ -181,6 +181,13 @@ export const SERVICE_CATALOG = {
         docsSlugByCloud: {aws: 'athena', gcp: 'bigquery'},
         iconKey: 'analytics', group: 'Databases', order: 30,
     },
+    datacatalog: {
+        displayName: 'Data Catalog',
+        displayNameByCloud: {aws: 'Glue'},
+        description: 'Browse catalog databases and the tables inside them.',
+        docsSlugByCloud: {aws: 'glue'},
+        iconKey: 'analytics', group: 'Databases', order: 35,
+    },
     networking: {
         displayName: 'Networking',
         description: 'Connect and isolate cloud resources in virtual networks.',
