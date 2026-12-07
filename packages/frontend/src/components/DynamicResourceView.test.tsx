@@ -96,6 +96,29 @@ describe("DynamicResourceView", () => {
     vi.mocked(getCloudResource).mockResolvedValue(detail);
   });
 
+  it("names the service in the inspector the way the nav does", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const user = userEvent.setup();
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <DynamicResourceView
+          cloud="aws"
+          service="cognito"
+          serviceAvailability="available"
+          serviceDisplayName="Cognito"
+          cloudStatus={cloudStatus}
+          onOpenInfo={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+
+    await user.click(await screen.findByText("pool-a"));
+    const label = await screen.findByText("Service", { selector: ".metric-label" });
+    expect(label.nextElementSibling).toHaveTextContent(/^Cognito$/);
+    expect(screen.queryByText(schema.displayName, { selector: ".metric-value" })).not.toBeInTheDocument();
+  });
+
   it("keys the list by region next to the account, keeping each region's copy, and drops the inspected details", async () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
