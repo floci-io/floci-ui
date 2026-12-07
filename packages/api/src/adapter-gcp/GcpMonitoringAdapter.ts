@@ -1,3 +1,4 @@
+import {GcpMonitoringConfiguration, MONITORING_COLLECTIONS} from './GcpMonitoringConfiguration'
 import {RuntimeError, ValidationError} from '../cloud-spi/errors'
 import {
     GCP_MONITORING_METRIC_KINDS,
@@ -78,13 +79,17 @@ export class GcpMonitoringAdapter implements CloudServiceAdapter {
     readonly cloud = 'gcp' as const
     readonly service = 'cloudwatch' as const
 
-    constructor(private readonly client: GcpRuntimeClient = gcp) {}
+    private readonly configurations: GcpMonitoringConfiguration
+    constructor(private readonly client: GcpRuntimeClient = gcp) { this.configurations = new GcpMonitoringConfiguration(client) }
 
     schema(): ServiceSchema {
         return gcpMonitoringSchema()
     }
 
     async list(query: ResourceQuery = {}): Promise<CloudResource[]> {
+        const kind = query.filters?.kind
+        if (kind && kind !== 'metricDescriptors' && !MONITORING_COLLECTIONS.includes(kind as never)) throw new ValidationError('Invalid Monitoring resource type')
+        if (kind && kind !== 'metricDescriptors') return filterConfigurationSearch(await this.configurations.list(kind as typeof MONITORING_COLLECTIONS[number]), query.search)
         const descriptors: MetricDescriptor[] = []
         let token: string | undefined
         for (let hop = 0; ; hop += 1) {
@@ -97,10 +102,13 @@ export class GcpMonitoringAdapter implements CloudServiceAdapter {
             token = page?.nextPageToken || undefined
             if (!token) break
         }
-        return filterBySearch(descriptors.map(toResource), query.search)
+        const resources = filterBySearch(descriptors.map(toResource), query.search)
+        if (!kind) for (const collection of MONITORING_COLLECTIONS) resources.push(...filterConfigurationSearch(await this.configurations.list(collection), query.search))
+        return resources
     }
 
     async get(id: string): Promise<CloudResource | null> {
+        if (this.configurations.owns(id)) return this.configurations.get(id)
         const type = metricTypeOf(id, ANY_TYPE_PATTERN)
         const descriptor = await this.client.json<MetricDescriptor>(this.descriptorPath(type), {method: 'GET'}, {emptyOnNotFound: true})
         if (!descriptor) return null
@@ -109,6 +117,7 @@ export class GcpMonitoringAdapter implements CloudServiceAdapter {
     }
 
     async create(input: CreateResourceInput): Promise<CloudResource> {
+        if (input.values.kind && input.values.kind !== 'metricDescriptors') return this.configurations.create(input)
         const type = metricTypeOf(input.values.name, TYPE_PATTERN)
         const metricKind = oneOf(input.values.metricKind, GCP_MONITORING_METRIC_KINDS, 'metricKind')
         const valueType = oneOf(input.values.valueType, GCP_MONITORING_VALUE_TYPES, 'valueType')
@@ -133,6 +142,7 @@ export class GcpMonitoringAdapter implements CloudServiceAdapter {
     }
 
     async delete(id: string): Promise<void> {
+        if (this.configurations.owns(id)) return this.configurations.delete(id)
         await this.client.fetch(this.descriptorPath(metricTypeOf(id, ANY_TYPE_PATTERN)), {method: 'DELETE'})
     }
 
@@ -254,4 +264,9 @@ function filterBySearch(resources: CloudResource[], search?: string): CloudResou
     const normalized = search?.trim().toLowerCase()
     if (!normalized) return resources
     return resources.filter((resource) => resource.id.toLowerCase().includes(normalized))
+}
+
+function filterConfigurationSearch(resources: CloudResource[], search?: string): CloudResource[] {
+    const text = search?.trim().toLowerCase()
+    return resources.filter(resource => !text || resource.name.toLowerCase().includes(text) || resource.id.toLowerCase().includes(text))
 }

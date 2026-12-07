@@ -1,0 +1,61 @@
+import {afterEach, describe, expect, test} from 'bun:test'
+import {GcpMonitoringAdapter} from './GcpMonitoringAdapter'
+import {GcpRestRuntimeClient} from '../gcp'
+import {ValidationError} from '../cloud-spi/errors'
+const originalFetch = globalThis.fetch
+afterEach(() => { globalThis.fetch = originalFetch })
+function setup(reply: (path: string, init: RequestInit) => Response) {
+    const calls: {path: string; init: RequestInit}[] = []
+    globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+        const path = String(url).replace('http://runtime', '')
+        calls.push({path, init}); return reply(path, init)
+    }) as typeof fetch
+    return {adapter: new GcpMonitoringAdapter(new GcpRestRuntimeClient('http://runtime', 'project', 'region')), calls}
+}
+describe('Monitoring configurations', () => {
+    for (const kind of ['alertPolicies', 'notificationChannels', 'uptimeCheckConfigs']) {
+        test(`lists, inspects, creates and deletes ${kind}`, async () => {
+            const name = `projects/project/${kind}/id`
+            const body = {name, displayName: 'test', conditions: [{displayName: 'condition'}], notificationChannels: ['channel'], monitoredResource: {type: 'uptime_url'}, period: '60s'}
+            const {adapter, calls} = setup((path, init) => Response.json(path.includes(`/${kind}?`) ? {[kind]: [body]} : init.method === 'DELETE' ? {} : body))
+            expect(await adapter.list({filters: {kind}})).toHaveLength(1)
+            expect(await adapter.list({filters: {kind}, search: 'absent'})).toHaveLength(0)
+            expect((await adapter.get(name))?.metadata.period).toBe('60s')
+            expect((await adapter.create({values: {kind, configuration: JSON.stringify(body)}})).id).toBe(name)
+            expect(JSON.parse(String(calls.at(-1)?.init.body))).toEqual(body)
+            await adapter.delete(name)
+            expect(calls.at(-1)?.init.method).toBe('DELETE')
+        })
+        test(`empty ${kind} is an empty list`, async () => {
+            const {adapter} = setup(() => Response.json({}))
+            expect(await adapter.list({filters: {kind}})).toEqual([])
+        })
+    }
+    test('all resource kinds coexist with metric descriptors', async () => {
+        const {adapter} = setup(path => Response.json(path.includes('metricDescriptors') ? {metricDescriptors: [{type: 'custom.googleapis.com/test'}]} : path.includes('alertPolicies') ? {alertPolicies: [{name: 'projects/project/alertPolicies/1', displayName: 'policy'}]} : {}))
+        expect((await adapter.list()).map(row => row.type)).toEqual(['metric-descriptor', 'alert-policy'])
+    })
+    test('pages configurations and rejects endless cursors', async () => {
+        let requests = 0
+        const {adapter} = setup(() => { requests++; return Response.json({nextPageToken: 'loop'}) })
+        await expect(adapter.list({filters: {kind: 'alertPolicies'}})).rejects.toThrow('pagination')
+        expect(requests).toBe(100)
+    })
+    test('keeps notification credentials out of resources', async () => {
+        const {adapter} = setup(() => Response.json({name: 'projects/project/notificationChannels/1', labels: {auth_token: 'secret'}, sensitiveLabels: {authToken: 'secret'}}))
+        const resource = await adapter.get('projects/project/notificationChannels/1')
+        expect(JSON.stringify(resource)).not.toContain('secret')
+        expect(resource?.metadata.labels).toEqual(['auth_token'])
+    })
+    test('rejects malformed JSON and foreign project ids', async () => {
+        const {adapter, calls} = setup(() => Response.json({}))
+        await expect(adapter.create({values: {kind: 'alertPolicies', configuration: '{'}})).rejects.toBeInstanceOf(ValidationError)
+        await expect(adapter.get('projects/other/alertPolicies/1')).rejects.toBeInstanceOf(ValidationError)
+        expect(calls).toHaveLength(0)
+    })
+    test('runtime validation errors survive and missing resources are null', async () => {
+        const {adapter} = setup((_path, init) => Response.json({error: {message: 'Invalid conditions'}}, {status: init.method === 'POST' ? 400 : 404}))
+        await expect(adapter.create({values: {kind: 'alertPolicies', configuration: '{}'}})).rejects.toThrow('Invalid conditions')
+        expect(await adapter.get('projects/project/alertPolicies/missing')).toBeNull()
+    })
+})

@@ -66,6 +66,8 @@ Azure Queue Storage messages: send (Put Message), receive (Get Messages), delete
 
 GCP Pub/Sub messages: publish, pull and acknowledge are verified with adapter tests and against Floci-GCP. A topic holds no messages of its own, so a receive pulls from the topic's existing subscriptions and refuses when it has none; an acknowledge goes to the subscription the message came from.
 
+GCP Cloud Monitoring now lists metric descriptors, alert policies, notification channels and uptime checks. Configuration create, inspect and delete were verified against Floci-GCP 0.14.0, including runtime validation errors. The metric descriptor and time-series paths retain their existing behavior. Notification channel label values and sensitive labels are withheld from inspector metadata.
+
 Known runtime gaps (the adapter is ready, the emulator is not):
 
 - RDS `CreateDBSnapshot`: Floci answers 501; listing works.
