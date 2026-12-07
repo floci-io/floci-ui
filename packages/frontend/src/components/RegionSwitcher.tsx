@@ -32,10 +32,14 @@ export function RegionSwitcher() {
     const defaultRegion = knownDefault ?? (selected === null && !status.isFetching ? served : null)
     const current = selected ?? defaultRegion
     const typeahead = useRef({text: '', at: 0})
+    // A button activates on the Space keyup, and Firefox has done so even when the
+    // keydown was cancelled, so a space that continued a search cancels its keyup too.
+    const spaceInSearch = useRef(false)
     const {open, toggle, close, containerRef, triggerRef, listboxRef, onListKeyDown, optionProps} = useListboxPopover({
         initialKey: () => selected ?? DEFAULT_KEY,
         onOpen: () => {
             typeahead.current = {text: '', at: 0}
+            spaceInSearch.current = false
         },
         onOtherKey: typeToFind,
     })
@@ -50,7 +54,10 @@ export function RegionSwitcher() {
         const now = Date.now()
         const searching = typeahead.current.text !== '' && now - typeahead.current.at < 700
         if (event.key === ' ' && !searching) return null
-        if (/\s/.test(event.key)) event.preventDefault()
+        if (/\s/.test(event.key)) {
+            event.preventDefault()
+            spaceInSearch.current = event.key === ' '
+        }
         const text = (searching ? typeahead.current.text : '') + event.key.toLowerCase()
         typeahead.current = {text, at: now}
         const ordered = [...options.slice(index + (text.length === 1 ? 1 : 0)), ...options.slice(0, index)]
@@ -60,6 +67,12 @@ export function RegionSwitcher() {
             return key.startsWith(text) || name.startsWith(text)
         })
         return match ? options.indexOf(match) : null
+    }
+
+    function onListKeyUp(event: ReactKeyboardEvent<HTMLDivElement>) {
+        if (event.key !== ' ' || !spaceInSearch.current) return
+        spaceInSearch.current = false
+        event.preventDefault()
     }
 
     function applyRegion(region: string | null) {
@@ -121,6 +134,7 @@ export function RegionSwitcher() {
                         aria-label="Regions"
                         ref={listboxRef}
                         onKeyDown={onListKeyDown}
+                        onKeyUp={onListKeyUp}
                     >
                         <button
                             type="button"
