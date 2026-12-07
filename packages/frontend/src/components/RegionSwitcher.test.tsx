@@ -1,5 +1,5 @@
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
-import {render, screen} from '@testing-library/react'
+import {fireEvent, render, screen} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {AWS_REGIONS, getRegion, setRegion} from '@/lib/regionStore'
@@ -135,6 +135,35 @@ describe('RegionSwitcher', () => {
         expect(screen.getByRole('listbox', {name: 'Regions'})).toBeInTheDocument()
         expect(getRegion()).toBeNull()
         expect(document.activeElement?.getAttribute('data-key')).toMatch(/^us-west-/)
+    })
+
+    it('cancels the Space keyup that continued a search, and only that one', async () => {
+        const user = userEvent.setup()
+        renderSwitcher()
+        await openSwitcher(user)
+        await user.keyboard('us')
+        const option = document.activeElement as HTMLElement
+
+        fireEvent.keyDown(option, {key: ' '})
+        expect(fireEvent.keyUp(option, {key: ' '})).toBe(false)
+        expect(getRegion()).toBeNull()
+
+        await new Promise((resolve) => setTimeout(resolve, 750))
+        fireEvent.keyDown(option, {key: ' '})
+        expect(fireEvent.keyUp(option, {key: ' '})).toBe(true)
+    })
+
+    it('lets a lone Space select even when an earlier search space never saw its keyup', async () => {
+        const user = userEvent.setup()
+        renderSwitcher()
+        await openSwitcher(user)
+        await user.keyboard('us')
+        const option = document.activeElement as HTMLElement
+        fireEvent.keyDown(option, {key: ' '})
+
+        await new Promise((resolve) => setTimeout(resolve, 750))
+        fireEvent.keyDown(option, {key: ' '})
+        expect(fireEvent.keyUp(option, {key: ' '})).toBe(true)
     })
 
     it('finds the console default by the label it shows', async () => {
