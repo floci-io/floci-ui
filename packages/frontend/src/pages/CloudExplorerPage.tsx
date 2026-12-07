@@ -90,6 +90,7 @@ export function CloudExplorerPage() {
                     service={service}
                     serviceAvailability={selectedService?.availability}
                     serviceReason={selectedService?.reason}
+                    serviceDisplayName={selectedService?.displayName}
                     serviceGlobal={selectedService?.global === true}
                     cloudStatus={statusQuery.data}
                     statusLoading={statusQuery.isLoading || catalogPending}

@@ -79,6 +79,8 @@ interface DynamicResourceViewProps {
   serviceAvailability?: CloudAvailability;
   /** Server-supplied explanation, shown instead of generic coming-soon copy. */
   serviceReason?: string;
+  /** The name the nav and the page heading give the service, so the inspector names it the same way. */
+  serviceDisplayName?: string;
   /** The service's resources belong to no region, so an empty list names none. */
   serviceGlobal?: boolean;
   cloudStatus?: CloudStatus;
@@ -95,6 +97,7 @@ export function DynamicResourceView({
   service,
   serviceAvailability = "coming_soon",
   serviceReason,
+  serviceDisplayName,
   serviceGlobal = false,
   cloudStatus,
   statusLoading = false,
@@ -1157,7 +1160,7 @@ export function DynamicResourceView({
             object={selectedObject}
             cloud={cloud}
             runtimeReachable={canUseRuntime}
-            serviceName={schema.displayName}
+            serviceName={serviceDisplayName ?? schema.displayName}
             canEditTags={canEditTags}
             inspectNotice={inspectNotice}
           />
