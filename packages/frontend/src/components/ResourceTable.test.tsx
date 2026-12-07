@@ -123,6 +123,13 @@ describe("ResourceTable empty state", () => {
     expect(screen.getByText("The connected runtime returned no buckets for Buckets.")).toBeInTheDocument();
   });
 
+  it("says nothing matched, not that nothing exists, when a search or filter narrowed the list", () => {
+    render(<ResourceTable schema={named} resources={[]} onSelect={vi.fn()} onDelete={vi.fn()} region="eu-west-3" filtered />);
+
+    expect(screen.getByRole("heading", { name: "No matching buckets in eu-west-3." })).toBeInTheDocument();
+    expect(screen.getByText("Nothing in Buckets in eu-west-3 matches the current search or filters.")).toBeInTheDocument();
+  });
+
   it("falls back to resources and keeps the service name when the list mixes kinds", () => {
     render(<ResourceTable schema={schema} resources={[]} onSelect={vi.fn()} onDelete={vi.fn()} />);
 

@@ -2077,6 +2077,17 @@ describe("DynamicResourceView empty list", () => {
     expect(screen.getByText("The connected runtime returned no resources for Amazon S3.")).toBeInTheDocument();
   });
 
+  it("says nothing matched when a search narrowed the list to nothing", async () => {
+    const user = userEvent.setup();
+    renderEmpty("azure", "messaging", "Service Bus", { ...cloudStatus, cloud: "azure" });
+    await screen.findByRole("heading", { name: "No resources yet." });
+
+    await user.type(screen.getByRole("textbox", { name: "Filter resources" }), "zzz");
+
+    expect(await screen.findByRole("heading", { name: "No matching resources." })).toBeInTheDocument();
+    expect(screen.getByText("Nothing in Service Bus matches the current search or filters.")).toBeInTheDocument();
+  });
+
   it("names no region for Azure", async () => {
     setRegion("eu-west-3");
     renderEmpty("azure", "messaging", "Service Bus", { ...cloudStatus, cloud: "azure" });

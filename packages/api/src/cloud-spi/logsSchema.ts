@@ -67,6 +67,7 @@ export function gcpLogsSchema(): ServiceSchema {
         cloud: 'gcp',
         service: 'logs',
         displayName: 'Cloud Logging',
+        resourceName: 'logs',
         fields: [],
         actions: ['list', 'inspect'],
         capabilities: {
