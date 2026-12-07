@@ -28,6 +28,8 @@ export interface CollectionPage<T> {
 export interface PageQuery {
     cursor?: string
     limit?: number
+    /** Aborts when the caller stops waiting, so a page that takes several runtime calls stops early. */
+    signal?: AbortSignal
 }
 
 /** The middle level: a log stream, a Cosmos container, a BigQuery table. */
