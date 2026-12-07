@@ -153,6 +153,19 @@ describe('RegionSwitcher', () => {
         expect(fireEvent.keyUp(option, {key: ' '})).toBe(true)
     })
 
+    it('lets a lone Space select even when an earlier search space never saw its keyup', async () => {
+        const user = userEvent.setup()
+        renderSwitcher()
+        await openSwitcher(user)
+        await user.keyboard('us')
+        const option = document.activeElement as HTMLElement
+        fireEvent.keyDown(option, {key: ' '})
+
+        await new Promise((resolve) => setTimeout(resolve, 750))
+        fireEvent.keyDown(option, {key: ' '})
+        expect(fireEvent.keyUp(option, {key: ' '})).toBe(true)
+    })
+
     it('finds the console default by the label it shows', async () => {
         const user = userEvent.setup()
         renderSwitcher()

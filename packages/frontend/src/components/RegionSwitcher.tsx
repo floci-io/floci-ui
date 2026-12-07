@@ -50,6 +50,7 @@ export function RegionSwitcher() {
     // Typing jumps to the next region whose code or name starts with what was typed.
     // A space continues a search in progress ("US West"); on its own it selects.
     function typeToFind(event: ReactKeyboardEvent<HTMLDivElement>, options: HTMLElement[], index: number): number | null {
+        spaceInSearch.current = false
         if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return null
         const now = Date.now()
         const searching = typeahead.current.text !== '' && now - typeahead.current.at < 700
