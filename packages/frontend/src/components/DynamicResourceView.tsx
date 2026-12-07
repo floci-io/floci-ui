@@ -1167,6 +1167,7 @@ export function DynamicResourceView({
             runtimeReachable={canUseRuntime}
             serviceName={serviceDisplayName ?? schema.displayName}
             canEditTags={canEditTags}
+            canUpdateResource={capabilityEnabled(capabilityFor(normalizeCapabilities(resourceCapabilityInputs), "update"))}
             inspectNotice={inspectNotice}
           />
         )}

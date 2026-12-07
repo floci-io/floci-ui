@@ -18,6 +18,7 @@ import type {
     CloudServiceAdapter,
     CreateResourceInput,
     ResourceQuery,
+    UpdateResourceInput,
     ServiceSchema,
 } from '../cloud-spi/types'
 
@@ -139,6 +140,17 @@ export class GcpIdentityAdapter implements CloudServiceAdapter {
             if (kind === 'roles' && error instanceof ValidationError && !(await this.get(id))) return
             throw error
         }
+    }
+
+    async update(id: string, input: UpdateResourceInput): Promise<CloudResource> {
+        if (kindOf(id) !== 'serviceAccounts') throw new ValidationError('Only service accounts can be enabled or disabled')
+        if (typeof input.values.disabled !== 'boolean') throw new ValidationError('disabled must be a boolean')
+        await this.client.fetch(`${this.itemPath('serviceAccounts', id)}:${input.values.disabled ? 'disable' : 'enable'}`, {
+            method: 'POST', headers: JSON_HEADERS, body: '{}',
+        })
+        const resource = await this.get(id)
+        if (!resource) throw new RuntimeError('The updated service account could not be read')
+        return resource
     }
 
     private async createAccount(values: Record<string, unknown>): Promise<CloudResource> {
