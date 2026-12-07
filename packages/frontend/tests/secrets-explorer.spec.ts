@@ -30,10 +30,10 @@ async function mockApi(page: Page) {
                 {name: 'setValue', label: 'Set value', enabled: true, status: 'available', runtimeRequired: true},
             ]},
         }
-        else if (path.endsWith(`/resources/${secret.id}/value`) && request.method() === 'GET') {
+        else if (path.endsWith(`/resources/${secret.metadata.arn}/value`) && request.method() === 'GET') {
             requests.reveals += 1
             json = {versionId: 'v-1', secretString: current, createdAt: null}
-        } else if (path.endsWith(`/resources/${secret.id}/value`) && request.method() === 'PUT') {
+        } else if (path.endsWith(`/resources/${secret.metadata.arn}/value`) && request.method() === 'PUT') {
             current = (request.postDataJSON() as {value: string}).value
             requests.stored.push(current)
             json = {versionId: 'v-2'}

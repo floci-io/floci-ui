@@ -44,9 +44,15 @@ export function SecretValuePanel({cloud, resource, runtimeReachable, canSet, onC
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
   const request = useRef<AbortController | null>(null);
-  const secretId = resource?.id;
+  // Bumped whenever the value is dropped, so a save that lands afterwards cannot bring it back.
+  const epoch = useRef(0);
+  // The ARN when there is one: it cannot collide with a secret recreated under the same
+  // name, and it never travels as a bare "." or ".." path segment.
+  const arn = resource?.metadata?.arn;
+  const secretId = typeof arn === "string" && arn ? arn : resource?.id;
 
   function forget() {
+    epoch.current += 1;
     request.current?.abort();
     request.current = null;
     setValue(null);
@@ -157,14 +163,20 @@ export function SecretValuePanel({cloud, resource, runtimeReachable, canSet, onC
       return;
     }
     setSaving(true);
+    const started = epoch.current;
     try {
       const stored = await setSecretValue(cloud, secretId, secretString);
+      if (epoch.current !== started) {
+        onChanged();
+        return;
+      }
       setValue({versionId: stored.versionId, secretString, createdAt: null});
+      setLoadError(null);
       setViewMode(parseKeyValueEntries(secretString) ? "key-value" : "raw");
       cancelEditing();
       onChanged();
     } catch (error) {
-      setEditorError(`Could not save the new value: ${errorMessage(error)}`);
+      if (epoch.current === started) setEditorError(`Could not save the new value: ${errorMessage(error)}`);
     } finally {
       setSaving(false);
     }
@@ -209,6 +221,13 @@ export function SecretValuePanel({cloud, resource, runtimeReachable, canSet, onC
               Reveal secret value
             </button>
             {loadError && <p role="alert" style={{color: "var(--status-error)", fontSize: 13, margin: 0}}>Could not load the value: {loadError}</p>}
+            {loadError && canSet && (
+              // A secret created without a value has no version to reveal; storing one is the way forward.
+              <button type="button" className="button" onClick={startEditing} disabled={!runtimeReachable} style={{alignSelf: "flex-start"}}>
+                <Save size={13} />
+                Set a value
+              </button>
+            )}
           </>
         ) : editing ? (
           <>
@@ -274,7 +293,7 @@ export function SecretValuePanel({cloud, resource, runtimeReachable, canSet, onC
                 {saving ? <Loader2 size={13} className="spin" /> : <Save size={13} />}
                 Save new version
               </button>
-              <button type="button" className="button" onClick={cancelEditing}>Cancel</button>
+              <button type="button" className="button" onClick={cancelEditing} disabled={saving}>Cancel</button>
             </div>
           </>
         ) : (

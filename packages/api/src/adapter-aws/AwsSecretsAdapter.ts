@@ -163,7 +163,11 @@ function optionalSecretValue(value: unknown): string | undefined {
 function filterBySearch(resources: CloudResource[], search?: string): CloudResource[] {
     const normalized = search?.trim().toLowerCase()
     if (!normalized) return resources
-    return resources.filter((resource) => resource.name.toLowerCase().includes(normalized))
+    return resources.filter((resource) => {
+        const description = resource.metadata?.description
+        return resource.name.toLowerCase().includes(normalized)
+            || (typeof description === 'string' && description.toLowerCase().includes(normalized))
+    })
 }
 
 function isNotFound(error: unknown): boolean {

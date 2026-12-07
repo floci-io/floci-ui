@@ -1,4 +1,4 @@
-import {render, screen} from '@testing-library/react'
+import {act, render, screen} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 import type {CloudResource} from '@/types/resource'
@@ -90,6 +90,55 @@ describe('SecretValuePanel', () => {
 
     expect(screen.getByText('A deleted secret has no value to show.')).toBeInTheDocument()
     expect(screen.queryByRole('button', {name: 'Reveal secret value'})).not.toBeInTheDocument()
+  })
+
+  it('reads and writes by ARN when the secret has one', async () => {
+    const arn = 'arn:aws:secretsmanager:us-east-1:000000000000:secret:db-password-AbCdEf'
+    vi.mocked(revealSecretValue).mockResolvedValue({versionId: 'v-1', secretString: 'hunter2', createdAt: null})
+    renderPanel({resource: {...secret, metadata: {arn}}})
+    await userEvent.click(screen.getByRole('button', {name: 'Reveal secret value'}))
+
+    expect(revealSecretValue).toHaveBeenCalledWith('aws', arn, expect.any(AbortSignal))
+  })
+
+  it('cannot leave the editor while a save is in flight, so Hide never races the write', async () => {
+    vi.mocked(revealSecretValue).mockResolvedValue({versionId: 'v-1', secretString: 'hunter2', createdAt: null})
+    let finish: (value: {versionId: string}) => void = () => {}
+    vi.mocked(setSecretValue).mockReturnValue(new Promise((resolve) => { finish = resolve }))
+    const {onChanged} = renderPanel()
+    await userEvent.click(screen.getByRole('button', {name: 'Reveal secret value'}))
+    await userEvent.click(await screen.findByRole('button', {name: 'Edit value'}))
+    await userEvent.type(screen.getByRole('textbox', {name: 'Secret value'}), '!')
+    await userEvent.click(screen.getByRole('button', {name: 'Save new version'}))
+
+    expect(screen.getByRole('button', {name: 'Cancel'})).toBeDisabled()
+    await act(async () => { finish({versionId: 'v-2'}) })
+    expect(await screen.findByText('Version: v-2')).toBeInTheDocument()
+    expect(onChanged).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers to set a value when the secret has none to reveal', async () => {
+    vi.mocked(revealSecretValue).mockRejectedValue(new Error('Resource not found'))
+    vi.mocked(setSecretValue).mockResolvedValue({versionId: 'v-1'})
+    const {onChanged} = renderPanel()
+    await userEvent.click(screen.getByRole('button', {name: 'Reveal secret value'}))
+    await userEvent.click(await screen.findByRole('button', {name: 'Set a value'}))
+    await userEvent.type(screen.getByRole('textbox', {name: 'Secret value'}), 'first')
+    await userEvent.click(screen.getByRole('button', {name: 'Save new version'}))
+
+    expect(setSecretValue).toHaveBeenCalledWith('aws', 'db-password', 'first')
+    expect(await screen.findByTestId('secret-value')).toHaveTextContent('first')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(onChanged).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers no way to set a missing value when the service cannot set values', async () => {
+    vi.mocked(revealSecretValue).mockRejectedValue(new Error('Resource not found'))
+    renderPanel({canSet: false})
+    await userEvent.click(screen.getByRole('button', {name: 'Reveal secret value'}))
+    await screen.findByRole('alert')
+
+    expect(screen.queryByRole('button', {name: 'Set a value'})).not.toBeInTheDocument()
   })
 
   it('shows a refusal instead of a value', async () => {

@@ -223,6 +223,8 @@ function isReadPost(method: string, rest: string[]): boolean {
 
 function operationFor(method: string, action: string | null, hasResourceId: boolean): string {
     if (method === 'DELETE') return action === 'inbox' ? 'Clear' : 'Delete'
+    // A secret value write stores a new version rather than editing the secret.
+    if (method === 'PUT' && action === 'value') return 'New version'
     if (method === 'PUT' || method === 'PATCH') return 'Update'
     // POST from here on.
     if (!action) return hasResourceId ? 'Update' : 'Create'

@@ -143,7 +143,8 @@ export function awsSecretsSchema(): ServiceSchema {
             {
                 name: 'secretValue',
                 label: 'Secret value',
-                type: 'password',
+                // Multi-line, so a pasted PEM or JSON value keeps its line breaks.
+                type: 'textarea',
                 required: false,
                 description: 'Optional initial value. Shown in the console only when you reveal it.',
                 span: true,

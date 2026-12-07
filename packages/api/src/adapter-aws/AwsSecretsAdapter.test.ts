@@ -103,6 +103,16 @@ describe('AwsSecretsAdapter', () => {
         await expect(adapter.list({search: 'nope'})).resolves.toHaveLength(0)
     })
 
+    test('matches the search term against the description too', async () => {
+        const {client} = stubSecrets({pages: [{SecretList: [
+            {Name: 'one', Description: 'Stripe API key'},
+            {Name: 'two', Description: 'Database password'},
+            {Name: 'three'},
+        ]}]})
+        const found = await new AwsSecretsAdapter(client).list({search: 'stripe'})
+        expect(found.map((secret) => secret.name)).toEqual(['one'])
+    })
+
     test('returns null for a missing secret', async () => {
         const {client} = stubSecrets({missing: true})
         await expect(new AwsSecretsAdapter(client).get('nope')).resolves.toBeNull()
