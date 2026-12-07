@@ -16,6 +16,7 @@ export function awsCognitoSchema(): ServiceSchema {
         cloud: 'aws',
         service: 'cognito',
         displayName: 'Amazon Cognito user pools',
+        resourceName: 'user pools',
         fields: [
             {
                 name: 'poolName',
@@ -66,6 +67,7 @@ export function gcpIdentityPlatformSchema(): ServiceSchema {
         cloud: 'gcp',
         service: 'cognito',
         displayName: 'Identity Platform',
+        resourceName: 'users',
         fields: [],
         actions: ['list', 'update', 'delete', 'inspect'],
         capabilities: {resourceActions: gcpIdentityPlatformActions},

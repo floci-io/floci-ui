@@ -5,6 +5,7 @@ export function awsSnsSchema(): ServiceSchema {
         cloud: 'aws',
         service: 'sns',
         displayName: 'Amazon SNS',
+        resourceName: 'topics',
         fields: [
             {
                 name: 'name',

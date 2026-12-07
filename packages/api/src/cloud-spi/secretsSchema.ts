@@ -41,6 +41,7 @@ export function azureSecretsSchema(): ServiceSchema {
         cloud: 'azure',
         service: 'secrets',
         displayName: 'Key Vault',
+        resourceName: 'secrets',
         fields: [
             {
                 name: 'secretName',
@@ -135,6 +136,7 @@ export function awsSecretsSchema(): ServiceSchema {
         cloud: 'aws',
         service: 'secrets',
         displayName: 'AWS Secrets Manager',
+        resourceName: 'secrets',
         fields: [
             {name: 'secretName', label: 'Secret Name', type: 'text', required: true},
             {name: 'description', label: 'Description', type: 'text', required: false},
@@ -166,6 +168,7 @@ export function gcpSecretsSchema(): ServiceSchema {
         cloud: 'gcp',
         service: 'secrets',
         displayName: 'Secret Manager',
+        resourceName: 'secrets',
         fields: [
             {
                 name: 'secretName',
@@ -213,6 +216,7 @@ export function ociSecretsSchema(): ServiceSchema {
         cloud: 'oci',
         service: 'secrets',
         displayName: 'OCI Vault Secrets',
+        resourceName: 'secrets',
         fields: [
             {
                 name: 'secretName',

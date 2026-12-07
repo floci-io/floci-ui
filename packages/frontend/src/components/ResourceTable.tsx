@@ -25,6 +25,8 @@ interface ResourceTableProps {
   canDeleteResource?: (resource: CloudResource) => boolean;
   /** The region the list was read from, named in the empty state when the list is regional. */
   region?: string;
+  /** A search or a chosen list filter narrowed the list, so an empty one says nothing matched. */
+  filtered?: boolean;
 }
 
 export function ResourceTable({
@@ -44,6 +46,7 @@ export function ResourceTable({
   isAllSelected = false,
   canDeleteResource,
   region,
+  filtered = false,
 }: ResourceTableProps) {
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const returnFocusToId = useRef<string | null>(null);
@@ -56,8 +59,11 @@ export function ResourceTable({
 
   if (resources.length === 0) {
     const inRegion = region ? ` in ${region}` : '';
-    const emptyTitle = `No ${schema.displayName} found${inRegion}.`;
-    const emptyDescription = `The connected runtime did not return any ${schema.displayName} resources${inRegion}.`;
+    const noun = schema.resourceName ?? 'resources';
+    const emptyTitle = filtered ? `No matching ${noun}${inRegion}.` : `No ${noun}${inRegion} yet.`;
+    const emptyDescription = filtered
+      ? `Nothing in ${schema.displayName}${inRegion} matches the current search or filters.`
+      : `The connected runtime returned no ${noun} for ${schema.displayName}${inRegion}.`;
     return (
       <div className="empty compact">
         <h2>{emptyTitle}</h2>

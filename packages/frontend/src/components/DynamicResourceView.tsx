@@ -1116,6 +1116,7 @@ export function DynamicResourceView({
                   cloud === "aws" && region !== null && !serviceGlobal
                     ? region
                     : undefined,
+                filtered: search.trim() !== "" || Object.values(chosenFilters).some((value) => value.trim() !== ""),
                 statusLoading,
                 serviceAvailability,
                 serviceReason,
@@ -1569,6 +1570,7 @@ function renderResourceSurface({
   deletingId,
   cloudStatus,
   listRegion,
+  filtered,
   statusLoading,
   serviceAvailability,
   serviceReason,
@@ -1592,6 +1594,7 @@ function renderResourceSurface({
   deletingId?: string;
   cloudStatus?: CloudStatus;
   listRegion?: string;
+  filtered: boolean;
   statusLoading: boolean;
   serviceAvailability: CloudAvailability;
   serviceReason?: string;
@@ -1686,6 +1689,7 @@ function renderResourceSurface({
       onToggleSelectAll={onToggleSelectAll}
       isAllSelected={isAllSelected}
       region={listRegion}
+      filtered={filtered}
     />
     </>
   );

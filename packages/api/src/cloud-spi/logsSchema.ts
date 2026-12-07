@@ -5,6 +5,7 @@ export function awsLogsSchema(): ServiceSchema {
         cloud: 'aws',
         service: 'logs',
         displayName: 'CloudWatch Logs',
+        resourceName: 'log groups',
         fields: [
             {
                 name: 'name',
@@ -66,6 +67,7 @@ export function gcpLogsSchema(): ServiceSchema {
         cloud: 'gcp',
         service: 'logs',
         displayName: 'Cloud Logging',
+        resourceName: 'logs',
         fields: [],
         actions: ['list', 'inspect'],
         capabilities: {

@@ -31,6 +31,7 @@ export function awsKinesisSchema(): ServiceSchema {
         cloud: 'aws',
         service: 'streams',
         displayName: 'Kinesis',
+        resourceName: 'streams',
         fields: [
             {
                 name: 'name',
@@ -91,6 +92,7 @@ export function ociStreamingSchema(): ServiceSchema {
         cloud: 'oci',
         service: 'streams',
         displayName: 'OCI Streaming',
+        resourceName: 'streams',
         fields: [
             {
                 name: 'name',

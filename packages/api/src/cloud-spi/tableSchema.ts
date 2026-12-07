@@ -5,6 +5,7 @@ export function azureTableSchema(): ServiceSchema {
         cloud: 'azure',
         service: 'table',
         displayName: 'Azure Table Storage',
+        resourceName: 'tables',
         fields: [{
             name: 'tableName',
             label: 'Table Name',

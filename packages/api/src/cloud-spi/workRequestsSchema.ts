@@ -21,6 +21,7 @@ export function ociWorkRequestsSchema(): ServiceSchema {
         cloud: 'oci',
         service: 'workrequests',
         displayName: 'OCI Work Requests',
+        resourceName: 'work requests',
         fields: [],
         actions: ['list', 'inspect'],
         capabilities: {

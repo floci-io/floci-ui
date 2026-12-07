@@ -122,6 +122,7 @@ export function azureComputeSchema(): ServiceSchema {
         cloud: 'azure',
         service: 'compute',
         displayName: 'Azure Virtual Machines',
+        resourceName: 'VMs',
         fields: [
             {
                 name: 'name',

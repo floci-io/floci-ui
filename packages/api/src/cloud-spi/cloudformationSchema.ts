@@ -22,6 +22,7 @@ export function awsCloudformationSchema(): ServiceSchema {
         cloud: 'aws',
         service: 'iac',
         displayName: 'CloudFormation',
+        resourceName: 'stacks',
         fields: [
             {
                 name: 'stackName',

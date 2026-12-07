@@ -85,6 +85,7 @@ export function awsMessagingSchema(): ServiceSchema {
         cloud: 'aws',
         service: 'messaging',
         displayName: 'AWS SQS',
+        resourceName: 'queues',
         fields: [
             {
                 name: 'queueName',
@@ -207,6 +208,7 @@ export function ociMessagingSchema(): ServiceSchema {
         cloud: 'oci',
         service: 'messaging',
         displayName: 'OCI Queue',
+        resourceName: 'queues',
         fields: [
             {
                 name: 'displayName',
@@ -253,6 +255,7 @@ export function gcpMessagingSchema(): ServiceSchema {
         cloud: 'gcp',
         service: 'messaging',
         displayName: 'Cloud Pub/Sub',
+        resourceName: 'topics',
         fields: [
             {
                 name: 'topicName',

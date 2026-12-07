@@ -26,6 +26,7 @@ export function awsEksSchema(): ServiceSchema {
         cloud: 'aws',
         service: 'k8s',
         displayName: 'AWS EKS',
+        resourceName: 'clusters',
         fields: [],
         actions: ['list', 'inspect'],
         capabilities: {
@@ -52,6 +53,7 @@ export function azureAksSchema(): ServiceSchema {
         cloud: 'azure',
         service: 'k8s',
         displayName: 'Azure AKS',
+        resourceName: 'clusters',
         fields: [],
         actions: ['list', 'inspect'],
         filters: eksFilters,
@@ -64,6 +66,7 @@ export function gcpGkeSchema(): ServiceSchema {
         cloud: 'gcp',
         service: 'k8s',
         displayName: 'Google GKE',
+        resourceName: 'clusters',
         fields: [
             {
                 name: 'clusterName',
@@ -126,6 +129,7 @@ export function ociOkeSchema(): ServiceSchema {
         cloud: 'oci',
         service: 'k8s',
         displayName: 'OCI Container Engine (OKE)',
+        resourceName: 'clusters',
         fields: [
             {
                 name: 'clusterName',

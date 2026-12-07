@@ -33,6 +33,7 @@ export function azureResourceGroupsSchema(): ServiceSchema {
         cloud: 'azure',
         service: 'resourcegroups',
         displayName: 'Resource Groups',
+        resourceName: 'resource groups',
         fields: [
             {
                 name: 'name',

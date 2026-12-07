@@ -167,6 +167,8 @@ export interface ServiceSchema {
     cloud: CloudProvider
     service: CloudServiceType
     displayName: string
+    /** What one list holds, plural and lower case ("buckets"), for counts and empty states. Left out when the list mixes kinds. */
+    resourceName?: string
     fields: FieldSchema[]
     actions: ActionSchema[]
     capabilities?: {

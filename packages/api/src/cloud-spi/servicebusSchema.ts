@@ -12,6 +12,7 @@ export function azureServiceBusSchema(): ServiceSchema {
         cloud: 'azure',
         service: 'messaging',
         displayName: 'Service Bus',
+        resourceName: 'namespaces',
         fields: [
             {
                 name: 'namespaceName',

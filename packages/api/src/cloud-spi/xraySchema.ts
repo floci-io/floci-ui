@@ -30,6 +30,7 @@ export function awsXraySchema(): ServiceSchema {
         cloud: 'aws',
         service: 'xray',
         displayName: 'X-Ray',
+        resourceName: 'traces',
         fields: [],
         actions: ['list', 'inspect'],
         capabilities: {resourceActions: xrayResourceActions},

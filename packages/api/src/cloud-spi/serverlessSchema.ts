@@ -67,6 +67,7 @@ export function awsServerlessSchema(): ServiceSchema {
         cloud: 'aws',
         service: 'serverless',
         displayName: 'AWS Lambda',
+        resourceName: 'functions',
         fields: [
     {
         name: 'functionName',
@@ -288,6 +289,7 @@ export function gcpServerlessSchema(): ServiceSchema {
         cloud: 'gcp',
         service: 'serverless',
         displayName: 'Cloud Functions',
+        resourceName: 'functions',
         fields: [
             {
                 name: 'functionName',

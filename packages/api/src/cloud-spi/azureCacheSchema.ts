@@ -26,6 +26,7 @@ export function azureCacheSchema(): ServiceSchema {
         cloud: 'azure',
         service: 'cache',
         displayName: 'Azure Cache for Redis',
+        resourceName: 'caches',
         fields: [
             {
                 name: 'name',

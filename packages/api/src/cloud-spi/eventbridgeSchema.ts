@@ -16,6 +16,7 @@ export function awsEventBridgeSchema(): ServiceSchema {
         cloud: 'aws',
         service: 'events',
         displayName: 'EventBridge',
+        resourceName: 'event buses',
         fields: [
             {
                 name: 'name',

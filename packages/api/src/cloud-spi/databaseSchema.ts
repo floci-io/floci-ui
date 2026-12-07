@@ -27,6 +27,7 @@ export function awsDatabaseSchema(): ServiceSchema {
         cloud: 'aws',
         service: 'database',
         displayName: 'AWS RDS',
+        resourceName: 'DB instances',
         fields: [
             {
                 name: 'dbInstanceIdentifier',
@@ -277,6 +278,7 @@ export function gcpDatabaseSchema(): ServiceSchema {
         cloud: 'gcp',
         service: 'database',
         displayName: 'Cloud SQL',
+        resourceName: 'instances',
         fields: [
             {
                 name: 'instanceName',
@@ -341,6 +343,7 @@ export function ociDatabaseSchema(): ServiceSchema {
         cloud: 'oci',
         service: 'database',
         displayName: 'OCI Database with PostgreSQL',
+        resourceName: 'DB systems',
         fields: [
             {
                 name: 'displayName',
