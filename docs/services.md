@@ -47,7 +47,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Security | Certificates (AWS: ACM, Azure: Key Vault Certificates) | ✅ | ✅ | – | – |
 | Security | Payment Cryptography | ✅ | – | – | – |
 | Security | Parameters (AWS: Parameter Store) | ✅ | – | – | – |
-| Observability | Logs (AWS: CloudWatch Logs, GCP: Cloud Logging) | ✅ | – | 👁 | – |
+| Observability | Logs (AWS: CloudWatch Logs, GCP: Cloud Logging) | ✅ | – | ✅ | – |
 | Observability | Monitoring (AWS: CloudWatch, GCP: Cloud Monitoring) | ✅ | – | ✅ | – |
 | Observability | Tracing (AWS: X-Ray) | 👁 | – | – | – |
 | Observability | Operations (OCI: Work Requests) | – | – | – | 👁 |
@@ -65,6 +65,8 @@ Azure Resource Groups list, inspect, create, and delete are verified with adapte
 Azure Queue Storage messages: send (Put Message), receive (Get Messages), delete (with the id and pop receipt) and clear (Clear Messages) are verified with adapter tests and against Floci-AZ. A receive hides the messages for one second only, so a message read in the console is back on the queue almost at once, and its pop receipt still deletes it.
 
 GCP Pub/Sub messages: publish, pull and acknowledge are verified with adapter tests and against Floci-GCP. A topic holds no messages of its own, so a receive pulls from the topic's existing subscriptions and refuses when it has none; an acknowledge goes to the subscription the message came from.
+
+GCP Cloud Logging project sinks: list, create, inspect, enable, disable and delete were verified against Floci-GCP 0.14.0. Disabling uses PATCH with updateMask=disabled, preserving the destination and filter. Log rows remain read-only, and the existing entries panel was verified with a real log entry. Log-based metrics remain out of scope.
 
 Known runtime gaps (the adapter is ready, the emulator is not):
 

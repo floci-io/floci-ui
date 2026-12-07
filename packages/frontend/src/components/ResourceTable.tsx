@@ -1,3 +1,4 @@
+import {capabilityAppliesToType, capabilityFor, normalizeCapabilities} from '@/lib/capabilities';
 import {useRef, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {Pencil, Trash2} from 'lucide-react';
@@ -51,6 +52,7 @@ export function ResourceTable({
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const returnFocusToId = useRef<string | null>(null);
   const canDelete = schema.actions.includes('delete');
+  const updateCapability = capabilityFor(normalizeCapabilities(schema.capabilities?.resourceActions ?? schema.actions), 'update');
   const canEdit = schema.actions.includes('update') && Boolean(schema.updateFields?.length) && Boolean(onEdit);
   const rowCanDelete = (resource: CloudResource) => canDelete && (canDeleteResource?.(resource) ?? true);
   const hasActions = canEdit
@@ -105,6 +107,7 @@ export function ResourceTable({
           {resources.map((resource) => {
             const explorePath = dataPath?.(resource);
             const canDeleteRow = rowCanDelete(resource);
+            const canEditRow = canEdit && !resource.unavailableActions?.update && capabilityAppliesToType(updateCapability, resource.type);
             return (
               <tr key={resource.id} className={selectedId === resource.id ? 'selected' : ''}>
                 {isDeleteMulti && (
@@ -158,7 +161,7 @@ export function ResourceTable({
                           Explore data
                         </Link>
                       )}
-                      {canEdit && (
+                      {canEditRow && (
                         <button
                           className="icon-btn"
                           type="button"

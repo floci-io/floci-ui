@@ -1,7 +1,7 @@
 import type {CollectionPage, ChildItem, ItemStoreAdapter, PageQuery} from '../cloud-spi/childCollections'
-import {NotSupportedError, ValidationError} from '../cloud-spi/errors'
+import {NotSupportedError, RuntimeError, ValidationError} from '../cloud-spi/errors'
 import {gcpLogsSchema} from '../cloud-spi/logsSchema'
-import type {CloudResource, CloudServiceAdapter, CreateResourceInput, ResourceQuery, ServiceSchema} from '../cloud-spi/types'
+import type {CloudResource, CloudServiceAdapter, CreateResourceInput, ResourceQuery, ServiceSchema, UpdateResourceInput} from '../cloud-spi/types'
 import {gcp, type GcpRuntimeClient} from '../gcp'
 
 interface LogEntry {
@@ -39,6 +39,9 @@ export class GcpLoggingAdapter implements CloudServiceAdapter {
     }
 
     async list(query: ResourceQuery = {}): Promise<CloudResource[]> {
+        const kind = query.filters?.kind
+        if (kind && kind !== 'logs' && kind !== 'sinks') throw new ValidationError('Invalid Cloud Logging resource type')
+        if (kind === 'sinks') return this.listSinks(query.search)
         const path = `/v2/projects/${encodeURIComponent(this.client.project)}/logs`
         const logNames: string[] = []
         let pageToken: string | undefined
@@ -49,23 +52,79 @@ export class GcpLoggingAdapter implements CloudServiceAdapter {
             pageToken = response?.nextPageToken || undefined
         } while (pageToken)
         const search = query.search?.trim().toLowerCase()
-        return logNames
+        const resources = logNames
             .filter((name) => !search || displayName(name).toLowerCase().includes(search))
             .map(toResource)
+        return kind === 'logs' ? resources : [...resources, ...await this.listSinks(query.search)]
     }
 
     async get(id: string): Promise<CloudResource | null> {
+        if (this.isSink(id)) {
+            const sink = await this.client.json<LogSink>(this.sinkPath(id), {}, {emptyOnNotFound: true})
+            return sink ? this.sinkResource(sink) : null
+        }
         assertLogName(id, this.client.project)
-        return (await this.list()).find((log) => log.id === id) ?? null
+        return (await this.list({filters: {kind: 'logs'}})).find((log) => log.id === id) ?? null
     }
 
-    async create(_input: CreateResourceInput): Promise<CloudResource> {
-        throw new NotSupportedError('Cloud Logging creates logs when entries are written.')
+    async create(input: CreateResourceInput): Promise<CloudResource> {
+        const name = text(input.values.name, 'name')
+        const destination = text(input.values.destination, 'destination')
+        const sink = await this.client.json<LogSink>(`/v2/projects/${encodeURIComponent(this.client.project)}/sinks`, {
+            method: 'POST', headers: {'content-type': 'application/json'},
+            body: JSON.stringify({name, destination, filter: input.values.filter ?? '', disabled: false}),
+        })
+        if (!sink?.name) throw new RuntimeError('Cloud Logging did not return the created sink')
+        return this.sinkResource(sink)
     }
 
-    async delete(_id: string): Promise<void> {
-        throw new NotSupportedError('Deleting a Cloud Logging log is not available in the console.')
+    async update(id: string, input: UpdateResourceInput): Promise<CloudResource> {
+        const path = this.sinkPath(id)
+        const value = input.values.disabled
+        if (value !== true && value !== false && value !== 'true' && value !== 'false') throw new ValidationError('disabled must be true or false')
+        const sink = await this.client.json<LogSink>(`${path}?updateMask=disabled`, {
+            method: 'PATCH', headers: {'content-type': 'application/json'}, body: JSON.stringify({disabled: value === true || value === 'true'}),
+        })
+        if (!sink) throw new RuntimeError('Cloud Logging did not return the updated sink')
+        return this.sinkResource(sink)
     }
+
+    async delete(id: string): Promise<void> {
+        if (!this.isSink(id)) throw new NotSupportedError('Deleting a Cloud Logging log is not available in the console.')
+        await this.client.fetch(this.sinkPath(id), {method: 'DELETE'})
+    }
+
+    private isSink(id: string): boolean { return id.startsWith(`projects/${this.client.project}/sinks/`) }
+    private sinkPath(id: string): string {
+        const prefix = `projects/${this.client.project}/sinks/`
+        const name = id.slice(prefix.length)
+        if (!id.startsWith(prefix) || !name || name.includes('/') || ['.', '..'].includes(name)) throw new ValidationError('Sink must belong to the configured GCP project')
+        return `/v2/projects/${encodeURIComponent(this.client.project)}/sinks/${encodeURIComponent(name)}`
+    }
+    private async listSinks(search?: string): Promise<CloudResource[]> {
+        const sinks: CloudResource[] = []
+        let token: string | undefined
+        for (let page = 0; page < 100; page++) {
+            const params = new URLSearchParams({pageSize: '100'})
+            if (token) params.set('pageToken', token)
+            const result = await this.client.json<{sinks?: LogSink[]; nextPageToken?: string}>(`/v2/projects/${encodeURIComponent(this.client.project)}/sinks?${params}`)
+            sinks.push(...(result?.sinks ?? []).map(sink => this.sinkResource(sink)))
+            token = result?.nextPageToken
+            if (!token) {
+                const text = search?.trim().toLowerCase()
+                return sinks.filter(sink => !text || sink.name.toLowerCase().includes(text))
+            }
+        }
+        throw new RuntimeError('Cloud Logging sink pagination did not finish')
+    }
+    private sinkResource(sink: LogSink): CloudResource {
+        if (!sink.name) throw new RuntimeError('Cloud Logging returned a sink without a name')
+        return {id: `projects/${this.client.project}/sinks/${sink.name}`, name: sink.name, cloud: 'gcp', service: 'logs',
+            type: 'log-sink', region: null, createdAt: sink.createTime ?? null,
+            status: sink.disabled ? 'DISABLED' : 'ENABLED',
+            metadata: {provider: 'gcp', destination: sink.destination, filter: sink.filter, writerIdentity: sink.writerIdentity, disabled: sink.disabled ?? false, exclusions: sink.exclusions}}
+    }
+
 }
 
 class GcpLogEntries implements ItemStoreAdapter {
@@ -149,6 +208,13 @@ function toResource(logName: string): CloudResource {
         type: 'log-group',
         region: null,
         createdAt: null,
+        unavailableActions: {update: 'Logs cannot be enabled or disabled; edit a sink instead.', delete: 'Deleting logs is not available in the console.'},
         metadata: {provider: 'gcp', logName},
     }
+}
+
+interface LogSink {name?: string; destination?: string; filter?: string; writerIdentity?: string; disabled?: boolean; exclusions?: unknown[]; createTime?: string}
+function text(value: unknown, field: string): string {
+    if (typeof value !== 'string' || !value.trim()) throw new ValidationError(`${field} is required`)
+    return value.trim()
 }
