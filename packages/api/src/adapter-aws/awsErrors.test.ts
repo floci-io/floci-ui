@@ -156,6 +156,14 @@ describe('ecs errors carry HTTP 400 and must not fall through to it', () => {
     })
 })
 
+describe('efs errors', () => {
+    test('a missing file system is a 404 and one still in use is a 409', () => {
+        expect(mapAwsSdkError(sdkError('FileSystemNotFound'))?.status).toBe(404)
+        expect(mapAwsSdkError(sdkError('FileSystemInUse'))?.status).toBe(409)
+        expect(mapAwsSdkError(sdkError('FileSystemAlreadyExists'))?.status).toBe(409)
+    })
+})
+
 describe('cloudfront errors', () => {
     test('a missing distribution or invalidation is a 404', () => {
         for (const name of ['NoSuchDistribution', 'NoSuchInvalidation']) {

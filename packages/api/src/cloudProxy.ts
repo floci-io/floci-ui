@@ -92,6 +92,7 @@ import {AwsCloudFrontAdapter} from './adapter-aws/AwsCloudFrontAdapter'
 import {AwsRoute53Adapter} from './adapter-aws/AwsRoute53Adapter'
 import {AwsSchedulerAdapter} from './adapter-aws/AwsSchedulerAdapter'
 import {AwsAthenaAdapter} from './adapter-aws/AwsAthenaAdapter'
+import {AwsEfsAdapter} from './adapter-aws/AwsEfsAdapter'
 import {AwsXrayAdapter} from './adapter-aws/AwsXrayAdapter'
 import {awsClientsForAccount, resolveAccountId, resolveRegion} from './aws'
 import {createEc2Service} from './services/ec2'
@@ -149,6 +150,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new AwsRoute53Adapter(clients.route53),
         new AwsSchedulerAdapter(clients.scheduler),
         new AwsAthenaAdapter(clients.athena),
+        new AwsEfsAdapter(clients.efs),
         new AwsXrayAdapter(clients.xray, awsRegion),
         new AzureStorageAdapter(),
         new AzureTableAdapter(),
