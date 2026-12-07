@@ -185,6 +185,10 @@ describe('ResourceInspector Lambda Header and Triggers', () => {
                         subnetIds: ['subnet-a', 'subnet-b'],
                         attributes: {},
                         redrivePolicy: {maxReceiveCount: 3},
+                        KMSKeyId: 'alias/aws/sqs',
+                        VPCId: 'vpc-1',
+                        DBInstanceIdentifier: 'db-1',
+                        aliases: [null, 'orders-alias'],
                     },
                 }}
                 cloud="aws"
@@ -201,6 +205,10 @@ describe('ResourceInspector Lambda Header and Triggers', () => {
         expect(valueOf('Subnet IDs')).toBe('subnet-a, subnet-b')
         expect(valueOf('Attributes')).toBe('None')
         expect(valueOf('Redrive policy')).toBe('{"maxReceiveCount":3}')
+        expect(valueOf('KMS key ID')).toBe('alias/aws/sqs')
+        expect(valueOf('VPC ID')).toBe('vpc-1')
+        expect(valueOf('DB instance identifier')).toBe('db-1')
+        expect(valueOf('Aliases')).toBe('null, orders-alias')
     })
 
     test('switches between Plain Text, JSON, and Table tabs', async () => {
