@@ -79,7 +79,11 @@ interface DynamicResourceViewProps {
   serviceAvailability?: CloudAvailability;
   /** Server-supplied explanation, shown instead of generic coming-soon copy. */
   serviceReason?: string;
-  /** The name the nav and the page heading give the service, so the inspector names it the same way. */
+  /**
+   * The name the nav and the page heading give the service, so the inspector names it the same way.
+   * Until the catalog loads the inspector falls back to the schema's product name, which reads better
+   * than the route id the heading shows meanwhile.
+   */
   serviceDisplayName?: string;
   /** The service's resources belong to no region, so an empty list names none. */
   serviceGlobal?: boolean;
