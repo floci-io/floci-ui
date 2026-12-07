@@ -730,14 +730,33 @@ function MetadataPanel({ metadata }: { metadata: Record<string, unknown> }) {
 }
 
 function formatMetadataValue(value: unknown): string {
-  return typeof value === "object" ? JSON.stringify(value) : String(value);
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (Array.isArray(value)) {
+    if (value.length === 0) return "None";
+    if (value.every((entry) => entry === null || typeof entry !== "object")) return value.map(String).join(", ");
+    return JSON.stringify(value);
+  }
+  if (value && typeof value === "object") {
+    return Object.keys(value).length === 0 ? "None" : JSON.stringify(value);
+  }
+  return String(value);
 }
 
+const KEY_ACRONYMS: Record<string, string> = {
+  arn: "ARN", cidr: "CIDR", dns: "DNS", id: "ID", ids: "IDs", ip: "IP", kms: "KMS",
+  ttl: "TTL", uri: "URI", url: "URL", vpc: "VPC",
+};
+
 function humanizeKey(value: string): string {
-  return value
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
+  const words = value
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .replace(/[_-]+/g, " ")
-    .replace(/\b\w/g, (char) => char.toUpperCase());
+    .trim()
+    .split(/\s+/)
+    .map((word) => KEY_ACRONYMS[word.toLowerCase()] ?? (/^[A-Z0-9]{2,}s?$/.test(word) ? word : word.toLowerCase()));
+  const [first = "", ...rest] = words;
+  return [first.charAt(0).toUpperCase() + first.slice(1), ...rest].join(" ");
 }
 
 
