@@ -76,7 +76,9 @@ function required(value: unknown, name: string): string {
     return value.trim()
 }
 function units(value: unknown): number {
-    const number = Number(value === undefined || value === '' ? 1 : value)
+    if (value === undefined || (typeof value === 'string' && !value.trim())) return 1
+    if ((typeof value !== 'number' && typeof value !== 'string') || (typeof value === 'string' && !/^\d+$/.test(value.trim()))) throw new ValidationError('Capacity must be a positive whole number')
+    const number = Number(value)
     if (!Number.isSafeInteger(number) || number < 1) throw new ValidationError('Read units, write units and storage must be positive whole numbers')
     return number
 }

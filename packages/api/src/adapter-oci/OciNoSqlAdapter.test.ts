@@ -57,3 +57,13 @@ describe('OCI NoSQL tables', () => {
         expect(calls).toHaveLength(0)
     })
 })
+
+test('rejects wrong JSON capacity types without sending a create request', async () => {
+    for (const field of ['readUnits', 'writeUnits', 'storageInGBs']) {
+        for (const value of [true, false, [2], {}, null, '1.5', 'not-a-number']) {
+            const {client, calls} = setup(() => Response.json({}))
+            await expect(new OciNoSqlAdapter(client).create({values: {name: 'users', ddlStatement: table.ddlStatement, [field]: value}})).rejects.toBeInstanceOf(ValidationError)
+            expect(calls).toHaveLength(0)
+        }
+    }
+})

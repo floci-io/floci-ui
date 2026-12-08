@@ -68,6 +68,8 @@ GCP Pub/Sub messages: publish, pull and acknowledge are verified with adapter te
 
 OCI NoSQL Database tables: list, create from DDL, inspect and delete were verified against Floci-OCI nightly. Creation resolves the table OCID from its work request; deleted tombstones are omitted. Schema, indexes and table limits were checked through the API and browser, including an invalid DDL error. Row editing and queries are not offered.
 
+OCI NoSQL via Floci-OCI nightly: boolean, array and object capacity values receive HTTP 400 without creating a table. Valid numeric and decimal-string capacities are preserved. Populated and empty states were checked. Two unrelated frontend timeouts in the first concurrent gate passed when the complete gate was repeated sequentially.
+
 Known runtime gaps (the adapter is ready, the emulator is not):
 
 - RDS `CreateDBSnapshot`: Floci answers 501; listing works.
