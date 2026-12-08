@@ -68,6 +68,8 @@ GCP Pub/Sub messages: publish, pull and acknowledge are verified with adapter te
 
 Azure AI Search services: list, create, inspect and delete were verified against Floci-AZ latest on 2026-12-07, with adapter tests and empty and populated browser views. Inspection lists indexes and their real document counts. Query execution is not offered.
 
+Azure AI Search via Floci-AZ 0.18.0: list, inspect, create and delete use FLOCI_AZURE_SUBSCRIPTION_ID even when another subscription is discovered first. Resources in the default subscription remain untouched. The populated and empty views were checked.
+
 Known runtime gaps (the adapter is ready, the emulator is not):
 
 - RDS `CreateDBSnapshot`: Floci answers 501; listing works.

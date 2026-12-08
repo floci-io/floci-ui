@@ -1,7 +1,14 @@
-import {describe, expect, test} from 'bun:test'
+import {afterEach, beforeEach, describe, expect, test} from 'bun:test'
 import {AzureSearchAdapter} from './AzureSearchAdapter'
 import type {AzureRuntimeClient} from '../azure'
 import {ConflictError, RuntimeError, ValidationError} from '../cloud-spi/errors'
+
+const originalSubscription = process.env.FLOCI_AZURE_SUBSCRIPTION_ID
+beforeEach(() => { delete process.env.FLOCI_AZURE_SUBSCRIPTION_ID })
+afterEach(() => {
+    if (originalSubscription === undefined) delete process.env.FLOCI_AZURE_SUBSCRIPTION_ID
+    else process.env.FLOCI_AZURE_SUBSCRIPTION_ID = originalSubscription
+})
 
 const record = {id: '/subscriptions/sub/resourceGroups/rg/providers/Microsoft.Search/searchServices/search-test', name: 'search-test', location: 'eastus', sku: {name: 'basic'}, properties: {provisioningState: 'Succeeded', customerId: 'workspace-guid', retentionInDays: 30, sku: {name: 'PerGB2018'}}}
 function setup(handler: (path: string, init: RequestInit) => unknown) {
@@ -65,4 +72,32 @@ describe('AzureSearchAdapter', () => {
         expect(calls.at(-1)?.path).toBe(put.path)
         expect(calls.at(-1)?.init.method).toBe('DELETE')
     })
+})
+
+test('honors the configured subscription for discovery and mutations', async () => {
+    const previous = process.env.FLOCI_AZURE_SUBSCRIPTION_ID
+    process.env.FLOCI_AZURE_SUBSCRIPTION_ID = 'selected-subscription'
+    const paths: string[] = []
+    const client: AzureRuntimeClient = {endpoint: 'http://runtime', accountName: 'account', async fetch(path, init) {
+        paths.push(path)
+        if (path === '/subscriptions') return Response.json({value: [{subscriptionId: 'other-subscription'}, {subscriptionId: 'selected-subscription'}]})
+        if (path.includes('resourceGroups?')) return Response.json({value: [{name: 'rg'}]})
+        if (init.method === 'PUT') return Response.json({id: path.split('?')[0], name: 'test-resource', properties: {}})
+        if (init.method === 'DELETE') return new Response(null, {status: 204})
+        if (path.includes('-servicebus')) return Response.json({namespaces: []})
+        if (/\/(searchServices|workspaces|components|namespaces)\?/.test(path)) return Response.json({value: []})
+        return null
+    }}
+    try {
+        const adapter = new AzureSearchAdapter(client)
+        await adapter.list()
+        await adapter.create({values: {name: 'test-resource', resourceGroup: 'rg'}})
+        await adapter.delete('rg/test-resource')
+        const armPaths = paths.filter(path => path.startsWith('/subscriptions/') )
+        expect(armPaths.length).toBeGreaterThan(2)
+        expect(armPaths.every(path => path.startsWith('/subscriptions/selected-subscription/'))).toBe(true)
+    } finally {
+        if (previous === undefined) delete process.env.FLOCI_AZURE_SUBSCRIPTION_ID
+        else process.env.FLOCI_AZURE_SUBSCRIPTION_ID = previous
+    }
 })

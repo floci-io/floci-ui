@@ -1,4 +1,4 @@
-import {azure, azureLocation, type AzureRuntimeClient} from '../azure'
+import {azure, azureLocation, azureSubscriptionId, type AzureRuntimeClient} from '../azure'
 import {ConflictError, RuntimeError, ValidationError} from '../cloud-spi/errors'
 import {azureSearchSchema} from '../cloud-spi/azureSearchSchema'
 import type {CloudResource, CloudServiceAdapter, CreateResourceInput, ResourceQuery, ServiceSchema} from '../cloud-spi/types'
@@ -93,7 +93,7 @@ export class AzureSearchAdapter implements CloudServiceAdapter {
 
     private async subscription(): Promise<string> {
         const result = await this.json<{value?: {subscriptionId?: string}[]}>('/subscriptions')
-        const id = result?.value?.[0]?.subscriptionId
+        const id = azureSubscriptionId(result?.value?.[0]?.subscriptionId ?? '')
         if (!id) throw new RuntimeError('Azure runtime returned no subscription')
         return encodeURIComponent(id)
     }
