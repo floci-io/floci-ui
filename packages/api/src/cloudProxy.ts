@@ -136,7 +136,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new AwsEventBridgeV2Adapter(clients.eventbridgeV2),
         new AwsIamAdapter(clients.iam),
         new AwsCognitoAdapter(clients.cognito),
-        new AwsApiGatewayAdapter(clients.apiGateway),
+        new AwsApiGatewayAdapter(clients.apiGateway, clients.apiGatewayV2),
         new AwsCloudFormationAdapter(clients.cloudformation),
         new AwsSecretsAdapter(clients.secretsManager),
         new AwsSesAdapter(),
