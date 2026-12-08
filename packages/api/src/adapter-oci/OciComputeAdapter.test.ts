@@ -65,3 +65,20 @@ describe('OCI Compute', () => {
         await expect(api.create({values: {name: 'test', shape: 'unknown', imageId: 'ocid1.image.oc1..image', subnetId: 'ocid1.subnet.oc1..subnet', availabilityDomain: 'AD-1'}})).rejects.toThrow('Unknown shape')
     })
 })
+
+test('omits unspecified shape sizing and preserves explicit overrides', async () => {
+    const {client, calls} = setup(() => Response.json(instance))
+    const api = new OciComputeAdapter(client)
+    const values = {name: 'worker', shape: 'VM.Standard2.1', imageId: 'ocid1.image.image', subnetId: 'ocid1.subnet.subnet', availabilityDomain: 'AD-1'}
+    await api.create({values})
+    expect(JSON.parse(String(calls.at(-1)?.init.body))).not.toHaveProperty('shapeConfig')
+    await api.create({values: {...values, ocpus: '2', memoryInGBs: ''}})
+    expect(JSON.parse(String(calls.at(-1)?.init.body)).shapeConfig).toEqual({ocpus: 2})
+    expect(api.schema().fields.filter(field => ['ocpus', 'memoryInGBs'].includes(field.name)).every(field => field.defaultValue === undefined)).toBe(true)
+})
+test('keeps the region and availability domain distinct in list and schema', async () => {
+    const {client} = setup(() => Response.json([{...instance, availabilityDomain: 'AD-1'}]))
+    const api = new OciComputeAdapter(client)
+    expect((await api.list())[0]).toMatchObject({region: 'us-ashburn-1', metadata: {availabilityDomain: 'AD-1'}})
+    expect(api.schema().columns.find(column => column.label === 'Availability domain')?.path).toBe('metadata.availabilityDomain')
+})

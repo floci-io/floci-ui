@@ -59,7 +59,7 @@ export class OciComputeAdapter implements CloudServiceAdapter {
         const instance = await this.client.json<Instance>(`${API}/instances`, {
             method: 'POST', headers: {'content-type': 'application/json'},
             body: JSON.stringify({compartmentId: this.client.tenancyId, displayName, shape, availabilityDomain,
-                shapeConfig: {ocpus: positive(input.values.ocpus), memoryInGBs: positive(input.values.memoryInGBs)},
+                shapeConfig: shapeConfig(input.values),
                 sourceDetails: {sourceType: 'image', imageId}, createVnicDetails: {subnetId, assignPublicIp: false}}),
         })
         if (!instance?.id) throw new RuntimeError('OCI launch returned no instance id')
@@ -80,7 +80,7 @@ export class OciComputeAdapter implements CloudServiceAdapter {
         if (!instance.id) throw new RuntimeError('OCI returned an instance without an id')
         const stable = instance.lifecycleState === 'RUNNING' || instance.lifecycleState === 'STOPPED'
         return {id: instance.id, name: instance.displayName || instance.id, cloud: this.cloud, service: this.service, type: 'instance',
-            region: instance.availabilityDomain ?? this.client.region, createdAt: instance.timeCreated ?? null, status: instance.lifecycleState ?? null,
+            region: this.client.region, createdAt: instance.timeCreated ?? null, status: instance.lifecycleState ?? null,
             instanceClass: instance.shape,
             ...(!stable ? {unavailableActions: {start: 'Wait for the instance to finish changing state.', stop: 'Wait for the instance to finish changing state.', reboot: 'Wait for the instance to finish changing state.'}} : {}),
             metadata: {compartmentId: instance.compartmentId, availabilityDomain: instance.availabilityDomain, shape: instance.shape, shapeConfig: instance.shapeConfig, imageId: instance.sourceDetails?.imageId, lifecycleDetails: instance.lifecycleDetails}}
@@ -94,4 +94,10 @@ function positive(value: unknown): number {
     const number = Number(value === undefined || value === '' ? 1 : value)
     if (!Number.isFinite(number) || number <= 0) throw new ValidationError('OCPUs and memory must be positive numbers')
     return number
+}
+
+function shapeConfig(values: Record<string, unknown>): {ocpus?: number; memoryInGBs?: number} | undefined {
+    const provided = (value: unknown) => value !== undefined && !(typeof value === 'string' && value.trim() === '')
+    if (!provided(values.ocpus) && !provided(values.memoryInGBs)) return undefined
+    return {...(provided(values.ocpus) ? {ocpus: positive(values.ocpus)} : {}), ...(provided(values.memoryInGBs) ? {memoryInGBs: positive(values.memoryInGBs)} : {})}
 }

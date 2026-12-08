@@ -381,8 +381,8 @@ export function ociComputeSchema(): ServiceSchema {
             {name: 'imageId', label: 'Image OCID', type: 'text', required: true},
             {name: 'subnetId', label: 'Subnet OCID', type: 'text', required: true},
             {name: 'availabilityDomain', label: 'Availability domain', type: 'text', required: false, description: 'Leave empty to use the first availability domain returned by the runtime.'},
-            {name: 'ocpus', label: 'OCPUs', type: 'text', required: false, defaultValue: '1'},
-            {name: 'memoryInGBs', label: 'Memory (GB)', type: 'text', required: false, defaultValue: '1'},
+            {name: 'ocpus', label: 'OCPUs', type: 'text', required: false, description: 'Leave empty to use the selected shape default.'},
+            {name: 'memoryInGBs', label: 'Memory (GB)', type: 'text', required: false, description: 'Leave empty to use the selected shape default.'},
         ],
         actions: ['list', 'create', 'inspect', 'delete'],
         capabilities: {resourceActions: [
@@ -395,6 +395,6 @@ export function ociComputeSchema(): ServiceSchema {
             {name: 'reboot', label: 'Restart', enabled: true, status: 'available', runtimeRequired: true},
         ]},
         filters: [{name: 'search', label: 'Search', type: 'text', required: false}],
-        columns: [{name: 'name', label: 'Instance'}, {name: 'instanceClass', label: 'Shape'}, {name: 'status', label: 'State'}, {name: 'region', label: 'Availability domain'}],
+        columns: [{name: 'name', label: 'Instance'}, {name: 'instanceClass', label: 'Shape'}, {name: 'status', label: 'State'}, {name: 'availabilityDomain', label: 'Availability domain', path: 'metadata.availabilityDomain'}],
     }
 }

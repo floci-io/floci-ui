@@ -68,6 +68,8 @@ GCP Pub/Sub messages: publish, pull and acknowledge are verified with adapter te
 
 OCI Compute instances: list, launch, inspect, terminate and start/stop/restart were verified against Floci-OCI nightly-12072026 with COMPUTE_MOCK=false and real Ubuntu 24.04 Docker instances, plus adapter tests and browser checks. The private IP matched Docker, guest process execution passed, and termination removed the container. Inspection includes shape, image, VNICs and private IP. Floci-OCI 0.8.0 does not expose Compute; the service reports that runtime gap with an upgrade reason.
 
+OCI Compute via Floci-OCI nightly with COMPUTE_MOCK=true: VM.Standard2.1 launches with its provider default of 15 GB when sizing is left blank. Region remains us-ashburn-1 and availability domain has its own column. Prior real Docker lifecycle evidence remains recorded separately; this correction did not repeat SSH or Docker execution.
+
 Known runtime gaps (the adapter is ready, the emulator is not):
 
 - RDS `CreateDBSnapshot`: Floci answers 501; listing works.
