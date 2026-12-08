@@ -68,6 +68,8 @@ GCP Pub/Sub messages: publish, pull and acknowledge are verified with adapter te
 
 Azure Monitor workspaces and Application Insights components: list and inspect were verified against Floci-AZ latest on 2026-12-07. Workspace create and delete, workspace id, retention, SKU and component connection strings were checked through the generic API and browser, with adapter tests. Components are read-only here. KQL execution is not offered.
 
+Azure Monitor via Floci-AZ 0.18.0: workspace and component requests honor the configured subscription. The workspace inspector displays the ARM tags as shared key/value pairs. Workspace create/delete and preservation of a default-subscription decoy passed.
+
 Known runtime gaps (the adapter is ready, the emulator is not):
 
 - RDS `CreateDBSnapshot`: Floci answers 501; listing works.

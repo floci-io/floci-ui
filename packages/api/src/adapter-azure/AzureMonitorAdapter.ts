@@ -1,4 +1,4 @@
-import {azure, azureLocation, type AzureRuntimeClient} from '../azure'
+import {azure, azureLocation, azureSubscriptionId, type AzureRuntimeClient} from '../azure'
 import {ConflictError, NotSupportedError, RuntimeError, ValidationError} from '../cloud-spi/errors'
 import {azureMonitorSchema} from '../cloud-spi/azureMonitorSchema'
 import type {CloudResource, CloudServiceAdapter, CreateResourceInput, ResourceQuery, ServiceSchema} from '../cloud-spi/types'
@@ -91,12 +91,12 @@ export class AzureMonitorAdapter implements CloudServiceAdapter {
             ...(component ? {unavailableActions: {delete: 'Only workspaces can be deleted from this view'}} : {}),
             metadata: {resourceId: record.id, resourceGroup: group, workspaceId: properties.customerId,
                 retentionInDays: properties.retentionInDays, sku: (properties.sku as {name?: string} | undefined)?.name,
-                connectionString: properties.ConnectionString, applicationId: properties.AppId, tags: record.tags}}
+                connectionString: properties.ConnectionString, applicationId: properties.AppId, tags: Object.entries(record.tags ?? {}).map(([key, value]) => ({key, value}))}}
     }
 
     private async subscription(): Promise<string> {
         const result = await this.json<{value?: {subscriptionId?: string}[]}>('/subscriptions')
-        const id = result?.value?.[0]?.subscriptionId
+        const id = azureSubscriptionId(result?.value?.[0]?.subscriptionId ?? '')
         if (!id) throw new RuntimeError('Azure runtime returned no subscription')
         return encodeURIComponent(id)
     }
