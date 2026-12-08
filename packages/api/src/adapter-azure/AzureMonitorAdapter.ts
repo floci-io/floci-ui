@@ -53,7 +53,10 @@ export class AzureMonitorAdapter implements CloudServiceAdapter {
         const name = required(input.values.name, 'name')
         const group = required(input.values.resourceGroup, 'resourceGroup')
         if (!/^[A-Za-z0-9][A-Za-z0-9-]{2,61}[A-Za-z0-9]$/.test(name)) throw new ValidationError('Workspace name must be 4-63 letters, digits or hyphens, starting and ending with a letter or digit')
-        const retention = Number(input.values.retentionInDays || 30)
+        const value = input.values.retentionInDays
+        const omitted = value === undefined || (typeof value === 'string' && !value.trim())
+        if (!omitted && typeof value !== 'number' && typeof value !== 'string') throw new ValidationError('Retention must be a whole number from 30 to 730 days')
+        const retention = omitted ? 30 : Number(value)
         if (!Number.isInteger(retention) || retention < 30 || retention > 730) throw new ValidationError('Retention must be a whole number from 30 to 730 days')
         const body = {location: input.values.location || azureLocation(), properties: {sku: {name: 'PerGB2018'}, retentionInDays: retention}}
         const id = `workspace/${group}/${name}`

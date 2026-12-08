@@ -56,6 +56,21 @@ describe('AzureMonitorAdapter', () => {
         await expect(adapter.create({values: {name: '!', resourceGroup: 'rg'}})).rejects.toBeInstanceOf(ValidationError)
         expect(calls).toHaveLength(0)
     })
+    test.each([0, '0', false, true, null, [30], {}, 29, 731, 30.5, 'invalid'].map(retentionInDays => ({retentionInDays})))('rejects explicit invalid retention %j before calling the runtime', async ({retentionInDays}) => {
+        const {adapter, calls} = setup(() => null)
+        await expect(adapter.create({values: {name: 'workspace-test', resourceGroup: 'rg', retentionInDays}})).rejects.toBeInstanceOf(ValidationError)
+        expect(calls).toHaveLength(0)
+    })
+    test.each([undefined, '', '   '])('defaults omitted or blank retention %j to 30', async retentionInDays => {
+        const {adapter, calls} = setup((path, init) => path.includes('/resourceGroups?') ? {value: [{name: 'rg'}]} : init.method === 'PUT' ? record : null)
+        await adapter.create({values: {name: 'workspace-test', resourceGroup: 'rg', retentionInDays}})
+        expect(JSON.parse(String(calls.find(call => call.init.method === 'PUT')!.init.body)).properties.retentionInDays).toBe(30)
+    })
+    test.each([30, 730, '60'])('preserves valid numeric or form retention %j', async retentionInDays => {
+        const {adapter, calls} = setup((path, init) => path.includes('/resourceGroups?') ? {value: [{name: 'rg'}]} : init.method === 'PUT' ? record : null)
+        await adapter.create({values: {name: 'workspace-test', resourceGroup: 'rg', retentionInDays}})
+        expect(JSON.parse(String(calls.find(call => call.init.method === 'PUT')!.init.body)).properties.retentionInDays).toBe(Number(retentionInDays))
+    })
     test('duplicate creates do not overwrite a resource', async () => {
         const {adapter, calls} = setup(path => path.includes('/resourceGroups?') ? {value: [{name: 'rg'}]} : path.includes('-search/indexes') ? {value: []} : record)
         await expect(adapter.create({values: {name: 'workspace-test', resourceGroup: 'rg'}})).rejects.toBeInstanceOf(ConflictError)
