@@ -67,6 +67,8 @@ Azure Queue Storage messages: send (Put Message), receive (Get Messages), delete
 
 GCP Pub/Sub messages: publish, pull and acknowledge are verified with adapter tests and against Floci-GCP. A topic holds no messages of its own, so a receive pulls from the topic's existing subscriptions and refuses when it has none; an acknowledge goes to the subscription the message came from.
 
+AWS Glue via Floci core 2.6.0: deleting a database whose name contains a slash preserves the colliding table in another database, and the table can then be deleted separately. Unicode database inspection and listing passed. The separate Floci table timestamp issue remains upstream; this change does not normalize provider timestamps.
+
 Known runtime gaps (the adapter is ready, the emulator is not):
 
 - RDS `CreateDBSnapshot`: Floci answers 501; listing works.

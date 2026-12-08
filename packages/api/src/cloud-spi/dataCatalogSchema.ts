@@ -2,9 +2,9 @@ import type {ServiceSchema, TableColumnSchema} from './types'
 
 export const AWS_GLUE_RESOURCE_TYPES = ['database', 'table'] as const
 
-/** Database and table names: ids join them with a slash, so neither may hold one. */
-export const AWS_GLUE_NAME_PATTERN = '^[A-Za-z0-9_\\-]{1,255}$'
-export const AWS_GLUE_NAME_MESSAGE = 'Use 1-255 letters, numbers, hyphens, or underscores.'
+/** Provider names stay intact; resource identifiers encode them separately. */
+export const AWS_GLUE_NAME_PATTERN = '^[^\\u0000-\\u0008\\u000A-\\u001F\\uFFFE\\uFFFF]{1,255}$'
+export const AWS_GLUE_NAME_MESSAGE = 'Use 1-255 characters without line breaks or control characters other than tabs.'
 
 /**
  * Databases and their tables share one list, told apart by `Kind`: a table cannot

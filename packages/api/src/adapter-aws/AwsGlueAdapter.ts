@@ -29,8 +29,8 @@ import type {CloudResource, CloudServiceAdapter, CreateResourceInput, ResourceQu
  * lower case. Partitions, table versions and table creation are not part of this
  * adapter.
  *
- * A database has the id `database`, a table `database/table`: a table is only
- * addressable through its database.
+ * IDs encode names independently of their resource kind. Table IDs retain the
+ * database ID prefix so the shared bulk-delete planner removes children first.
  */
 
 const NAME_PATTERN = new RegExp(AWS_GLUE_NAME_PATTERN)
@@ -67,14 +67,12 @@ export class AwsGlueAdapter implements CloudServiceAdapter {
     }
 
     async get(id: string): Promise<CloudResource | null> {
-        const parts = id.split('/')
-        if (parts.length === 1) {
-            const database = await this.loadDatabase(id)
+        const resource = parseResourceId(id)
+        if (resource.kind === 'database') {
+            const database = await this.loadDatabase(resource.database)
             return database ? databaseResource(database, true) : null
         }
-        if (parts.length !== 2) return null
-
-        const table = await this.loadTable(parts[0], parts[1])
+        const table = await this.loadTable(resource.database, resource.table)
         return table ? tableResource(table, true) : null
     }
 
@@ -92,16 +90,12 @@ export class AwsGlueAdapter implements CloudServiceAdapter {
     }
 
     async delete(id: string): Promise<void> {
-        const parts = id.split('/')
-        if (parts.length === 1) {
-            await this.glue.send(new DeleteDatabaseCommand({Name: glueName(id, 'database')}))
+        const resource = parseResourceId(id)
+        if (resource.kind === 'database') {
+            await this.glue.send(new DeleteDatabaseCommand({Name: resource.database}))
             return
         }
-        if (parts.length !== 2) throw new ValidationError(`Unknown Glue id: ${id}`)
-        await this.glue.send(new DeleteTableCommand({
-            DatabaseName: glueName(parts[0], 'database'),
-            Name: glueName(parts[1], 'table'),
-        }))
+        await this.glue.send(new DeleteTableCommand({DatabaseName: resource.database, Name: resource.table}))
     }
 
     async health(): Promise<void> {
@@ -158,7 +152,7 @@ export class AwsGlueAdapter implements CloudServiceAdapter {
 function databaseResource(database: Database, includeDetails = false): CloudResource {
     const name = database.Name ?? ''
     return {
-        id: name,
+        id: databaseId(name),
         name,
         cloud: 'aws',
         service: 'datacatalog',
@@ -181,7 +175,7 @@ function tableResource(table: Table, includeDetails = false): CloudResource {
     const name = table.Name ?? ''
     const descriptor = table.StorageDescriptor
     return {
-        id: `${database}/${name}`,
+        id: `${databaseId(database)}/table/${encodeName(name)}`,
         name,
         cloud: 'aws',
         service: 'datacatalog',
@@ -193,6 +187,7 @@ function tableResource(table: Table, includeDetails = false): CloudResource {
             provider: 'aws',
             catalogId: table.CatalogId,
             database,
+            parentId: databaseId(database),
             description: table.Description,
             tableType: table.TableType,
             location: descriptor?.Location,
@@ -240,10 +235,9 @@ function matches(resource: CloudResource, search: string): boolean {
 }
 
 function glueName(value: unknown, field: string): string {
-    if (typeof value !== 'string' || !value.trim()) throw new ValidationError(`${field} is required`)
-    const trimmed = value.trim()
-    if (!NAME_PATTERN.test(trimmed)) throw new ValidationError(`${field}: ${AWS_GLUE_NAME_MESSAGE}`)
-    return trimmed
+    if (typeof value !== 'string' || !value.length) throw new ValidationError(`${field} is required`)
+    if (!NAME_PATTERN.test(value)) throw new ValidationError(`${field}: ${AWS_GLUE_NAME_MESSAGE}`)
+    return value
 }
 
 function stringValue(value: unknown): string {
@@ -254,4 +248,18 @@ function isNotFound(error: unknown): boolean {
     if (!error || typeof error !== 'object') return false
     const value = error as {name?: string; $metadata?: {httpStatusCode?: number}}
     return value.name === 'EntityNotFoundException' || value.$metadata?.httpStatusCode === 404
+}
+
+function encodeName(name: string): string { return Buffer.from(name, 'utf8').toString('base64url') }
+function databaseId(name: string): string { return `database/${encodeName(name)}` }
+function parseResourceId(id: string): {kind: 'database'; database: string} | {kind: 'table'; database: string; table: string} {
+    const parts = id.split('/')
+    if (parts[0] !== 'database' || (parts.length !== 2 && (parts.length !== 4 || parts[2] !== 'table'))) throw new ValidationError('Invalid Glue resource id; refresh the catalog')
+    const decode = (token: string): string => {
+        const name = Buffer.from(token, 'base64url').toString('utf8')
+        if (encodeName(name) !== token) throw new ValidationError('Invalid Glue resource id')
+        return glueName(name, 'name')
+    }
+    const database = decode(parts[1])
+    return parts.length === 2 ? {kind: 'database', database} : {kind: 'table', database, table: decode(parts[3])}
 }
