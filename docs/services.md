@@ -6,7 +6,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 
 | Group | Service | AWS | Azure | GCP | OCI |
 |---|---|:-:|:-:|:-:|:-:|
-| Compute | Compute | ✅ | ✅ | ✅ | – |
+| Compute | Compute | ✅ | ✅ | ✅ | ✅ |
 | Compute | k8s Engine (AWS: EKS, Azure: AKS, GCP: GKE, OCI: OKE) | 👁 | 👁 | ✅ | ✅ |
 | Compute | Serverless (OCI: Functions) | ✅ | ✅ | ✅ | ✅ |
 | Compute | Containers (AWS: ECS, Azure: Container Apps, GCP: Cloud Run) | ✅ | ✅ | ✅ | – |
@@ -65,6 +65,8 @@ Azure Resource Groups list, inspect, create, and delete are verified with adapte
 Azure Queue Storage messages: send (Put Message), receive (Get Messages), delete (with the id and pop receipt) and clear (Clear Messages) are verified with adapter tests and against Floci-AZ. A receive hides the messages for one second only, so a message read in the console is back on the queue almost at once, and its pop receipt still deletes it.
 
 GCP Pub/Sub messages: publish, pull and acknowledge are verified with adapter tests and against Floci-GCP. A topic holds no messages of its own, so a receive pulls from the topic's existing subscriptions and refuses when it has none; an acknowledge goes to the subscription the message came from.
+
+OCI Compute instances: list, launch, inspect, terminate and start/stop/restart were verified against Floci-OCI nightly-12072026 with COMPUTE_MOCK=false and real Ubuntu 24.04 Docker instances, plus adapter tests and browser checks. The private IP matched Docker, guest process execution passed, and termination removed the container. Inspection includes shape, image, VNICs and private IP. Floci-OCI 0.8.0 does not expose Compute; the service reports that runtime gap with an upgrade reason.
 
 Known runtime gaps (the adapter is ready, the emulator is not):
 
