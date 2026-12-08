@@ -163,3 +163,13 @@ describe("ResourceTable a resource that refuses delete", () => {
     expect(boxes[0]).toHaveAttribute("title", "An AWS managed key cannot be scheduled for deletion.");
   });
 });
+
+describe('resource update restrictions', () => {
+  it('offers editing for service accounts while keeping roles read-only', () => {
+    const editingSchema: ServiceSchema = {...schema, actions: ['list', 'update'], updateFields: [{name: 'disabled', label: 'State', type: 'text', required: true}], capabilities: {resourceActions: [{name: 'update', label: 'Update service account', enabled: true, status: 'available', excludedTypes: ['role']}]}};
+    render(<ResourceTable schema={editingSchema} resources={[{...resource('account'), type: 'serviceAccount'}, {...resource('role'), type: 'role'}, {...resource('blocked'), type: 'serviceAccount', unavailableActions: {update: 'Read only'}}]} onSelect={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    expect(screen.getByRole('button', {name: 'Edit account'})).toBeInTheDocument();
+    expect(screen.queryByRole('button', {name: 'Edit role'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', {name: 'Edit blocked'})).not.toBeInTheDocument();
+  });
+});

@@ -319,11 +319,25 @@ describe('service account state', () => {
     test('rejects roles and a non boolean state without a request', async () => {
         const calls = runtimeStub({})
         await expect(adapter().update('reader', {values: {disabled: true}})).rejects.toBeInstanceOf(ValidationError)
-        await expect(adapter().update(EMAIL, {values: {disabled: 'true'}})).rejects.toBeInstanceOf(ValidationError)
+        await expect(adapter().update(EMAIL, {values: {disabled: 'yes'}})).rejects.toBeInstanceOf(ValidationError)
         expect(calls).toHaveLength(0)
     })
     test('propagates a missing account refusal', async () => {
         runtimeStub({})
         await expect(adapter().update(EMAIL, {values: {disabled: true}})).rejects.toBeInstanceOf(NotFoundError)
     })
+})
+
+test('the discoverable update fields can be submitted as generic form values', async () => {
+    const field = adapter().schema().updateFields?.find(field => field.name === 'disabled')
+    expect(field?.valuePath).toBe('metadata.disabled')
+    expect(field?.options?.map(option => option.value)).toEqual(['false', 'true'])
+    let disabled = false
+    runtimeStub({
+        [`POST ${ACCOUNTS}/${encodeURIComponent(EMAIL)}:disable`]: () => { disabled = true; return json({}) },
+        [`POST ${ACCOUNTS}/${encodeURIComponent(EMAIL)}:enable`]: () => { disabled = false; return json({}) },
+        [`GET ${ACCOUNTS}/${encodeURIComponent(EMAIL)}`]: () => json(account('build-bot', {disabled})),
+    })
+    expect((await adapter().update(EMAIL, {values: {disabled: 'true'}})).status).toBe('DISABLED')
+    expect((await adapter().update(EMAIL, {values: {disabled: 'false'}})).status).toBe('ENABLED')
 })

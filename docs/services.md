@@ -68,6 +68,8 @@ GCP Pub/Sub messages: publish, pull and acknowledge are verified with adapter te
 
 GCP IAM service accounts can be disabled and enabled from their inspector. The generic update API calls the provider disable or enable action, then reads the account back. List and inspector refresh were verified against Floci-GCP 0.14.0, and the control was verified disabled while that runtime was stopped. Custom roles do not offer this action.
 
+GCP IAM via Floci-GCP 0.14.0: the schema exposes the disabled update field, generic form values enable and disable service accounts, and the inspector refreshes. Roles do not offer the service-account edit action. The existing inspector control remains available.
+
 Known runtime gaps (the adapter is ready, the emulator is not):
 
 - RDS `CreateDBSnapshot`: Floci answers 501; listing works.

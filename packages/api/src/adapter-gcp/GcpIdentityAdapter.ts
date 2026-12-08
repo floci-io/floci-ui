@@ -144,8 +144,10 @@ export class GcpIdentityAdapter implements CloudServiceAdapter {
 
     async update(id: string, input: UpdateResourceInput): Promise<CloudResource> {
         if (kindOf(id) !== 'serviceAccounts') throw new ValidationError('Only service accounts can be enabled or disabled')
-        if (typeof input.values.disabled !== 'boolean') throw new ValidationError('disabled must be a boolean')
-        await this.client.fetch(`${this.itemPath('serviceAccounts', id)}:${input.values.disabled ? 'disable' : 'enable'}`, {
+        const value = input.values?.disabled
+        if (value !== true && value !== false && value !== 'true' && value !== 'false') throw new ValidationError('disabled must be true or false')
+        const disabled = value === true || value === 'true'
+        await this.client.fetch(`${this.itemPath('serviceAccounts', id)}:${disabled ? 'disable' : 'enable'}`, {
             method: 'POST', headers: JSON_HEADERS, body: '{}',
         })
         const resource = await this.get(id)
