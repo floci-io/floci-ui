@@ -105,3 +105,26 @@ export function gcpNoSqlSchema(): ServiceSchema {
         columns: gcpFirestoreColumns,
     }
 }
+
+export function ociNoSqlSchema(): ServiceSchema {
+    return {
+        cloud: 'oci', service: 'nosql', displayName: 'NoSQL Database', resourceName: 'tables',
+        fields: [
+            {name: 'name', label: 'Table name', type: 'text', required: true},
+            {name: 'ddlStatement', label: 'DDL statement', type: 'textarea', required: true, description: 'Complete CREATE TABLE statement, including its primary key. The table name must match the name above.'},
+            {name: 'readUnits', label: 'Read units', type: 'text', required: false, defaultValue: '1'},
+            {name: 'writeUnits', label: 'Write units', type: 'text', required: false, defaultValue: '1'},
+            {name: 'storageInGBs', label: 'Storage (GB)', type: 'text', required: false, defaultValue: '1'},
+        ],
+        actions: ['list', 'create', 'inspect', 'delete'],
+        capabilities: {resourceActions: ['list', 'create', 'inspect', 'delete'].map(name => ({name: name as 'list' | 'create' | 'inspect' | 'delete', label: `${name[0].toUpperCase()}${name.slice(1)} table`, enabled: true, status: 'available' as const, runtimeRequired: true}))},
+        filters: [{name: 'search', label: 'Search', type: 'text', required: false}],
+        columns: [
+            {name: 'name', label: 'Table'}, {name: 'status', label: 'State'},
+            {name: 'capacityMode', label: 'Capacity', path: 'metadata.tableLimits.capacityMode'},
+            {name: 'readUnits', label: 'Read units', path: 'metadata.tableLimits.maxReadUnits'},
+            {name: 'writeUnits', label: 'Write units', path: 'metadata.tableLimits.maxWriteUnits'},
+            {name: 'storage', label: 'Storage (GB)', path: 'metadata.tableLimits.maxStorageInGBs'},
+        ],
+    }
+}

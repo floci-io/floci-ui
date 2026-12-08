@@ -160,9 +160,9 @@ export const SERVICE_CATALOG = {
         // Both labels are declared even though each arrives with its own adapter,
         // so this row reads the same whichever of the two lands first. A label for
         // a cloud with no adapter is inert: availability comes from the registry.
-        displayNameByCloud: {aws: 'DynamoDB', azure: 'Cosmos DB NoSQL', gcp: 'Firestore'},
+        displayNameByCloud: {aws: 'DynamoDB', azure: 'Cosmos DB NoSQL', gcp: 'Firestore', oci: 'NoSQL Database'},
         description: 'Store and query non-relational data.',
-        docsSlugByCloud: {aws: 'dynamodb', azure: 'cosmos', gcp: 'firestore'},
+        docsSlugByCloud: {aws: 'dynamodb', azure: 'cosmos', gcp: 'firestore', oci: 'nosql'},
         iconKey: 'nosql',
         group: 'Databases',
         order: 20,
