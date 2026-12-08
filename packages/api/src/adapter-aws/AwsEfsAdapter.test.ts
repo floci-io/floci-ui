@@ -82,7 +82,7 @@ describe('AwsEfsAdapter get', () => {
         const resource = await adapter.get('fs-111')
 
         expect(resource?.metadata.mountTargets).toEqual([
-            {id: 'fsmt-1', state: 'available', subnetId: 'subnet-1', ipAddress: '10.0.0.10', availabilityZone: null},
+            {id: 'fsmt-1', state: 'available', subnetId: 'subnet-1', ipAddress: '10.0.0.10', ipv6Address: null, availabilityZone: null},
         ])
         expect(resource?.metadata.accessPoints).toEqual([
             {id: 'fsap-1', name: null, state: 'available', rootDirectory: '/data', posixUser: {uid: 1000, gid: 1000}},
@@ -158,4 +158,13 @@ describe('AwsEfsAdapter delete', () => {
         await expect(adapter.delete('fs-111')).rejects.toMatchObject({name: 'FileSystemInUse'})
         expect((sent[0] as DeleteFileSystemCommand).input).toEqual({FileSystemId: 'fs-111'})
     })
+})
+
+test('keeps IPv6-only and dual-stack mount addresses in inspection', async () => {
+    const adapter = createAdapter(async command => {
+        if (command instanceof DescribeFileSystemsCommand) return {FileSystems: [SHARED]}
+        if (command instanceof DescribeMountTargetsCommand) return {MountTargets: [{MountTargetId: 'v6', Ipv6Address: 'fd00::25'}, {MountTargetId: 'dual', IpAddress: '10.0.0.25', Ipv6Address: 'fd00::26'}]}
+        return {}
+    })
+    expect((await adapter.get('fs-111'))?.metadata.mountTargets).toMatchObject([{id: 'v6', ipAddress: null, ipv6Address: 'fd00::25'}, {id: 'dual', ipAddress: '10.0.0.25', ipv6Address: 'fd00::26'}])
 })

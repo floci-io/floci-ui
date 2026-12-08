@@ -167,6 +167,7 @@ function mountTargetView(target: MountTargetDescription) {
         state: target.LifeCycleState ?? null,
         subnetId: target.SubnetId ?? null,
         ipAddress: target.IpAddress ?? null,
+        ipv6Address: target.Ipv6Address ?? null,
         availabilityZone: target.AvailabilityZoneName ?? null,
     }
 }
