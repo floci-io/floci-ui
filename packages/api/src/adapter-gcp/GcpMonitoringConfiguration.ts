@@ -9,9 +9,15 @@ interface Configuration {name?: string; displayName?: string; [field: string]: u
 export class GcpMonitoringConfiguration {
     constructor(private readonly client: GcpRuntimeClient) {}
     owns(id: string): boolean { return id.startsWith('projects/') }
-    private path(id: string): string {
+    private async path(id: string): Promise<string> {
         const parts = id.split('/')
-        if (parts.length !== 4 || parts[0] !== 'projects' || parts[1] !== this.client.project || !MONITORING_COLLECTIONS.includes(parts[2] as MonitoringCollection) || !parts[3] || ['.', '..'].includes(parts[3])) throw new ValidationError('Invalid Monitoring configuration name for this project')
+        if (parts.length !== 4 || parts[0] !== 'projects' || !MONITORING_COLLECTIONS.includes(parts[2] as MonitoringCollection) || !parts[3] || ['.', '..'].includes(parts[3])) throw new ValidationError('Invalid Monitoring configuration name for this project')
+        if (parts[1] !== this.client.project) {
+            if (!/^\d+$/.test(parts[1]) && !/^\d+$/.test(this.client.project)) throw new ValidationError('Invalid Monitoring configuration name for this project')
+            const project = await this.client.json<{projectId?: string; projectNumber?: string}>(`/v1/projects/${encodeURIComponent(this.client.project)}`, {}, {emptyOnNotFound: true})
+            const aliases = [project?.projectId, project?.projectNumber]
+            if (!aliases.includes(this.client.project) || !aliases.includes(parts[1])) throw new ValidationError('Invalid Monitoring configuration name for this project')
+        }
         return `/v3/${parts.map(encodeURIComponent).join('/')}`
     }
     async list(kind: MonitoringCollection): Promise<CloudResource[]> {
@@ -29,7 +35,7 @@ export class GcpMonitoringConfiguration {
         throw new RuntimeError('Monitoring configuration pagination did not finish')
     }
     async get(id: string): Promise<CloudResource | null> {
-        const record = await this.client.json<Configuration>(this.path(id), {}, {emptyOnNotFound: true})
+        const record = await this.client.json<Configuration>(await this.path(id), {}, {emptyOnNotFound: true})
         return record ? this.resource(record, id.split('/')[2] as MonitoringCollection) : null
     }
     async create(input: CreateResourceInput): Promise<CloudResource> {
@@ -46,7 +52,7 @@ export class GcpMonitoringConfiguration {
         if (!record?.name) throw new RuntimeError('Monitoring returned no created resource name')
         return this.resource(record, kind)
     }
-    async delete(id: string): Promise<void> { await this.client.fetch(this.path(id), {method: 'DELETE'}) }
+    async delete(id: string): Promise<void> { await this.client.fetch(await this.path(id), {method: 'DELETE'}) }
     private resource(record: Configuration, kind: MonitoringCollection): CloudResource {
         if (!record.name) throw new RuntimeError('Monitoring returned a configuration without a name')
         const {name, displayName, ...properties} = record

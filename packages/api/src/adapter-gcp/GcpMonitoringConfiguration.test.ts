@@ -4,13 +4,13 @@ import {GcpRestRuntimeClient} from '../gcp'
 import {ValidationError} from '../cloud-spi/errors'
 const originalFetch = globalThis.fetch
 afterEach(() => { globalThis.fetch = originalFetch })
-function setup(reply: (path: string, init: RequestInit) => Response) {
+function setup(reply: (path: string, init: RequestInit) => Response, project = 'project') {
     const calls: {path: string; init: RequestInit}[] = []
     globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
         const path = String(url).replace('http://runtime', '')
         calls.push({path, init}); return reply(path, init)
     }) as typeof fetch
-    return {adapter: new GcpMonitoringAdapter(new GcpRestRuntimeClient('http://runtime', 'project', 'region')), calls}
+    return {adapter: new GcpMonitoringAdapter(new GcpRestRuntimeClient('http://runtime', project, 'region')), calls}
 }
 describe('Monitoring configurations', () => {
     for (const kind of ['alertPolicies', 'notificationChannels', 'uptimeCheckConfigs']) {
@@ -58,4 +58,19 @@ describe('Monitoring configurations', () => {
         await expect(adapter.create({values: {kind: 'alertPolicies', configuration: '{}'}})).rejects.toThrow('Invalid conditions')
         expect(await adapter.get('projects/project/alertPolicies/missing')).toBeNull()
     })
+})
+
+test('accepts the configured project number and canonical ID but rejects a different project', async () => {
+    const canonical = 'projects/canonical-project/notificationChannels/channel'
+    const {adapter, calls} = setup((path, init) => {
+        if (path === '/v1/projects/123456789') return Response.json({projectId: 'canonical-project', projectNumber: '123456789'})
+        if (init.method === 'DELETE') return Response.json({})
+        return Response.json({name: canonical, displayName: 'channel'})
+    }, '123456789')
+    const created = await adapter.create({values: {kind: 'notificationChannels', configuration: {type: 'email'}}})
+    expect((await adapter.get(created.id))?.id).toBe(canonical)
+    await adapter.delete(created.id)
+    expect(calls.some(call => call.init.method === 'DELETE' && call.path === '/v3/' + canonical)).toBe(true)
+    await expect(adapter.delete('projects/other-project/notificationChannels/channel')).rejects.toBeInstanceOf(ValidationError)
+    expect(calls.filter(call => call.init.method === 'DELETE')).toHaveLength(1)
 })

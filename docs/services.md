@@ -68,6 +68,8 @@ GCP Pub/Sub messages: publish, pull and acknowledge are verified with adapter te
 
 GCP Cloud Monitoring now lists metric descriptors, alert policies, notification channels and uptime checks. Configuration create, inspect and delete were verified against Floci-GCP 0.14.0, including runtime validation errors. The metric descriptor and time-series paths retain their existing behavior. Notification channel label values and sensitive labels are withheld from inspector metadata.
 
+GCP Monitoring via Floci-GCP 0.14.0: configuring the console with a project number permits creation, inspection and deletion by the returned canonical project ID for policies, channels and uptime checks. A foreign project is still rejected.
+
 Known runtime gaps (the adapter is ready, the emulator is not):
 
 - RDS `CreateDBSnapshot`: Floci answers 501; listing works.
