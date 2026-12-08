@@ -129,7 +129,7 @@ describe('project log sinks', () => {
         expect((await api.list({filters: {kind: 'sinks'}}))[0].metadata.writerIdentity).toBe('serviceAccount:writer')
         expect((await api.get(sink.id))?.metadata.filter).toBe('severity>=ERROR')
         expect((await api.update(sink.id, {values: {disabled: 'true'}})).status).toBe('DISABLED')
-        expect(calls.find(call => call.method === 'PATCH')).toMatchObject({path: '/v2/projects/floci-local/sinks/errors?updateMask=disabled', body: {disabled: true}})
+        expect(calls.find(call => call.method === 'PATCH')).toMatchObject({path: '/v2/projects/floci-local/sinks/errors?updateMask=disabled&uniqueWriterIdentity=true', body: {disabled: true}})
         await api.delete(sink.id); expect(await api.get(sink.id)).toBeNull()
     })
     test('empty sinks stay empty and logs remain read-only', async () => {
@@ -148,3 +148,16 @@ describe('project log sinks', () => {
         expect((await adapter().list({filters: {kind: 'sinks'}}))[0].name).toBe('later')
     })
 })
+
+for (const [writer, unique] of [['serviceAccount:cloud-logs@system.gserviceaccount.com', false], ['serviceAccount:service-123@gcp-sa-logging.iam.gserviceaccount.com', true]] as const) {
+    test(`preserves the existing sink writer (${unique ? 'unique' : 'legacy'}) during a state change`, async () => {
+        const patches: string[] = []
+        globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+            if (init.method === 'PATCH') patches.push(String(url))
+            return Response.json({name: 'existing', writerIdentity: writer, disabled: init.method === 'PATCH'})
+        }) as unknown as typeof fetch
+        expect((await adapter().update('projects/floci-local/sinks/existing', {values: {disabled: true}})).status).toBe('DISABLED')
+        expect(new URL(patches[0]).searchParams.get('uniqueWriterIdentity')).toBe(unique ? 'true' : null)
+        expect(new URL(patches[0]).searchParams.get('updateMask')).toBe('disabled')
+    })
+}

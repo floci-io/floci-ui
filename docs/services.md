@@ -68,6 +68,8 @@ GCP Pub/Sub messages: publish, pull and acknowledge are verified with adapter te
 
 GCP Cloud Logging project sinks: list, create, inspect, enable, disable and delete were verified against Floci-GCP 0.14.0. Disabling uses PATCH with updateMask=disabled, preserving the destination and filter. Log rows remain read-only, and the existing entries panel was verified with a real log entry. Log-based metrics remain out of scope.
 
+GCP Logging via Floci-GCP 0.14.0: enabling and disabling a pre-existing unique-writer sink preserves its writer identity. The same change passed through the browser edit form. Legacy writers are covered separately by regression tests.
+
 Known runtime gaps (the adapter is ready, the emulator is not):
 
 - RDS `CreateDBSnapshot`: Floci answers 501; listing works.

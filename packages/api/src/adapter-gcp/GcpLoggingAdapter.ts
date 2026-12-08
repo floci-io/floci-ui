@@ -1,5 +1,5 @@
 import type {CollectionPage, ChildItem, ItemStoreAdapter, PageQuery} from '../cloud-spi/childCollections'
-import {NotSupportedError, RuntimeError, ValidationError} from '../cloud-spi/errors'
+import {NotFoundError, NotSupportedError, RuntimeError, ValidationError} from '../cloud-spi/errors'
 import {gcpLogsSchema} from '../cloud-spi/logsSchema'
 import type {CloudResource, CloudServiceAdapter, CreateResourceInput, ResourceQuery, ServiceSchema, UpdateResourceInput} from '../cloud-spi/types'
 import {gcp, type GcpRuntimeClient} from '../gcp'
@@ -82,7 +82,10 @@ export class GcpLoggingAdapter implements CloudServiceAdapter {
         const path = this.sinkPath(id)
         const value = input.values.disabled
         if (value !== true && value !== false && value !== 'true' && value !== 'false') throw new ValidationError('disabled must be true or false')
-        const sink = await this.client.json<LogSink>(`${path}?updateMask=disabled`, {
+        const current = await this.client.json<LogSink>(path, {}, {emptyOnNotFound: true})
+        if (!current) throw new NotFoundError('Log sink not found')
+        const uniqueWriter = current.writerIdentity && current.writerIdentity !== 'serviceAccount:cloud-logs@system.gserviceaccount.com'
+        const sink = await this.client.json<LogSink>(`${path}?updateMask=disabled${uniqueWriter ? '&uniqueWriterIdentity=true' : ''}`, {
             method: 'PATCH', headers: {'content-type': 'application/json'}, body: JSON.stringify({disabled: value === true || value === 'true'}),
         })
         if (!sink) throw new RuntimeError('Cloud Logging did not return the updated sink')
