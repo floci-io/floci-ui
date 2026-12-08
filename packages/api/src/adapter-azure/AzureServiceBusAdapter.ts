@@ -1,4 +1,4 @@
-import {azure, azureLocation, type AzureRuntimeClient} from '../azure'
+import {azure, azureLocation, azureSubscriptionId, type AzureRuntimeClient} from '../azure'
 import {ConflictError, RuntimeError, ValidationError} from '../cloud-spi/errors'
 import {azureServiceBusSchema} from '../cloud-spi/servicebusSchema'
 import {LegacyServiceBusAdapter} from './LegacyServiceBusAdapter'
@@ -36,7 +36,8 @@ export class AzureServiceBusAdapter implements CloudServiceAdapter {
     schema(): ServiceSchema { return azureServiceBusSchema() }
 
     async list(query: ResourceQuery = {}): Promise<CloudResource[]> {
-        const namespaces = await this.listPath(`/subscriptions/${await this.subscription()}/providers/Microsoft.ServiceBus/namespaces?api-version=${VERSION}`)
+        const subscription = await this.subscription()
+        const namespaces = await this.listPath(`/subscriptions/${subscription}/providers/Microsoft.ServiceBus/namespaces?api-version=${VERSION}`)
         const resources: CloudResource[] = []
         for (const namespace of namespaces) {
             resources.push(this.resource(namespace))
@@ -47,8 +48,10 @@ export class AzureServiceBusAdapter implements CloudServiceAdapter {
                 resources.push(...(await this.listPath(`${topic.id}/subscriptions?api-version=${VERSION}`)).map(record => this.resource(record)))
             }
         }
-        for (const resource of await this.legacy.list()) {
-            if (!namespaces.some(namespace => namespace.name.toLowerCase() === resource.name.toLowerCase())) {
+        const legacy = await this.legacy.list()
+        const managedNames = legacy.length ? await this.armNamespaceNames(subscription, namespaces) : new Set<string>()
+        for (const resource of legacy) {
+            if (!managedNames.has(resource.name.toLowerCase())) {
                 resource.metadata.managementPlane = 'legacy'
                 resource.metadata.childrenUnavailableReason = 'This namespace was created through the legacy API and is not an ARM resource. Child management requires an ARM namespace.'
                 resources.push(resource)
@@ -60,6 +63,7 @@ export class AzureServiceBusAdapter implements CloudServiceAdapter {
 
     async get(id: string): Promise<CloudResource | null> {
         if (!id.includes('/')) {
+            if ((await this.armNamespaceNames(await this.subscription())).has(id.toLowerCase())) return null
             const resource = await this.legacy.get(id)
             if (resource) {
                 resource.metadata.managementPlane = 'legacy'
@@ -92,6 +96,7 @@ export class AzureServiceBusAdapter implements CloudServiceAdapter {
             const group = required(input.values.resourceGroup, 'resourceGroup')
             const groups = await this.json<{value?: {name?: string}[]}>(`/subscriptions/${await this.subscription()}/resourceGroups?api-version=2021-04-01`)
             if (!groups?.value?.some(item => item.name?.toLowerCase() === group.toLowerCase())) throw new ValidationError('Resource group does not exist; create it first')
+            if (await this.legacy.get(name)) throw new ConflictError(`${name} already exists in the legacy API`)
             id = `${group}/${name}`
             body = {location: input.values.location || azureLocation(), sku: {name: 'Standard', tier: 'Standard'}, properties: {}}
         } else {
@@ -109,7 +114,10 @@ export class AzureServiceBusAdapter implements CloudServiceAdapter {
     }
 
     async delete(id: string): Promise<void> {
-        if (!id.includes('/')) return this.legacy.delete(id)
+        if (!id.includes('/')) {
+            if ((await this.armNamespaceNames(await this.subscription())).has(id.toLowerCase())) throw new ValidationError('This namespace is ARM-managed. Use its scoped ARM resource id.')
+            return this.legacy.delete(id)
+        }
         await this.json(await this.path(id), {method: 'DELETE'})
     }
 
@@ -132,12 +140,21 @@ export class AzureServiceBusAdapter implements CloudServiceAdapter {
             status: typeof properties.status === 'string' ? properties.status : typeof properties.provisioningState === 'string' ? properties.provisioningState : null,
             metadata: {resourceId: record.id, resourceGroup: match[1], namespace: parts[0],
                 parentId: parts.length > 1 ? `${match[1]}/${parts.slice(0, -2).join('/')}` : null,
-                managementPlane: 'ARM', ...properties}}
+                managementPlane: 'ARM', ...properties, armChildParent: kind === 'namespace' || kind === 'topic'}}
+    }
+
+    private async armNamespaceNames(selected: string, namespaces?: ArmResource[]): Promise<Set<string>> {
+        const subscriptions = await this.json<{value?: {subscriptionId?: string}[]}>('/subscriptions')
+        const ids = new Set([selected, ...(subscriptions?.value ?? []).flatMap(item => item.subscriptionId ? [encodeURIComponent(item.subscriptionId)] : [])])
+        const groups = await Promise.all([...ids].map(id => id === selected && namespaces
+            ? namespaces
+            : this.listPath(`/subscriptions/${id}/providers/Microsoft.ServiceBus/namespaces?api-version=${VERSION}`)))
+        return new Set(groups.flat().map(namespace => namespace.name.toLowerCase()))
     }
 
     private async subscription(): Promise<string> {
         const result = await this.json<{value?: {subscriptionId?: string}[]}>('/subscriptions')
-        const id = result?.value?.[0]?.subscriptionId
+        const id = azureSubscriptionId(result?.value?.[0]?.subscriptionId ?? '')
         if (!id) throw new RuntimeError('Azure runtime returned no subscription')
         return encodeURIComponent(id)
     }

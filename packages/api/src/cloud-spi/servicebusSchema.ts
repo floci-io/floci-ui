@@ -27,6 +27,7 @@ export function azureServiceBusSchema(): ServiceSchema {
                 type: 'select' as const, required: false,
                 requiredWhen: {field: 'kind', equals: kind}, visibleWhen: {field: 'kind', equals: kind},
                 optionsFrom: kind === 'subscription' ? 'servicebus-topic' : 'servicebus-namespace',
+                optionsState: 'armChildParent',
                 description: 'Select an ARM resource. Legacy namespaces cannot manage children through ARM.',
             })),
 
