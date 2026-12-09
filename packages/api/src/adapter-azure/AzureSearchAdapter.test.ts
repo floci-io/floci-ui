@@ -39,7 +39,7 @@ describe('AzureSearchAdapter', () => {
         await expect(adapter.list()).rejects.toBeInstanceOf(RuntimeError)
     })
     test('inspect includes index statistics without fetching documents', async () => {
-        const {adapter, calls} = setup(path => path.includes('/search.stats') ? {documentCount: 12} : path.includes('-search/indexes') ? {value: [{name: 'products'}]} : record)
+        const {adapter, calls} = setup(path => path.includes('/listAdminKeys?') ? {primaryKey: 'synthetic-key'} : path.includes('/search.stats') ? {documentCount: 12} : path.includes('-search/indexes') ? {value: [{name: 'products'}]} : record)
         expect((await adapter.get('rg/search-test'))?.metadata.indexes).toEqual([{name: 'products', documentCount: 12}])
         expect(calls.some(call => call.path.includes('/docs'))).toBe(false)
     })
@@ -100,4 +100,33 @@ test('honors the configured subscription for discovery and mutations', async () 
         if (previous === undefined) delete process.env.FLOCI_AZURE_SUBSCRIPTION_ID
         else process.env.FLOCI_AZURE_SUBSCRIPTION_ID = previous
     }
+})
+
+test('authenticates index and statistics reads without returning the admin key', async () => {
+    const {adapter, calls} = setup(path => path.includes('/listAdminKeys?') ? {primaryKey: 'synthetic-key'} : path.includes('/search.stats') ? {documentCount: 4} : path.includes('-search/indexes') ? {value: [{name: 'products'}]} : {...record, tags: {team: 'search'}})
+    const resource = await adapter.get('rg/search-test')
+    expect(resource?.metadata.tags).toEqual([{key: 'team', value: 'search'}])
+    expect(resource?.metadata.indexes).toEqual([{name: 'products', documentCount: 4}])
+    expect(calls.find(call => call.path.includes('listAdminKeys'))?.init.method).toBe('POST')
+    for (const call of calls.filter(call => call.path.includes('-search/indexes'))) expect(new Headers(call.init.headers).get('api-key')).toBe('synthetic-key')
+    expect(JSON.stringify(resource)).not.toContain('synthetic-key')
+})
+test('keeps ARM details when admin keys or index reads are unavailable', async () => {
+    for (const fail of ['keys', 'indexes']) {
+        const {adapter, calls} = setup(path => {
+            if (path.includes('/listAdminKeys?')) { if (fail === 'keys') throw new RuntimeError('unavailable'); return {primaryKey: 'key'} }
+            if (path.includes('-search/indexes')) throw new RuntimeError('unavailable')
+            return record
+        })
+        const resource = await adapter.get('rg/search-test')
+        expect(resource?.name).toBe(record.name)
+        expect(resource?.metadata.indexes).toBeUndefined()
+        expect(resource?.metadata.indexesUnavailableReason).toBeTruthy()
+        if (fail === 'keys') expect(calls.some(call => call.path.includes('-search/indexes'))).toBe(false)
+    }
+})
+test('duplicate preflight uses ARM only, independent of data-plane failures', async () => {
+    const {adapter, calls} = setup(path => path.includes('resourceGroups?') ? {value: [{name: 'rg'}]} : record)
+    await expect(adapter.create({values: {name: 'search-test', resourceGroup: 'rg'}})).rejects.toBeInstanceOf(ConflictError)
+    expect(calls.some(call => call.path.includes('listAdminKeys') || call.path.includes('-search/indexes'))).toBe(false)
 })

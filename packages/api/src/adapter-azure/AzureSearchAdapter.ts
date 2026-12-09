@@ -46,11 +46,18 @@ export class AzureSearchAdapter implements CloudServiceAdapter {
         if (!record) return null
         const resource = this.resource(record)
         const name = encodeURIComponent(record.name)
-        const indexes = await this.listPath(`/${name}-search/indexes?api-version=2025-09-01`)
-        resource.metadata.indexes = await Promise.all(indexes.map(async index => {
-            const stats = await this.json<{documentCount?: number}>(`/${name}-search/indexes/${encodeURIComponent(index.name)}/search.stats?api-version=2025-09-01`)
-            return {name: index.name, documentCount: stats?.documentCount ?? null}
-        }))
+        try {
+            const keys = await this.json<{primaryKey?: string}>(path.replace('?', '/listAdminKeys?'), {method: 'POST'})
+            if (!keys?.primaryKey) throw new RuntimeError('No search admin key returned')
+            const headers = {'api-key': keys.primaryKey}
+            const indexes = await this.listPath(`/${name}-search/indexes?api-version=2025-09-01`, {headers})
+            resource.metadata.indexes = await Promise.all(indexes.map(async index => {
+                const stats = await this.json<{documentCount?: number}>(`/${name}-search/indexes/${encodeURIComponent(index.name)}/search.stats?api-version=2025-09-01`, {headers})
+                return {name: index.name, documentCount: stats?.documentCount ?? null}
+            }))
+        } catch {
+            resource.metadata.indexesUnavailableReason = 'Index details could not be loaded. The runtime must provide an admin key and allow data-plane reads.'
+        }
         return resource
     }
 
@@ -65,7 +72,7 @@ export class AzureSearchAdapter implements CloudServiceAdapter {
         const subscription = await this.subscription()
         const groups = await this.json<{value?: {name?: string}[]}>(`/subscriptions/${subscription}/resourceGroups?api-version=2021-04-01`)
         if (!groups?.value?.some(item => item.name?.toLowerCase() === group.toLowerCase())) throw new ValidationError('Resource group does not exist; create it first')
-        if (await this.get(id)) throw new ConflictError(`${name} already exists`)
+        if (await this.json<ArmResource>(await this.path(id), {}, true)) throw new ConflictError(`${name} already exists`)
         const record = await this.json<ArmResource>(await this.path(id), {method: 'PUT', body: JSON.stringify(body)})
         if (!record) throw new RuntimeError('Azure create returned no resource')
         return this.resource(record)
@@ -88,7 +95,7 @@ export class AzureSearchAdapter implements CloudServiceAdapter {
             type: 'search-service', region: record.location ?? null, createdAt: null,
             status: String(properties.status ?? properties.provisioningState ?? ''),
             metadata: {resourceId: record.id, resourceGroup: group, sku: record.sku?.name,
-                provisioningState: properties.provisioningState, endpoint: properties.endpoint, tags: record.tags}}
+                provisioningState: properties.provisioningState, endpoint: properties.endpoint, tags: Object.entries(record.tags ?? {}).map(([key, value]) => ({key, value}))}}
     }
 
     private async subscription(): Promise<string> {
@@ -107,14 +114,14 @@ export class AzureSearchAdapter implements CloudServiceAdapter {
         return text ? JSON.parse(text) as T : null
     }
 
-    private async listPath(path: string): Promise<ArmResource[]> {
+    private async listPath(path: string, init: RequestInit = {}): Promise<ArmResource[]> {
         const resources: ArmResource[] = []
         const seen = new Set<string>()
         let next: string | null = path
         while (next) {
             if (seen.has(next) || seen.size >= 100) throw new RuntimeError('Azure runtime returned a pagination loop')
             seen.add(next)
-            const page: {value?: ArmResource[]; nextLink?: string} | null = await this.json(next)
+            const page: {value?: ArmResource[]; nextLink?: string} | null = await this.json(next, init)
             resources.push(...(page?.value ?? []))
             if (!page?.nextLink) break
             const url: URL = new URL(page.nextLink, this.client.endpoint)
