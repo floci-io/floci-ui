@@ -58,13 +58,28 @@ export class GcpMonitoringConfiguration {
         const {name, displayName, ...properties} = record
         if (kind === 'alertPolicies') properties.notificationChannels = record.notificationChannels ?? []
         if (kind === 'notificationChannels') delete properties.sensitiveLabels
-        // Channel labels may contain webhook credentials. Only their names belong in an inspector.
         if (kind === 'notificationChannels' && properties.labels && typeof properties.labels === 'object') {
-            properties.labels = Object.keys(properties.labels).map(key => key)
+            properties.labels = Object.fromEntries(Object.entries(properties.labels).filter(([key]) => !credentialLabel(key)))
+        }
+        if (kind === 'uptimeCheckConfigs' && properties.httpCheck && typeof properties.httpCheck === 'object') {
+            const check = {...properties.httpCheck as Record<string, unknown>}
+            delete check.authInfo
+            delete check.serviceAgentAuthentication
+            if (check.headers && typeof check.headers === 'object') {
+                check.headers = Object.fromEntries(Object.entries(check.headers).filter(([key]) => !credentialHeader(key)))
+            }
+            properties.httpCheck = check
         }
         return {id: name, name: displayName || name.split('/').at(-1)!, cloud: 'gcp', service: 'cloudwatch',
             type: kind === 'alertPolicies' ? 'alert-policy' : kind === 'notificationChannels' ? 'notification-channel' : 'uptime-check',
             region: null, createdAt: null, status: typeof properties.enabled === 'boolean' ? properties.enabled ? 'ENABLED' : 'DISABLED' : null,
             metadata: {resourcePath: name, displayName, ...properties}}
     }
+}
+
+function credentialLabel(key: string): boolean {
+    return /username|password|secret|token|api[_-]?key|authorization/i.test(key)
+}
+function credentialHeader(key: string): boolean {
+    return /^(authorization|proxy-authorization|cookie|set-cookie|x-api-key|api-key)$/i.test(key)
 }

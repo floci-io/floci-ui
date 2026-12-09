@@ -68,7 +68,8 @@ GCP Pub/Sub messages: publish, pull and acknowledge are verified with adapter te
 
 GCP Cloud Monitoring now lists metric descriptors, alert policies, notification channels and uptime checks. Configuration create, inspect and delete were verified against Floci-GCP 0.14.0, including runtime validation errors. The metric descriptor and time-series paths retain their existing behavior. Notification channel label values and sensitive labels are withheld from inspector metadata.
 
-GCP Monitoring via Floci-GCP 0.14.0: configuring the console with a project number permits creation, inspection and deletion by the returned canonical project ID for policies, channels and uptime checks. A foreign project is still rejected.
+
+AWS API Gateway v2 via Floci core 2.6.0: HTTP and WebSocket APIs list and inspect correctly with the regenerated frozen lockfiles. The corrected schema also merges cleanly with current main. A separate integration against main passed 3425 API and 681 frontend tests, type-check, build and lint. No history was rewritten.
 
 Known runtime gaps (the adapter is ready, the emulator is not):
 

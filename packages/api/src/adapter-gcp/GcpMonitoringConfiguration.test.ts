@@ -45,7 +45,7 @@ describe('Monitoring configurations', () => {
         const {adapter} = setup(() => Response.json({name: 'projects/project/notificationChannels/1', labels: {auth_token: 'secret'}, sensitiveLabels: {authToken: 'secret'}}))
         const resource = await adapter.get('projects/project/notificationChannels/1')
         expect(JSON.stringify(resource)).not.toContain('secret')
-        expect(resource?.metadata.labels).toEqual(['auth_token'])
+        expect(resource?.metadata.labels).toEqual({})
     })
     test('rejects malformed JSON and foreign project ids', async () => {
         const {adapter, calls} = setup(() => Response.json({}))
@@ -73,4 +73,18 @@ test('accepts the configured project number and canonical ID but rejects a diffe
     expect(calls.some(call => call.init.method === 'DELETE' && call.path === '/v3/' + canonical)).toBe(true)
     await expect(adapter.delete('projects/other-project/notificationChannels/channel')).rejects.toBeInstanceOf(ValidationError)
     expect(calls.filter(call => call.init.method === 'DELETE')).toHaveLength(1)
+})
+
+test('preserves non-secret channel labels and redacts uptime credentials on all reads', async () => {
+    const channel = {name: 'projects/project/notificationChannels/email', labels: {email_address: 'test@example.test', auth_token: 'channel-secret', password: 'channel-secret'}, sensitiveLabels: {password: 'channel-secret'}}
+    const uptime = {name: 'projects/project/uptimeCheckConfigs/site', httpCheck: {path: '/status', authInfo: {username: 'user', password: 'uptime-secret'}, headers: {aUtHoRiZaTiOn: 'uptime-secret', Cookie: 'uptime-secret', 'X-Trace': 'trace-id'}}}
+    const {adapter} = setup(path => Response.json(path.includes('/notificationChannels') ? channel : path.includes('uptimeCheckConfigs?') ? {uptimeCheckConfigs: [uptime]} : uptime))
+    expect((await adapter.get(channel.name))?.metadata.labels).toEqual({email_address: 'test@example.test'})
+    const inspected = await adapter.get(uptime.name)
+    const listed = await adapter.list({filters: {kind: 'uptimeCheckConfigs'}})
+    const created = await adapter.create({values: {kind: 'uptimeCheckConfigs', configuration: uptime}})
+    for (const resource of [inspected, ...listed, created]) {
+        expect(JSON.stringify(resource)).not.toContain('uptime-secret')
+        expect(resource?.metadata.httpCheck).toEqual({path: '/status', headers: {'X-Trace': 'trace-id'}})
+    }
 })
