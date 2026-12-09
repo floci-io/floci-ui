@@ -1,7 +1,8 @@
 import {SaxesParser} from 'saxes'
 import {ConflictError, RuntimeError, ValidationError} from '../cloud-spi/errors'
 import {azureQueueSchema} from '../cloud-spi/queueSchema'
-import {azure, type AzureRuntimeClient} from '../azure'
+import type {AzureRuntimeClient} from '../azure'
+import {azureQueueStorage} from '../azureSharedKey'
 import type {
     CloudResource,
     CloudServiceAdapter,
@@ -23,7 +24,7 @@ export class AzureQueueAdapter implements CloudServiceAdapter {
     readonly cloud = 'azure' as const
     readonly service = 'queue' as const
 
-    constructor(private readonly client: AzureRuntimeClient = azure) {}
+    constructor(private readonly client: AzureRuntimeClient = azureQueueStorage) {}
 
     schema(): ServiceSchema {
         return azureQueueSchema()

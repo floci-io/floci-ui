@@ -1,4 +1,5 @@
-import {azure, type AzureRuntimeClient} from '../azure'
+import type {AzureRuntimeClient} from '../azure'
+import {azureTableStorage} from '../azureSharedKey'
 import {RuntimeError, ValidationError} from '../cloud-spi/errors'
 import {azureTableSchema} from '../cloud-spi/tableSchema'
 import type {CloudResource, CloudServiceAdapter, CreateResourceInput, ResourceQuery, ServiceSchema} from '../cloud-spi/types'
@@ -9,7 +10,7 @@ export class AzureTableAdapter implements CloudServiceAdapter {
     readonly cloud = 'azure' as const
     readonly service = 'table' as const
 
-    constructor(private readonly client: AzureRuntimeClient = azure) {}
+    constructor(private readonly client: AzureRuntimeClient = azureTableStorage) {}
 
     schema(): ServiceSchema {
         return azureTableSchema()
