@@ -161,3 +161,14 @@ for (const [writer, unique] of [['serviceAccount:cloud-logs@system.gserviceaccou
         expect(new URL(patches[0]).searchParams.get('updateMask')).toBe('disabled')
     })
 }
+
+test('creates a unique writer for cross-project destinations', async () => {
+    let requested = ''
+    globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+        requested = String(url)
+        return Response.json({...JSON.parse(String(init.body)), writerIdentity: 'serviceAccount:unique'})
+    }) as unknown as typeof fetch
+    const resource = await adapter().create({values: {name: 'cross', destination: 'pubsub.googleapis.com/projects/another/topics/audit'}})
+    expect(new URL(requested).searchParams.get('uniqueWriterIdentity')).toBe('true')
+    expect(resource.metadata.writerIdentity).toBe('serviceAccount:unique')
+})

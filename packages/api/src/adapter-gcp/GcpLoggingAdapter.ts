@@ -70,7 +70,7 @@ export class GcpLoggingAdapter implements CloudServiceAdapter {
     async create(input: CreateResourceInput): Promise<CloudResource> {
         const name = text(input.values.name, 'name')
         const destination = text(input.values.destination, 'destination')
-        const sink = await this.client.json<LogSink>(`/v2/projects/${encodeURIComponent(this.client.project)}/sinks`, {
+        const sink = await this.client.json<LogSink>(`/v2/projects/${encodeURIComponent(this.client.project)}/sinks?uniqueWriterIdentity=true`, {
             method: 'POST', headers: {'content-type': 'application/json'},
             body: JSON.stringify({name, destination, filter: input.values.filter ?? '', disabled: false}),
         })

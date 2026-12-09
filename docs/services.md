@@ -68,7 +68,8 @@ GCP Pub/Sub messages: publish, pull and acknowledge are verified with adapter te
 
 GCP Cloud Logging project sinks: list, create, inspect, enable, disable and delete were verified against Floci-GCP 0.14.0. Disabling uses PATCH with updateMask=disabled, preserving the destination and filter. Log rows remain read-only, and the existing entries panel was verified with a real log entry. Log-based metrics remain out of scope.
 
-GCP Logging via Floci-GCP 0.14.0: enabling and disabling a pre-existing unique-writer sink preserves its writer identity. The same change passed through the browser edit form. Legacy writers are covered separately by regression tests.
+
+AWS API Gateway v2 via Floci core 2.6.0: HTTP and WebSocket APIs list and inspect correctly with the regenerated frozen lockfiles. The corrected schema also merges cleanly with current main. A separate integration against main passed 3425 API and 681 frontend tests, type-check, build and lint. No history was rewritten.
 
 Known runtime gaps (the adapter is ready, the emulator is not):
 
