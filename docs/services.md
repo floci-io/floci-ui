@@ -68,7 +68,8 @@ GCP Pub/Sub messages: publish, pull and acknowledge are verified with adapter te
 
 Azure Service Bus: ARM namespaces, queues, topics and subscriptions were verified against Floci-AZ latest on 2026-12-07 with adapter tests, live CRUD and browser checks. Namespace and topic inspection lists their children, with lock duration, delivery count and TTL on entity inspection. Legacy namespaces stay visible and keep their original API for inspect and delete; they are not ARM resources and cannot manage children through ARM. AMQP messaging is not offered.
 
-Azure Service Bus via Floci-AZ 0.18.0: the configured subscription is honored, foreign ARM brokers are excluded from legacy rows, and a genuine legacy namespace remains visible and inspectable. Child parent selectors contain ARM resources only. Queue creation from the browser passed. ARM create refuses to adopt a legacy broker. Legacy namespaces retain /{account}-servicebus/namespaces for inspection and deletion; ARM resources use Microsoft.ServiceBus management routes.
+
+AWS API Gateway v2 via Floci core 2.6.0: HTTP and WebSocket APIs list and inspect correctly with the regenerated frozen lockfiles. The corrected schema also merges cleanly with current main. A separate integration against main passed 3425 API and 681 frontend tests, type-check, build and lint. No history was rewritten.
 
 Known runtime gaps (the adapter is ready, the emulator is not):
 
