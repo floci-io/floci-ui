@@ -396,10 +396,15 @@ export const SERVICE_CATALOG = {
         order: 20,
     },
     organizations: {
+        globalIn: ['aws'],
         displayName: 'Organizations',
+        displayNameByCloud: {aws: 'Organizations'},
         description: 'Browse the member accounts, links and invitations of an organization.',
-        descriptionByCloud: {oci: 'Browse child tenancies, links and invitations of an organization.'},
-        docsSlugByCloud: {oci: 'organizations'},
+        descriptionByCloud: {
+            aws: 'Browse the organizational units and member accounts of an organization.',
+            oci: 'Browse child tenancies, links and invitations of an organization.',
+        },
+        docsSlugByCloud: {aws: 'organizations', oci: 'organizations'},
         iconKey: 'iam',
         group: 'Provisioning',
         order: 40,
