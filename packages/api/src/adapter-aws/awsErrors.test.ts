@@ -156,6 +156,31 @@ describe('ecs errors carry HTTP 400 and must not fall through to it', () => {
     })
 })
 
+/** Floci Organizations answers these with HTTP 400, verified against `floci/floci:latest-compat`. */
+describe('organizations errors carry HTTP 400 and must not fall through to it', () => {
+    test('a missing unit, account, request or parent is a 404', () => {
+        for (const name of [
+            'OrganizationalUnitNotFoundException',
+            'AccountNotFoundException',
+            'CreateAccountStatusNotFoundException',
+            'ParentNotFoundException',
+        ]) {
+            expect(mapAwsSdkError(sdkError(name, {$metadata: {httpStatusCode: 400}}))?.status).toBe(404)
+        }
+    })
+
+    test('a duplicate or a unit that still holds something is a 409', () => {
+        for (const name of [
+            'DuplicateOrganizationalUnitException',
+            'DuplicateAccountException',
+            'AlreadyInOrganizationException',
+            'OrganizationalUnitNotEmptyException',
+        ]) {
+            expect(mapAwsSdkError(sdkError(name, {$metadata: {httpStatusCode: 400}}))?.status).toBe(409)
+        }
+    })
+})
+
 describe('cloudfront errors', () => {
     test('a missing distribution or invalidation is a 404', () => {
         for (const name of ['NoSuchDistribution', 'NoSuchInvalidation']) {
