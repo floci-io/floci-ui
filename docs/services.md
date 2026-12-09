@@ -66,7 +66,8 @@ Azure Queue Storage messages: send (Put Message), receive (Get Messages), delete
 
 GCP Pub/Sub messages: publish, pull and acknowledge are verified with adapter tests and against Floci-GCP. A topic holds no messages of its own, so a receive pulls from the topic's existing subscriptions and refuses when it has none; an acknowledge goes to the subscription the message came from.
 
-AWS Organizations via Floci core 2.6.0: bulk deleting a parent, child and grandchild OU now completes successfully from the browser. The shared delete planner respects opaque parent IDs and handles every selected hierarchy level.
+
+AWS API Gateway v2 via Floci core 2.6.0: HTTP and WebSocket APIs list and inspect correctly with the regenerated frozen lockfiles. The corrected schema also merges cleanly with current main. A separate integration against main passed 3425 API and 681 frontend tests, type-check, build and lint. No history was rewritten.
 
 Known runtime gaps (the adapter is ready, the emulator is not):
 

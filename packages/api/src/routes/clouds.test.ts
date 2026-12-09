@@ -690,7 +690,7 @@ describe('cloud schema routes', () => {
 
         expect(res.status).toBe(200)
         expect(await res.json()).toEqual(entries)
-        expect(received).toEqual({resourceId: logName, query: 'severity>=ERROR', page: {cursor: 'next-page', limit: 25}})
+        expect(received).toEqual({resourceId: logName, query: 'severity>=ERROR', page: {cursor: 'next-page', limit: 25, signal: expect.any(AbortSignal)}})
     })
 
     test('runs a Logs Insights query through the route', async () => {
@@ -1960,7 +1960,7 @@ describe('child collection routes', () => {
 
         expect(res.status).toBe(200)
         expect(await res.json()).toEqual({items: stubItems.items, nextCursor: 'next-token'})
-        expect(seen).toEqual({resourceId: 'table-1', query: 'SELECT * FROM "table-1"', page: {cursor: 'token-1', limit: 10}})
+        expect(seen).toEqual({resourceId: 'table-1', query: 'SELECT * FROM "table-1"', page: {cursor: 'token-1', limit: 10, signal: expect.any(AbortSignal)}})
     })
 
     test('defaults a flat query to the first page', async () => {
@@ -1982,7 +1982,7 @@ describe('child collection routes', () => {
             body: JSON.stringify({query: 'SELECT * FROM "table-1"', cursor: null}),
         })
 
-        expect(seen).toEqual({cursor: undefined, limit: 100})
+        expect(seen).toEqual({cursor: undefined, limit: 100, signal: expect.any(AbortSignal)})
     })
 
     test.each([
