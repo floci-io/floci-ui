@@ -145,7 +145,7 @@ export function ociOkeSchema(): ServiceSchema {
                 type: 'text',
                 required: true,
                 span: true,
-                description: 'OKE requires the OCID of the VCN the cluster runs in. Floci-OCI has no networking service and does not check that the VCN exists, so locally any ocid1.vcn... value is accepted.',
+                description: 'Use the OCID of the VCN the cluster runs in. Create and inspect VCNs in Networking.',
                 validation: {pattern: '^ocid1\\.vcn\\.', message: 'Use a VCN OCID starting with ocid1.vcn.'},
             },
         ],

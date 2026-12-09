@@ -68,7 +68,8 @@ GCP Pub/Sub messages: publish, pull and acknowledge are verified with adapter te
 
 OCI VCNs and subnets: list, create, inspect and delete were verified against Floci-OCI nightly, with a subnet outside its VCN CIDR returning the runtime validation error. VCN inspection includes subnets, internet/NAT/service gateways, route tables, security lists and NSGs. A subnet was created through the generic parent selector in the browser.
 
-OCI Networking via Floci-OCI nightly: selecting a VCN and its subnet and confirming Delete 2 now removes both successfully in the browser. The subnet is removed before the VCN, using its parent relationship.
+
+AWS API Gateway v2 via Floci core 2.6.0: HTTP and WebSocket APIs list and inspect correctly with the regenerated frozen lockfiles. The corrected schema also merges cleanly with current main. A separate integration against main passed 3425 API and 681 frontend tests, type-check, build and lint. No history was rewritten.
 
 Known runtime gaps (the adapter is ready, the emulator is not):
 

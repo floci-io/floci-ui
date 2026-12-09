@@ -1,3 +1,4 @@
+import {OciServiceAvailability} from './OciServiceAvailability'
 import {RuntimeError, ValidationError} from '../cloud-spi/errors'
 import {ociNetworkingSchema} from '../cloud-spi/networkingSchema'
 import type {CloudResource, CloudServiceAdapter, CreateResourceInput, ResourceQuery, ServiceSchema} from '../cloud-spi/types'
@@ -9,7 +10,11 @@ interface NetworkResource {id?: string; displayName?: string; compartmentId?: st
 export class OciNetworkingAdapter implements CloudServiceAdapter {
     readonly cloud = 'oci' as const
     readonly service = 'networking' as const
-    constructor(private readonly client: OciRuntimeClient = oci) {}
+    private readonly availability: OciServiceAvailability
+    constructor(private readonly client: OciRuntimeClient = oci) {
+        this.availability = new OciServiceAvailability(client, 'networking', 'Networking')
+    }
+    async resolveDescriptorOverride() { return this.availability.resolve() }
     schema(): ServiceSchema { return ociNetworkingSchema() }
     async list(query: ResourceQuery = {}): Promise<CloudResource[]> {
         const kind = query.filters?.kind
