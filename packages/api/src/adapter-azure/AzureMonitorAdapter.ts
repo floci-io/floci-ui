@@ -88,8 +88,9 @@ export class AzureMonitorAdapter implements CloudServiceAdapter {
         const properties = record.properties ?? {}
         const component = /\/Microsoft.Insights\/components\//i.test(record.id)
         const type = component ? 'component' : 'workspace'
+        const createdAt = properties[component ? 'CreationDate' : 'createdDate']
         return {id: `${type}/${group}/${record.name}`, name: record.name, cloud: this.cloud, service: this.service,
-            type, region: record.location ?? null, createdAt: typeof properties.CreationDate === 'string' ? properties.CreationDate : null,
+            type, region: record.location ?? null, createdAt: typeof createdAt === 'string' ? createdAt : null,
             status: typeof properties.provisioningState === 'string' ? properties.provisioningState : null,
             ...(component ? {unavailableActions: {delete: 'Only workspaces can be deleted from this view'}} : {}),
             metadata: {resourceId: record.id, resourceGroup: group, workspaceId: properties.customerId,

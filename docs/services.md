@@ -68,7 +68,8 @@ GCP Pub/Sub messages: publish, pull and acknowledge are verified with adapter te
 
 Azure Monitor workspaces and Application Insights components: list and inspect were verified against Floci-AZ latest on 2026-12-07. Workspace create and delete, workspace id, retention, SKU and component connection strings were checked through the generic API and browser, with adapter tests. Components are read-only here. KQL execution is not offered.
 
-Azure Monitor via Floci-AZ 0.18.0: workspace and component requests honor the configured subscription. The workspace inspector displays the ARM tags as shared key/value pairs. Workspace create/delete and preservation of a default-subscription decoy passed.
+
+AWS API Gateway v2 via Floci core 2.6.0: HTTP and WebSocket APIs list and inspect correctly with the regenerated frozen lockfiles. The corrected schema also merges cleanly with current main. A separate integration against main passed 3425 API and 681 frontend tests, type-check, build and lint. No history was rewritten.
 
 Known runtime gaps (the adapter is ready, the emulator is not):
 

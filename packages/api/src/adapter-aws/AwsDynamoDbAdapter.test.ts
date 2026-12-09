@@ -23,7 +23,7 @@ type Command =
     | QueryCommand
     | ScanCommand
 
-function fakeClient(send: (command: Command) => Promise<unknown>): DynamoDBClient {
+function fakeClient(send: (command: Command, options?: {abortSignal?: AbortSignal}) => Promise<unknown>): DynamoDBClient {
     return {send} as unknown as DynamoDBClient
 }
 
@@ -676,17 +676,165 @@ describe('AwsDynamoDbAdapter', () => {
         const result = await new AwsDynamoDbAdapter(client).items.queryItems!(
             'orders',
             '  SELECT * FROM "orders" WHERE total > 10  ',
+            {limit: 1},
         )
 
-        expect(statements[0].input).toEqual({
+        expect(statements.map(({input}) => input)).toEqual([{
             Statement: 'SELECT * FROM "orders" WHERE total > 10',
-            Limit: 100,
+            Limit: 1,
             NextToken: undefined,
-        })
+        }])
         expect(result).toEqual({
             items: [childItem({id: 'order-1'}, {id: 'order-1', total: '9007199254740993', tags: ['new']})],
             nextCursor: 'token-2',
         })
+    })
+
+    test('sends the default page size to ExecuteStatement', async () => {
+        let captured: ExecuteStatementCommand | undefined
+        const client = fakeClient(async (command) => {
+            if (command instanceof DescribeTableCommand) {
+                return {Table: {KeySchema: [{AttributeName: 'id', KeyType: 'HASH'}]}}
+            }
+            captured = command as ExecuteStatementCommand
+            return {Items: []}
+        })
+
+        await new AwsDynamoDbAdapter(client).items.queryItems!('orders', 'SELECT * FROM "orders"')
+
+        expect(captured?.input.Limit).toBe(100)
+    })
+
+    test('follows NextToken past filtered pages that matched nothing', async () => {
+        const responses = [
+            {Items: [], NextToken: 't1'},
+            {Items: [], NextToken: 't2'},
+            {Items: [{id: {S: 'order-250'}}], NextToken: 't3'},
+            {Items: []},
+        ]
+        const tokens: Array<string | undefined> = []
+        const client = fakeClient(async (command) => {
+            if (command instanceof DescribeTableCommand) {
+                return {Table: {KeySchema: [{AttributeName: 'id', KeyType: 'HASH'}]}}
+            }
+            tokens.push((command as ExecuteStatementCommand).input.NextToken)
+            return responses[tokens.length - 1]
+        })
+
+        const result = await new AwsDynamoDbAdapter(client).items.queryItems!(
+            'orders',
+            'SELECT * FROM "orders" WHERE id = \'order-250\'',
+            {limit: 1},
+        )
+
+        expect(tokens).toEqual([undefined, 't1', 't2'])
+        expect(result).toEqual({items: [childItem({id: 'order-250'}, {id: 'order-250'})], nextCursor: 't3'})
+    })
+
+    test('stops following NextToken once the page is full', async () => {
+        const responses = [
+            {Items: [{id: {S: 'a'}}], NextToken: 't1'},
+            {Items: [{id: {S: 'b'}}, {id: {S: 'c'}}], NextToken: 't2'},
+            {Items: [{id: {S: 'd'}}]},
+        ]
+        let calls = 0
+        const client = fakeClient(async (command) => {
+            if (command instanceof DescribeTableCommand) {
+                return {Table: {KeySchema: [{AttributeName: 'id', KeyType: 'HASH'}]}}
+            }
+            return responses[calls++]
+        })
+
+        const result = await new AwsDynamoDbAdapter(client).items.queryItems!(
+            'orders',
+            'SELECT * FROM "orders"',
+            {limit: 2},
+        )
+
+        expect(calls).toBe(2)
+        expect(result.items.map(({id}) => id)).toEqual(['{"id":"a"}', '{"id":"b"}', '{"id":"c"}'])
+        expect(result.nextCursor).toBe('t2')
+    })
+
+    test('returns the last NextToken once many empty pages use up the fill budget', async () => {
+        let clock = 0
+        let calls = 0
+        const client = fakeClient(async (command) => {
+            if (command instanceof DescribeTableCommand) {
+                return {Table: {KeySchema: [{AttributeName: 'id', KeyType: 'HASH'}]}}
+            }
+            calls += 1
+            clock += 100
+            return {Items: [], NextToken: `t${calls}`}
+        })
+        const adapter = new AwsDynamoDbAdapter(client, {statementFillBudgetMs: 5_000, now: () => clock})
+
+        const result = await adapter.items.queryItems!('orders', 'SELECT * FROM "orders" WHERE id = \'missing\'')
+
+        expect(calls).toBe(50)
+        expect(result).toEqual({items: [], nextCursor: 't50'})
+    })
+
+    test('keeps the rows found before the fill budget ran out', async () => {
+        let clock = 0
+        let calls = 0
+        const client = fakeClient(async (command) => {
+            if (command instanceof DescribeTableCommand) {
+                return {Table: {KeySchema: [{AttributeName: 'id', KeyType: 'HASH'}]}}
+            }
+            calls += 1
+            clock += 1_000
+            return calls === 1 ? {Items: [{id: {S: 'order-1'}}], NextToken: 't1'} : {Items: [], NextToken: `t${calls}`}
+        })
+        const adapter = new AwsDynamoDbAdapter(client, {statementFillBudgetMs: 3_000, now: () => clock})
+
+        const result = await adapter.items.queryItems!('orders', 'SELECT * FROM "orders" WHERE total > 10', {limit: 10})
+
+        expect(calls).toBe(3)
+        expect(result).toEqual({items: [childItem({id: 'order-1'}, {id: 'order-1'})], nextCursor: 't3'})
+    })
+
+    test('stops following NextToken once the request is aborted', async () => {
+        const controller = new AbortController()
+        const signals: Array<AbortSignal | undefined> = []
+        const client = fakeClient(async (command, options) => {
+            if (command instanceof DescribeTableCommand) {
+                return {Table: {KeySchema: [{AttributeName: 'id', KeyType: 'HASH'}]}}
+            }
+            signals.push(options?.abortSignal)
+            if (signals.length === 2) controller.abort()
+            return {Items: [], NextToken: `t${signals.length}`}
+        })
+
+        await expect(new AwsDynamoDbAdapter(client).items.queryItems!(
+            'orders',
+            'SELECT * FROM "orders" WHERE id = \'missing\'',
+            {signal: controller.signal},
+        )).rejects.toMatchObject({name: 'AbortError'})
+        expect(signals).toEqual([controller.signal, controller.signal])
+    })
+
+    test('keeps keyless projected rows unique across followed pages', async () => {
+        const responses = [
+            {Items: [{total: {N: '1'}}, {total: {N: '2'}}], NextToken: 't1'},
+            {Items: [{total: {N: '3'}}, {total: {N: '4'}}]},
+        ]
+        let calls = 0
+        const client = fakeClient(async (command) => {
+            if (command instanceof DescribeTableCommand) {
+                return {Table: {KeySchema: [{AttributeName: 'id', KeyType: 'HASH'}]}}
+            }
+            return responses[calls++]
+        })
+
+        const result = await new AwsDynamoDbAdapter(client).items.queryItems!(
+            'orders',
+            'SELECT total FROM "orders"',
+            {limit: 10},
+        )
+
+        expect(result.items.map(({id}) => id)).toEqual(['row-0', 'row-1', 'row-2', 'row-3'])
+        expect(result.nextCursor).toBeNull()
     })
 
     test('continues a PartiQL statement with its NextToken and page size', async () => {

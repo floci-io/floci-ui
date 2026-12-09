@@ -121,3 +121,10 @@ test('maps ARM tags to shared inspector pairs', async () => {
     const {adapter} = setup(() => ({...record, tags: {owner: 'review', environment: 'local'}}))
     expect((await adapter.get('workspace/rg/workspace-test'))?.metadata.tags).toEqual([{key: 'owner', value: 'review'}, {key: 'environment', value: 'local'}])
 })
+
+test('uses workspace createdDate and component CreationDate independently', async () => {
+    const createdDate = '2026-12-09T10:00:00Z'
+    const {adapter} = setup(path => path.includes('/components/') ? {...record, id: record.id.replace('Microsoft.OperationalInsights/workspaces', 'Microsoft.Insights/components'), properties: {createdDate: 'wrong', CreationDate: createdDate}} : {...record, properties: {createdDate, CreationDate: 'wrong'}})
+    expect((await adapter.get('workspace/rg/workspace-test'))?.createdAt).toBe(createdDate)
+    expect((await adapter.get('component/rg/workspace-test'))?.createdAt).toBe(createdDate)
+})
