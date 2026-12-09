@@ -14,7 +14,9 @@ export function GcpServiceAccountStateSection({resource, runtimeReachable}: {res
     const known = disabled || resource.status === 'ENABLED'
     const toggle = useMutation({
         mutationFn: () => updateCloudResource('gcp', 'identity', resource.id, {disabled: !disabled}),
-        onSuccess: () => {
+        onSuccess: (updated) => {
+            queryClient.setQueryData(cloudQueryKeys.explorerResource('gcp', 'identity', accountId, region, resource.id), updated)
+            queryClient.setQueriesData<CloudResource[]>({queryKey: cloudQueryKeys.explorer('gcp', 'identity', accountId, region)}, rows => rows?.map(row => row.id === updated.id ? updated : row))
             void queryClient.invalidateQueries({queryKey: cloudQueryKeys.explorer('gcp', 'identity', accountId, region)})
             void queryClient.invalidateQueries({queryKey: cloudQueryKeys.explorerResource('gcp', 'identity', accountId, region, resource.id)})
         },

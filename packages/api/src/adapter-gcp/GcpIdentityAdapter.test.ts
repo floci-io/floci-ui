@@ -341,3 +341,15 @@ test('the discoverable update fields can be submitted as generic form values', a
     expect((await adapter().update(EMAIL, {values: {disabled: 'true'}})).status).toBe('DISABLED')
     expect((await adapter().update(EMAIL, {values: {disabled: 'false'}})).status).toBe('ENABLED')
 })
+
+test('a successful state mutation needs no failing read-back', async () => {
+    let written = false
+    const calls = runtimeStub({
+        [`GET ${ACCOUNTS}/${encodeURIComponent(EMAIL)}`]: () => written ? json({error: {message: 'read unavailable'}}, 503) : json(account('build-bot', {disabled: false})),
+        [`POST ${ACCOUNTS}/${encodeURIComponent(EMAIL)}:disable`]: () => { written = true; return json({}) },
+    })
+    const updated = await adapter().update(EMAIL, {values: {disabled: true}})
+    expect(updated.status).toBe('DISABLED')
+    expect(updated.metadata.disabled).toBe(true)
+    expect(calls.map(call => call.key.split(' ')[0])).toEqual(['GET', 'POST'])
+})

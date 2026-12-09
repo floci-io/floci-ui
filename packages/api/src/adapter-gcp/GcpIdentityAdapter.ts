@@ -1,3 +1,4 @@
+import {NotFoundError} from '../cloud-spi/errors'
 import {RuntimeError, ValidationError} from '../cloud-spi/errors'
 import {
     GCP_ACCOUNT_DESCRIPTION_MAX_LENGTH,
@@ -147,12 +148,12 @@ export class GcpIdentityAdapter implements CloudServiceAdapter {
         const value = input.values?.disabled
         if (value !== true && value !== false && value !== 'true' && value !== 'false') throw new ValidationError('disabled must be true or false')
         const disabled = value === true || value === 'true'
+        const resource = await this.get(id)
+        if (!resource) throw new NotFoundError('Service account not found')
         await this.client.fetch(`${this.itemPath('serviceAccounts', id)}:${disabled ? 'disable' : 'enable'}`, {
             method: 'POST', headers: JSON_HEADERS, body: '{}',
         })
-        const resource = await this.get(id)
-        if (!resource) throw new RuntimeError('The updated service account could not be read')
-        return resource
+        return {...resource, status: disabled ? 'DISABLED' : 'ENABLED', metadata: {...resource.metadata, disabled}}
     }
 
     private async createAccount(values: Record<string, unknown>): Promise<CloudResource> {
