@@ -1,3 +1,4 @@
+import {OciServiceAvailability} from './OciServiceAvailability'
 import {RuntimeError, ValidationError} from '../cloud-spi/errors'
 import {ociNoSqlSchema} from '../cloud-spi/noSqlSchema'
 import type {CloudResource, CloudServiceAdapter, CreateResourceInput, ResourceQuery, ServiceSchema} from '../cloud-spi/types'
@@ -10,7 +11,11 @@ interface Index {name?: string; lifecycleState?: string; keys?: unknown[]}
 export class OciNoSqlAdapter implements CloudServiceAdapter {
     readonly cloud = 'oci' as const
     readonly service = 'nosql' as const
-    constructor(private readonly client: OciRuntimeClient = oci) {}
+    private readonly availability: OciServiceAvailability
+    constructor(private readonly client: OciRuntimeClient = oci) {
+        this.availability = new OciServiceAvailability(client, 'nosql', 'NoSQL')
+    }
+    async resolveDescriptorOverride() { return this.availability.resolve() }
     schema(): ServiceSchema { return ociNoSqlSchema() }
 
     async list(query: ResourceQuery = {}): Promise<CloudResource[]> {

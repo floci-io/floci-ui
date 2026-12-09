@@ -81,7 +81,7 @@ describe('OciWorkRequestsAdapter', () => {
         expect(rows.map((row) => row.metadata.service)).toEqual(['Object Storage', 'Queue', 'Identity', 'Database'])
         expect(rows[0]).toMatchObject({id: STORAGE_WR, status: 'SUCCEEDED', createdAt: '2026-11-06T12:00:00Z', type: 'workRequest'})
         expect(rows[3]).toMatchObject({status: 'FAILED', metadata: {percentComplete: 40}})
-        expect(calls).toHaveLength(7)
+        expect(calls).toHaveLength(8)
         for (const call of calls) expect(new URL(call).searchParams.get('compartmentId')).toBe(TENANCY)
     })
 
@@ -182,11 +182,20 @@ describe('OciWorkRequestsAdapter', () => {
         const calls = stubFetch(() => notFound())
 
         expect(await adapter().get('ocid1.coreservicesworkrequest.oc1..missing')).toBeNull()
-        expect(calls).toHaveLength(7)
+        expect(calls).toHaveLength(8)
     })
 
     test('refuses to create or delete a work request', async () => {
         await expect(adapter().create({values: {}})).rejects.toBeInstanceOf(NotSupportedError)
         await expect(adapter().delete(QUEUE_WR)).rejects.toBeInstanceOf(NotSupportedError)
     })
+})
+
+test('discovers and inspects NoSQL work requests while older runtimes may omit the source', async () => {
+    const id = 'ocid1.coreservicesworkrequest.oc1..nosql'
+    stubFetch(url => url.pathname === '/20190828/workRequests' ? json({items: [workRequest(id, 'CREATE_TABLE', '2026-12-09T10:00:00Z')]}) : url.pathname === '/20190828/workRequests/' + id ? json(workRequest(id, 'CREATE_TABLE', '2026-12-09T10:00:00Z')) : url.pathname.endsWith('/errors') || url.pathname.endsWith('/logs') ? json({items: []}) : notFound())
+    expect((await adapter().list())[0].metadata.service).toBe('NoSQL')
+    expect((await adapter().get(id))?.id).toBe(id)
+    stubFetch(() => notFound())
+    expect(await adapter().list()).toEqual([])
 })

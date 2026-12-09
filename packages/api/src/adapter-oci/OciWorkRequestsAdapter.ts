@@ -27,6 +27,7 @@ const SOURCES: WorkRequestSource[] = [
     {service: 'Functions', base: '/20260325'},
     {service: 'OKE', base: '/20180222'},
     {service: 'Database', base: '/20220915'},
+    {service: 'NoSQL', base: '/20190828'},
 ]
 
 interface OciWorkRequestResource {

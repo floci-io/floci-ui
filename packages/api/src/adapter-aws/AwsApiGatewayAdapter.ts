@@ -6,7 +6,15 @@ import {
     type APIGatewayClient,
     type RestApi,
 } from '@aws-sdk/client-api-gateway'
-import {apiGateway as defaultApiGateway} from '../aws'
+import {
+    DeleteApiCommand,
+    GetApiCommand,
+    GetApisCommand,
+    type Api,
+    type ApiGatewayV2Client,
+    type GetApiResponse,
+} from '@aws-sdk/client-apigatewayv2'
+import {apiGateway as defaultApiGateway, apiGatewayV2 as defaultApiGatewayV2} from '../aws'
 import {awsApiGatewaySchema} from '../cloud-spi/apigatewaySchema'
 import {ValidationError} from '../cloud-spi/errors'
 import type {CloudResource, CloudServiceAdapter, CreateResourceInput, ResourceQuery, ServiceSchema} from '../cloud-spi/types'
@@ -15,7 +23,10 @@ export class AwsApiGatewayAdapter implements CloudServiceAdapter {
     readonly cloud = 'aws' as const
     readonly service = 'apigateway' as const
 
-    constructor(private readonly apiGateway: APIGatewayClient = defaultApiGateway) {}
+    constructor(
+        private readonly apiGateway: APIGatewayClient = defaultApiGateway,
+        private readonly apiGatewayV2: ApiGatewayV2Client = defaultApiGatewayV2,
+    ) {}
 
     schema(): ServiceSchema {
         return awsApiGatewaySchema()
@@ -31,13 +42,28 @@ export class AwsApiGatewayAdapter implements CloudServiceAdapter {
             position = res.position
         } while (position)
 
-        return filterBySearch(apis.map(toResource), query.search)
+        const v2Apis: Api[] = []
+        let nextToken: string | undefined
+
+        do {
+            const res = await this.apiGatewayV2.send(new GetApisCommand({NextToken: nextToken}))
+            v2Apis.push(...(res.Items ?? []))
+            nextToken = res.NextToken
+        } while (nextToken)
+
+        return filterBySearch([...apis.map(toResource), ...v2Apis.map(toV2Resource)], query.search)
     }
 
     async get(id: string): Promise<CloudResource | null> {
         try {
             const res = await this.apiGateway.send(new GetRestApiCommand({restApiId: id}))
             return toResource(res)
+        } catch (error) {
+            if (!hasHttpStatus(error, 404)) throw error
+        }
+        try {
+            const res = await this.apiGatewayV2.send(new GetApiCommand({ApiId: id}))
+            return toV2Resource(res)
         } catch (error) {
             if (hasHttpStatus(error, 404)) return null
             throw error
@@ -57,7 +83,12 @@ export class AwsApiGatewayAdapter implements CloudServiceAdapter {
     }
 
     async delete(id: string): Promise<void> {
-        await this.apiGateway.send(new DeleteRestApiCommand({restApiId: id}))
+        try {
+            await this.apiGateway.send(new DeleteRestApiCommand({restApiId: id}))
+        } catch (error) {
+            if (!hasHttpStatus(error, 404)) throw error
+            await this.apiGatewayV2.send(new DeleteApiCommand({ApiId: id}))
+        }
     }
 }
 
@@ -74,10 +105,35 @@ function toResource(api: RestApi): CloudResource {
         metadata: {
             provider: 'aws',
             apigatewayService: 'rest',
+            protocolType: 'REST',
             description: api.description,
             version: api.version,
             endpointTypes: api.endpointConfiguration?.types,
             rootResourceId: api.rootResourceId,
+        },
+    }
+}
+
+function toV2Resource(api: Api | GetApiResponse): CloudResource {
+    const protocolType = api.ProtocolType ?? ''
+    return {
+        id: api.ApiId ?? '',
+        name: api.Name ?? '',
+        cloud: 'aws',
+        service: 'apigateway',
+        type: protocolType === 'WEBSOCKET' ? 'websocket-api' : 'http-api',
+        region: null,
+        createdAt: api.CreatedDate?.toISOString() ?? null,
+        metadata: {
+            provider: 'aws',
+            apigatewayService: 'v2',
+            protocolType,
+            description: api.Description,
+            version: api.Version,
+            apiEndpoint: api.ApiEndpoint,
+            routeSelectionExpression: api.RouteSelectionExpression,
+            apiKeySelectionExpression: api.ApiKeySelectionExpression,
+            disableExecuteApiEndpoint: api.DisableExecuteApiEndpoint,
         },
     }
 }

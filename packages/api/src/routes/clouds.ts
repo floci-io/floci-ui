@@ -768,7 +768,12 @@ export function createCloudRoutes(
 
         return withRuntime(c, async () => {
             const body = await c.req.json<QueryBody>()
-            const page = await svc(c).queryFlatItems(target.cloud, target.service, c.req.param('id'), body.query ?? '', bodyPageQuery(body))
+            // A page can take several runtime calls to fill, so they stop
+            // once the client disconnects.
+            const page = await svc(c).queryFlatItems(target.cloud, target.service, c.req.param('id'), body.query ?? '', {
+                ...bodyPageQuery(body),
+                signal: c.req.raw.signal,
+            })
             return c.json(page)
         })
     })

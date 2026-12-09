@@ -42,6 +42,7 @@ export function awsApiGatewaySchema(): ServiceSchema {
         filters: [{name: 'search', label: 'Search', type: 'text', required: false}],
         columns: [
             {name: 'name', label: 'API Name'},
+            {name: 'protocol', label: 'Protocol', path: 'metadata.protocolType', format: 'badge'},
             {name: 'type', label: 'Type'},
             {name: 'createdAt', label: 'Created at', format: 'datetime'},
         ],

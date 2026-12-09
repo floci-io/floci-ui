@@ -68,7 +68,8 @@ GCP Pub/Sub messages: publish, pull and acknowledge are verified with adapter te
 
 OCI NoSQL Database tables: list, create from DDL, inspect and delete were verified against Floci-OCI nightly. Creation resolves the table OCID from its work request; deleted tombstones are omitted. Schema, indexes and table limits were checked through the API and browser, including an invalid DDL error. Row editing and queries are not offered.
 
-OCI NoSQL via Floci-OCI nightly: boolean, array and object capacity values receive HTTP 400 without creating a table. Valid numeric and decimal-string capacities are preserved. Populated and empty states were checked. Two unrelated frontend timeouts in the first concurrent gate passed when the complete gate was repeated sequentially.
+
+AWS API Gateway v2 via Floci core 2.6.0: HTTP and WebSocket APIs list and inspect correctly with the regenerated frozen lockfiles. The corrected schema also merges cleanly with current main. A separate integration against main passed 3425 API and 681 frontend tests, type-check, build and lint. No history was rewritten.
 
 Known runtime gaps (the adapter is ready, the emulator is not):
 
