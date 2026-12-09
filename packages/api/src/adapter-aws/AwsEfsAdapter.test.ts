@@ -112,12 +112,12 @@ describe('AwsEfsAdapter create', () => {
             return SHARED
         })
 
-        await adapter.create({values: {name: ' shared ', performanceMode: 'maxIO', throughputMode: 'elastic', encrypted: 'true'}})
+        await adapter.create({values: {name: ' shared ', performanceMode: 'maxIO', throughputMode: 'bursting', encrypted: 'true'}})
 
         const {input} = sent[0] as CreateFileSystemCommand
         expect(input).toMatchObject({
             PerformanceMode: 'maxIO',
-            ThroughputMode: 'elastic',
+            ThroughputMode: 'bursting',
             Encrypted: true,
             Tags: [{Key: 'Name', Value: 'shared'}],
         })
@@ -167,4 +167,14 @@ test('keeps IPv6-only and dual-stack mount addresses in inspection', async () =>
         return {}
     })
     expect((await adapter.get('fs-111'))?.metadata.mountTargets).toMatchObject([{id: 'v6', ipAddress: null, ipv6Address: 'fd00::25'}, {id: 'dual', ipAddress: '10.0.0.25', ipv6Address: 'fd00::26'}])
+})
+
+
+test('rejects Max I/O with Elastic before sending a provider request', async () => {
+    const sent: unknown[] = []
+    const adapter = createAdapter(async command => { sent.push(command); return SHARED })
+    await expect(adapter.create({values: {performanceMode: 'maxIO', throughputMode: 'elastic'}})).rejects.toBeInstanceOf(ValidationError)
+    expect(sent).toHaveLength(0)
+    await adapter.create({values: {performanceMode: 'generalPurpose', throughputMode: 'elastic'}})
+    expect(sent).toHaveLength(1)
 })

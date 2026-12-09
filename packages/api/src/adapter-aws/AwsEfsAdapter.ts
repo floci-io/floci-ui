@@ -68,6 +68,7 @@ export class AwsEfsAdapter implements CloudServiceAdapter {
         if (name.length > 256) throw new ValidationError('name must be at most 256 characters')
         const performanceMode = optionalOneOf(input.values.performanceMode, AWS_EFS_PERFORMANCE_MODES, 'performanceMode')
         const throughputMode = optionalOneOf(input.values.throughputMode, AWS_EFS_THROUGHPUT_MODES, 'throughputMode')
+        if (performanceMode === 'maxIO' && throughputMode === 'elastic') throw new ValidationError('Max I/O performance mode does not support Elastic throughput')
         const encrypted = optionalOneOf(input.values.encrypted, ['true', 'false'], 'encrypted')
 
         const created = await this.efs.send(new CreateFileSystemCommand({
