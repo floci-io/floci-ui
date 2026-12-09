@@ -1148,6 +1148,26 @@ describe("DynamicResourceView Empty bucket", () => {
     expect(order).toEqual(["start sales/orders", "end sales/orders", "start sales", "end sales"]);
   });
 
+  it("deletes an opaque child before its parent using parentId metadata", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listCloudResources).mockResolvedValue([storageBucket("sales"), {...storageBucket("orders"), metadata: {parentId: "sales"}}]);
+    const order: string[] = [];
+    vi.mocked(deleteCloudResource).mockImplementation(async (_cloud, _service, id) => {
+      order.push(`start ${id}`);
+      await Promise.resolve();
+      order.push(`end ${id}`);
+    });
+    renderStorage();
+    await screen.findByText("sales");
+    await user.click(screen.getByLabelText("Select all resources"));
+    await user.click(screen.getByRole("button", { name: "Delete Selected (2)" }));
+    expect(screen.getByText("Delete sales and orders?")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete 2" }));
+
+    await waitFor(() => expect(order).toHaveLength(4));
+    expect(order).toEqual(["start orders", "end orders", "start sales", "end sales"]);
+  });
+
   it("sends every wave of a bulk delete to the account and region it was confirmed in", async () => {
     const user = userEvent.setup();
     vi.mocked(listCloudResources).mockResolvedValue([storageBucket("sales"), storageBucket("sales/orders")]);
