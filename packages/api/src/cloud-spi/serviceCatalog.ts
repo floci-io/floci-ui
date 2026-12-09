@@ -73,7 +73,7 @@ export const SERVICE_CATALOG = {
     compute: {
         displayName: 'Compute',
         description: 'Virtual machines for running applications and workloads.',
-        docsSlugByCloud: {aws: 'ec2', azure: 'vm', gcp: 'compute'},
+        docsSlugByCloud: {aws: 'ec2', azure: 'vm', gcp: 'compute', oci: 'compute'},
         iconKey: 'compute', group: 'Compute', order: 10,
     },
     k8s: {

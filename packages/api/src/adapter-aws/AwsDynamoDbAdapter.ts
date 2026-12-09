@@ -40,6 +40,14 @@ import {regionFromArn} from './arnRegion'
 const DESCRIBE_BATCH_SIZE = 10
 // ExecuteStatement rejects a Statement longer than this with a ValidationException.
 const MAX_STATEMENT_LENGTH = 8192
+// How long one PartiQL page may keep following NextToken past filtered-out
+// rows. Well under Bun's 10 second idle timeout, which the query route keeps.
+export const STATEMENT_FILL_BUDGET_MS = 5_000
+
+export interface DynamoDbItemStoreOptions {
+    statementFillBudgetMs?: number
+    now?: () => number
+}
 
 export class AwsDynamoDbAdapter implements CloudServiceAdapter {
     readonly cloud = 'aws' as const
@@ -47,8 +55,8 @@ export class AwsDynamoDbAdapter implements CloudServiceAdapter {
 
     readonly items: ItemStoreAdapter
 
-    constructor(private readonly dynamodb: DynamoDBClient = defaultDynamoDb) {
-        this.items = new DynamoDbItemStore(dynamodb)
+    constructor(private readonly dynamodb: DynamoDBClient = defaultDynamoDb, itemStoreOptions: DynamoDbItemStoreOptions = {}) {
+        this.items = new DynamoDbItemStore(dynamodb, itemStoreOptions)
     }
 
     schema(): ServiceSchema {
@@ -148,7 +156,13 @@ export class AwsDynamoDbAdapter implements CloudServiceAdapter {
  * stable across calls and is what DeleteItem/GetItem would need.
  */
 class DynamoDbItemStore implements ItemStoreAdapter {
-    constructor(private readonly dynamodb: DynamoDBClient) {}
+    private readonly statementFillBudgetMs: number
+    private readonly now: () => number
+
+    constructor(private readonly dynamodb: DynamoDBClient, options: DynamoDbItemStoreOptions = {}) {
+        this.statementFillBudgetMs = options.statementFillBudgetMs ?? STATEMENT_FILL_BUDGET_MS
+        this.now = options.now ?? Date.now
+    }
 
     async listItems(resourceId: string, page: PageQuery = {}): Promise<CollectionPage<ChildItem>> {
         const keys = keyAttributes(await describeTable(this.dynamodb, resourceId))
@@ -184,6 +198,15 @@ class DynamoDbItemStore implements ItemStoreAdapter {
      * own table, as the real API requires; it is not rewritten or restricted to
      * `resourceId`, which only resolves the key schema used to identify rows.
      * INSERT, UPDATE and DELETE are valid statements and return no items.
+     *
+     * ExecuteStatement's Limit counts the items it evaluates, before a WHERE
+     * clause filters them, so one response can be empty while matches lie
+     * further on. NextToken is followed until the page holds `limit` rows,
+     * the statement is exhausted, or the fill budget runs out; then the rows
+     * found so far return with the last NextToken, so "Load more" continues
+     * the scan. A page can hold up to 2 * limit - 1 rows, as the token always
+     * continues after the last response. Aborting `page.signal` stops the
+     * scan, so a disconnected client does not keep it running.
      */
     async queryItems(resourceId: string, query: string, page: PageQuery = {}): Promise<CollectionPage<ChildItem>> {
         const statement = typeof query === 'string' ? query.trim() : ''
@@ -193,16 +216,26 @@ class DynamoDbItemStore implements ItemStoreAdapter {
         }
 
         const keys = keyAttributes(await describeTable(this.dynamodb, resourceId))
-        const response = await this.dynamodb.send(new ExecuteStatementCommand({
-            Statement: statement,
-            Limit: page.limit ?? DEFAULT_PAGE_LIMIT,
-            // ExecuteStatement's NextToken is already opaque and bound to the
-            // statement, so it is the cursor as-is.
-            NextToken: page.cursor,
-        }))
+        const limit = page.limit ?? DEFAULT_PAGE_LIMIT
+        const rawItems: Record<string, AttributeValue>[] = []
+        // ExecuteStatement's NextToken is already opaque and bound to the
+        // statement, so it is the cursor as-is.
+        let nextToken = page.cursor
+        const deadline = this.now() + this.statementFillBudgetMs
+        do {
+            throwIfAborted(page.signal)
+            const response = await this.dynamodb.send(new ExecuteStatementCommand({
+                Statement: statement,
+                Limit: limit,
+                NextToken: nextToken,
+            }), {abortSignal: page.signal})
+            rawItems.push(...(response.Items ?? []))
+            nextToken = response.NextToken
+        } while (nextToken && rawItems.length < limit && this.now() < deadline)
+
         return {
-            items: (response.Items ?? []).map((rawItem, index) => toChildItem(rawItem, keys, index)),
-            nextCursor: response.NextToken ?? null,
+            items: rawItems.map((rawItem, index) => toChildItem(rawItem, keys, index)),
+            nextCursor: nextToken ?? null,
         }
     }
 
@@ -259,6 +292,10 @@ const SORT_KEY_CONDITIONS: Record<KeyConditionOperator, string> = {
     gte: '#sk >= :sk',
     beginsWith: 'begins_with(#sk, :sk)',
     between: '#sk BETWEEN :sk AND :skTo',
+}
+
+function throwIfAborted(signal: AbortSignal | undefined): void {
+    if (signal?.aborted) throw signal.reason ?? new DOMException('The operation was aborted', 'AbortError')
 }
 
 function indexKeySchema(table: TableDescription, indexName: string): KeySchemaElement[] {

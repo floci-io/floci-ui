@@ -1,8 +1,8 @@
+import {OciServiceAvailability} from './OciServiceAvailability'
 import {RuntimeError, ValidationError} from '../cloud-spi/errors'
 import {ociComputeSchema} from '../cloud-spi/computeSchema'
-import type {CloudResource, CloudServiceAdapter, CloudServiceDescriptorOverride, CreateResourceInput, ResourceQuery, ServiceSchema} from '../cloud-spi/types'
+import type {CloudResource, CloudServiceAdapter, CreateResourceInput, ResourceQuery, ServiceSchema} from '../cloud-spi/types'
 import {oci, type OciRuntimeClient} from '../oci'
-import {LEGACY_HEALTH, readFlociHealth} from '../service/flociHealth'
 
 const API = '/20160918'
 interface Instance {id?: string; displayName?: string; compartmentId?: string; availabilityDomain?: string; lifecycleState?: string; lifecycleDetails?: string; shape?: string; shapeConfig?: unknown; timeCreated?: string; sourceDetails?: {sourceType?: string; imageId?: string}}
@@ -11,24 +11,12 @@ interface Vnic {id?: string; subnetId?: string; privateIp?: string; publicIp?: s
 export class OciComputeAdapter implements CloudServiceAdapter {
     readonly cloud = 'oci' as const
     readonly service = 'compute' as const
-    private support: {at: number; available: boolean} | null = null
-    constructor(private readonly client: OciRuntimeClient = oci) {}
-    schema(): ServiceSchema { return ociComputeSchema() }
-    async resolveDescriptorOverride(): Promise<CloudServiceDescriptorOverride> {
-        if (!this.support || Date.now() - this.support.at > 5000) {
-            let available = true
-            try {
-                const health = await readFlociHealth<{services?: Record<string, unknown>}>(async path => {
-                    const response = await this.client.fetch(path, {signal: AbortSignal.timeout(2000)}, {allowErrorStatus: true})
-                    if (!response) throw new RuntimeError('OCI returned no health response')
-                    return response
-                }, LEGACY_HEALTH.oci)
-                if (health?.services) available = 'compute' in health.services
-            } catch { /* Reachability is reported by the shared runtime probe. */ }
-            this.support = {at: Date.now(), available}
-        }
-        return this.support.available ? {} : {availability: 'coming_soon', reason: 'This Floci-OCI runtime does not expose Compute. Upgrade to a build with Compute support, such as floci-oci:nightly; 0.8.0 does not serve it.'}
+    private readonly availability: OciServiceAvailability
+    constructor(private readonly client: OciRuntimeClient = oci) {
+        this.availability = new OciServiceAvailability(client, 'compute', 'Compute')
     }
+    schema(): ServiceSchema { return ociComputeSchema() }
+    async resolveDescriptorOverride() { return this.availability.resolve() }
     async list(query: ResourceQuery = {}): Promise<CloudResource[]> {
         const instances = await this.client.listAll<Instance>(`${API}/instances?compartmentId=${encodeURIComponent(this.client.tenancyId)}`)
         const search = query.search?.trim().toLowerCase()
