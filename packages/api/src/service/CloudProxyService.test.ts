@@ -213,7 +213,7 @@ describe('the service list', () => {
         const global = async (cloud: CloudProvider) =>
             (await service.services(cloud)).filter((d) => d.global).map((d) => d.service).sort()
 
-        expect(await global('aws')).toEqual(['cdn', 'dns', 'email', 'identity', 'storage'])
+        expect(await global('aws')).toEqual(['cdn', 'dns', 'email', 'identity', 'organizations', 'storage'])
         expect(await global('azure')).toEqual([])
     })
 })
