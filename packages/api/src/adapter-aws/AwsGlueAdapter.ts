@@ -163,6 +163,7 @@ function databaseResource(database: Database, includeDetails = false): CloudReso
         metadata: {
             provider: 'aws',
             catalogId: database.CatalogId,
+            deleteWarning: 'Deleting this database also deletes all tables in it.',
             description: database.Description,
             location: database.LocationUri,
             ...(includeDetails ? {parameters: database.Parameters ?? {}} : {}),

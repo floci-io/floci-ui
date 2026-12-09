@@ -163,3 +163,12 @@ describe("ResourceTable a resource that refuses delete", () => {
     expect(boxes[0]).toHaveAttribute("title", "An AWS managed key cannot be scheduled for deletion.");
   });
 });
+
+it('warns about cascading database deletion before the destructive action', async () => {
+  const onDelete = vi.fn();
+  const database = {...resource('catalog'), metadata: {deleteWarning: 'Deleting this database also deletes all tables in it.'}};
+  render(<ResourceTable schema={schema} resources={[database]} onSelect={vi.fn()} onDelete={onDelete} />);
+  await userEvent.click(screen.getByRole('button', {name: 'Delete catalog'}));
+  expect(screen.getByText(/also deletes all tables/)).toBeVisible();
+  expect(onDelete).not.toHaveBeenCalled();
+});
