@@ -14,6 +14,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Compute | Machine Learning (AWS: SageMaker AI) | ✅ | – | – | – |
 | Storage | Storage | ✅ | ✅ | ✅ | ✅ |
 | Storage | Storage Tables (Azure: Table Storage) | – | ✅ | – | – |
+| Storage | File Storage (AWS: EFS) | ✅ | – | – | – |
 | Databases | Database | ✅ | ✅ | ✅ | ✅ |
 | Databases | Distributed SQL (AWS: Aurora DSQL) | ✅ | – | – | – |
 | Databases | Cache (AWS: ElastiCache, Azure: Azure Cache for Redis) | ✅ | ✅ | – | – |
