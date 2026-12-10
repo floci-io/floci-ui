@@ -18,7 +18,7 @@ import { ResourceInspector } from "@/components/ResourceInspector";
 import { ResourceTable } from "@/components/ResourceTable";
 import { StorageObjectBrowser } from "@/components/StorageObjectBrowser";
 import {deleteWarning} from '@/lib/deleteWarning';
-import { displayNameOf, namesUnavailableOf, optionLabelOf } from "@/lib/displayName";
+import { displayNameOf, namesUnavailableOf } from "@/lib/displayName";
 import { getPath } from "@/lib/resourcePath";
 import { deleteWaves } from "@/lib/deleteOrder";
 import {
@@ -1506,15 +1506,6 @@ function namesAnotherResource(schema: ServiceSchema | undefined): boolean {
 function schemaPublishesPairings(schema: ServiceSchema | undefined): boolean {
   return Boolean(schema?.pairings && schema.pairings.length > 0);
 }
-
-/**
- * The options of a field that names another resource of the same service.
- *
- * <p>The rows of the list are the resources the account holds now, so a field that
- * names one of them offers them rather than a list baked into the schema. A field
- * that may name only some of them says which state the service published, so the
- * choices are the ones the service allows.
- */
 
 /**
  * The message of an error, for the console to show.

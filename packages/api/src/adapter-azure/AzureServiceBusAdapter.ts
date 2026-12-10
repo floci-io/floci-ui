@@ -1,10 +1,42 @@
 import {azure, azureLocation, azureSubscriptionId, type AzureRuntimeClient} from '../azure'
-import {ConflictError, RuntimeError, ValidationError} from '../cloud-spi/errors'
+import {ConflictError, NotFoundError, NotImplementedByRuntimeError, RuntimeError, RuntimeUnavailableError, ValidationError} from '../cloud-spi/errors'
 import {azureServiceBusSchema} from '../cloud-spi/servicebusSchema'
 import {LegacyServiceBusAdapter} from './LegacyServiceBusAdapter'
 import type {CloudResource, CloudServiceAdapter, CreateResourceInput, ResourceQuery, ServiceSchema} from '../cloud-spi/types'
 
 const VERSION = '2024-01-01'
+const createLocks = new Map<string, Promise<unknown>>()
+
+function withCreateLock<T>(key: string, action: () => Promise<T>): Promise<T> {
+    const run = (createLocks.get(key) ?? Promise.resolve()).catch(() => undefined).then(action)
+    const tracked = run.then(() => undefined, () => undefined)
+    createLocks.set(key, tracked)
+    void tracked.then(() => { if (createLocks.get(key) === tracked) createLocks.delete(key) })
+    return run
+}
+
+function armUnavailable(error: unknown): boolean {
+    return error instanceof NotFoundError || error instanceof NotImplementedByRuntimeError
+}
+
+function collectionUnavailable(error: unknown): error is Error {
+    return armUnavailable(error) || error instanceof RuntimeError || error instanceof RuntimeUnavailableError
+}
+
+function discoveryLimiter() {
+    let active = 0
+    const waiting: (() => void)[] = []
+    return async <T>(action: () => Promise<T>): Promise<T> => {
+        if (active >= 4) await new Promise<void>(resolve => waiting.push(resolve))
+        else active++
+        try { return await action() }
+        finally {
+            const next = waiting.shift()
+            if (next) next()
+            else active--
+        }
+    }
+}
 
 interface ArmResource {
     id: string
@@ -37,17 +69,23 @@ export class AzureServiceBusAdapter implements CloudServiceAdapter {
 
     async list(query: ResourceQuery = {}): Promise<CloudResource[]> {
         const subscription = await this.subscription()
-        const namespaces = await this.listPath(`/subscriptions/${subscription}/providers/Microsoft.ServiceBus/namespaces?api-version=${VERSION}`)
-        const resources: CloudResource[] = []
-        for (const namespace of namespaces) {
-            resources.push(this.resource(namespace))
-            resources.push(...(await this.listPath(`${namespace.id}/queues?api-version=${VERSION}`)).map(record => this.resource(record)))
-            const topics = await this.listPath(`${namespace.id}/topics?api-version=${VERSION}`)
-            for (const topic of topics) {
-                resources.push(this.resource(topic))
-                resources.push(...(await this.listPath(`${topic.id}/subscriptions?api-version=${VERSION}`)).map(record => this.resource(record)))
-            }
-        }
+        const namespaces = await this.armNamespaces(subscription)
+        const limited = discoveryLimiter()
+        const children = (parent: CloudResource, record: ArmResource, collection: string) =>
+            limited(() => this.readChildren(parent, record, collection))
+        const groups = await Promise.all(namespaces.map(async namespace => {
+            const parent = this.resource(namespace)
+            const [queues, topics] = await Promise.all([
+                children(parent, namespace, 'queues'), children(parent, namespace, 'topics'),
+            ])
+            const topicGroups = await Promise.all(topics.map(async topic => {
+                const resource = this.resource(topic)
+                const subscriptions = await children(resource, topic, 'subscriptions')
+                return [resource, ...subscriptions.map(record => this.resource(record))]
+            }))
+            return [parent, ...queues.map(record => this.resource(record)), ...topicGroups.flat()]
+        }))
+        const resources = groups.flat()
         const legacy = await this.legacy.list()
         const managedNames = legacy.length ? await this.armNamespaceNames(subscription, namespaces) : new Set<string>()
         for (const resource of legacy) {
@@ -76,10 +114,10 @@ export class AzureServiceBusAdapter implements CloudServiceAdapter {
         const resource = this.resource(record)
         const type = resource.type
         if (type === 'servicebus-namespace') {
-            resource.metadata.queues = await this.listPath(`${record.id}/queues?api-version=${VERSION}`)
-            resource.metadata.topics = await this.listPath(`${record.id}/topics?api-version=${VERSION}`)
+            resource.metadata.queues = await this.readChildren(resource, record, 'queues')
+            resource.metadata.topics = await this.readChildren(resource, record, 'topics')
         } else if (type === 'servicebus-topic') {
-            resource.metadata.subscriptions = await this.listPath(`${record.id}/subscriptions?api-version=${VERSION}`)
+            resource.metadata.subscriptions = await this.readChildren(resource, record, 'subscriptions')
         }
         return resource
     }
@@ -94,9 +132,8 @@ export class AzureServiceBusAdapter implements CloudServiceAdapter {
         let body: Record<string, unknown>
         if (kind === 'namespace') {
             const group = required(input.values.resourceGroup, 'resourceGroup')
-            const groups = await this.json<{value?: {name?: string}[]}>(`/subscriptions/${await this.subscription()}/resourceGroups?api-version=2021-04-01`)
-            if (!groups?.value?.some(item => item.name?.toLowerCase() === group.toLowerCase())) throw new ValidationError('Resource group does not exist; create it first')
-            if (await this.legacy.get(name)) throw new ConflictError(`${name} already exists in the legacy API`)
+            const groups = await this.listPath(`/subscriptions/${await this.subscription()}/resourceGroups?api-version=2021-04-01`)
+            if (!groups.some(item => item.name?.toLowerCase() === group.toLowerCase())) throw new ValidationError('Resource group does not exist; create it first')
             id = `${group}/${name}`
             body = {location: input.values.location || azureLocation(), sku: {name: 'Standard', tier: 'Standard'}, properties: {}}
         } else {
@@ -107,10 +144,15 @@ export class AzureServiceBusAdapter implements CloudServiceAdapter {
             id = `${parentId}/${kind === 'queue' ? 'queues' : kind === 'topic' ? 'topics' : 'subscriptions'}/${name}`
             body = {properties: {}}
         }
-        if (await this.get(id)) throw new ConflictError(`${name} already exists`)
-        const record = await this.json<ArmResource>(await this.path(id), {method: 'PUT', body: JSON.stringify(body)})
-        if (!record) throw new RuntimeError('Azure create returned no resource')
-        return this.resource(record)
+        const path = await this.path(id)
+        const lockKey = JSON.stringify([this.client.endpoint, this.client.accountName, path.toLowerCase()])
+        return withCreateLock(lockKey, async () => {
+            if (kind === 'namespace' && await this.legacy.get(name)) throw new ConflictError(`${name} already exists in the legacy API`)
+            if (await this.json(path, {}, true)) throw new ConflictError(`${name} already exists`)
+            const record = await this.json<ArmResource>(path, {method: 'PUT', body: JSON.stringify(body)})
+            if (!record) throw new RuntimeError('Azure create returned no resource')
+            return this.resource(record)
+        })
     }
 
     async delete(id: string): Promise<void> {
@@ -143,13 +185,28 @@ export class AzureServiceBusAdapter implements CloudServiceAdapter {
                 managementPlane: 'ARM', ...properties, armChildParent: kind === 'namespace' || kind === 'topic'}}
     }
 
+    private async readChildren(parent: CloudResource, record: ArmResource, collection: string): Promise<ArmResource[]> {
+        try {
+            return await this.listPath(`${record.id}/${collection}?api-version=${VERSION}`)
+        } catch (error) {
+            if (!collectionUnavailable(error)) throw error
+            parent.metadata[`${collection}UnavailableReason`] = error.message
+            return []
+        }
+    }
+
     private async armNamespaceNames(selected: string, namespaces?: ArmResource[]): Promise<Set<string>> {
         const subscriptions = await this.json<{value?: {subscriptionId?: string}[]}>('/subscriptions')
         const ids = new Set([selected, ...(subscriptions?.value ?? []).flatMap(item => item.subscriptionId ? [encodeURIComponent(item.subscriptionId)] : [])])
+        const limited = discoveryLimiter()
         const groups = await Promise.all([...ids].map(id => id === selected && namespaces
             ? namespaces
-            : this.listPath(`/subscriptions/${id}/providers/Microsoft.ServiceBus/namespaces?api-version=${VERSION}`)))
+            : limited(() => this.armNamespaces(id))))
         return new Set(groups.flat().map(namespace => namespace.name.toLowerCase()))
+    }
+
+    private async armNamespaces(subscription: string): Promise<ArmResource[]> {
+        return this.listPath(`/subscriptions/${subscription}/providers/Microsoft.ServiceBus/namespaces?api-version=${VERSION}`, true)
     }
 
     private async subscription(): Promise<string> {
@@ -168,14 +225,20 @@ export class AzureServiceBusAdapter implements CloudServiceAdapter {
         return text ? JSON.parse(text) as T : null
     }
 
-    private async listPath(path: string): Promise<ArmResource[]> {
+    private async listPath(path: string, optionalArmCollection = false): Promise<ArmResource[]> {
         const resources: ArmResource[] = []
         const seen = new Set<string>()
         let next: string | null = path
         while (next) {
             if (seen.has(next) || seen.size >= 100) throw new RuntimeError('Azure runtime returned a pagination loop')
             seen.add(next)
-            const page: {value?: ArmResource[]; nextLink?: string} | null = await this.json(next)
+            let page: {value?: ArmResource[]; nextLink?: string} | null
+            try {
+                page = await this.json(next)
+            } catch (error) {
+                if (optionalArmCollection && seen.size === 1 && armUnavailable(error)) return []
+                throw error
+            }
             resources.push(...(page?.value ?? []))
             if (!page?.nextLink) break
             const url: URL = new URL(page.nextLink, this.client.endpoint)

@@ -1,6 +1,6 @@
 import {afterEach, beforeEach, describe, expect, test} from 'bun:test'
 import {AzureServiceBusAdapter} from './AzureServiceBusAdapter'
-import {ValidationError} from '../cloud-spi/errors'
+import {AccessDeniedError, ConflictError, NotFoundError, NotImplementedByRuntimeError, RuntimeError, ValidationError} from '../cloud-spi/errors'
 import type {AzureRuntimeClient} from '../azure'
 
 const originalSubscription = process.env.FLOCI_AZURE_SUBSCRIPTION_ID
@@ -40,7 +40,7 @@ function setup() {
         }
         return null
     }}
-    return {adapter: new AzureServiceBusAdapter(client), writes}
+    return {adapter: new AzureServiceBusAdapter(client), writes, client}
 }
 
 describe('Service Bus ARM entities', () => {
@@ -131,4 +131,133 @@ test('does not expose ARM brokers from another subscription as legacy resources'
         if (previous === undefined) delete process.env.FLOCI_AZURE_SUBSCRIPTION_ID
         else process.env.FLOCI_AZURE_SUBSCRIPTION_ID = previous
     }
+})
+
+describe('Service Bus review regressions', () => {
+    test('serializes creates across adapter instances without replacing existing settings', async () => {
+        const {adapter, client, writes} = setup()
+        const second = new AzureServiceBusAdapter(client)
+        const results = await Promise.allSettled([
+            adapter.create({values: {namespaceName: 'test-namespace', resourceGroup: 'rg', location: 'eastus'}}),
+            second.create({values: {namespaceName: 'test-namespace', resourceGroup: 'rg', location: 'westeurope'}}),
+        ])
+        expect(results.map(result => result.status)).toEqual(['fulfilled', 'rejected'])
+        expect((results[1] as PromiseRejectedResult).reason).toBeInstanceOf(ConflictError)
+        expect(writes).toHaveLength(1)
+        expect((await adapter.get('rg/test-namespace'))?.region).toBe('eastus')
+    })
+
+    test('releases failed creation locks so a retry can succeed', async () => {
+        const {client, writes} = setup()
+        let fail = true
+        const original = client.fetch.bind(client)
+        client.fetch = async (path, init, options) => {
+            if (init.method === 'PUT' && fail) { fail = false; throw new RuntimeError('temporary write failure') }
+            return original(path, init, options)
+        }
+        const adapter = new AzureServiceBusAdapter(client)
+        const input = {values: {namespaceName: 'test-namespace', resourceGroup: 'rg'}}
+        await expect(adapter.create(input)).rejects.toBeInstanceOf(RuntimeError)
+        expect((await adapter.create(input)).id).toBe('rg/test-namespace')
+        expect(writes).toHaveLength(1)
+    })
+
+    test('accepts a resource group from a later page', async () => {
+        const {client, writes} = setup()
+        const original = client.fetch.bind(client)
+        const pages: string[] = []
+        client.fetch = async (path, init, options) => {
+            if (path.includes('/resourceGroups?')) return Response.json({value: [{name: 'first'}], nextLink: 'http://runtime/groups-page-2'})
+            if (path === '/groups-page-2') { pages.push(path); return Response.json({value: [{name: 'rg'}]}) }
+            return original(path, init, options)
+        }
+        expect((await new AzureServiceBusAdapter(client).create({values: {namespaceName: 'test-namespace', resourceGroup: 'rg'}})).id).toBe('rg/test-namespace')
+        expect(pages).toHaveLength(1)
+        expect(writes).toHaveLength(1)
+    })
+
+    for (const Failure of [NotFoundError, NotImplementedByRuntimeError]) {
+        test(`retains legacy list, inspect and delete when ARM returns ${Failure.name}`, async () => {
+            const {client} = setup()
+            const original = client.fetch.bind(client)
+            const deleted: string[] = []
+            client.fetch = async (path, init, options) => {
+                if (path.includes('/providers/Microsoft.ServiceBus/namespaces?')) throw new Failure('ARM unavailable')
+                if (init.method === 'DELETE') deleted.push(path)
+                return original(path, init, options)
+            }
+            const adapter = new AzureServiceBusAdapter(client)
+            const rows = await adapter.list()
+            expect(rows.map(row => row.name)).toEqual(['old-namespace'])
+            expect(rows[0].metadata.childrenUnavailableReason).toContain('legacy API')
+            expect((await adapter.get('old-namespace'))?.name).toBe('old-namespace')
+            await adapter.delete('old-namespace')
+            expect(deleted).toEqual(['/account-servicebus/namespaces/old-namespace'])
+        })
+    }
+
+    test('preserves healthy entities and legacy namespaces when one child collection fails', async () => {
+        const {adapter, client} = setup()
+        await adapter.create({values: {namespaceName: 'test-namespace', resourceGroup: 'rg'}})
+        await adapter.create({values: {kind: 'topic', namespaceName: 'healthy-topic', parentId: 'rg/test-namespace'}})
+        const original = client.fetch.bind(client)
+        client.fetch = async (path, init, options) => {
+            if (path.includes('/queues?')) throw new RuntimeError('broker unavailable')
+            return original(path, init, options)
+        }
+        const rows = await adapter.list()
+        expect(rows.map(row => row.name)).toEqual(['test-namespace', 'healthy-topic', 'old-namespace'])
+        expect(rows[0].metadata.queuesUnavailableReason).toBe('broker unavailable')
+        const inspected = await adapter.get('rg/test-namespace')
+        expect(inspected?.metadata.queuesUnavailableReason).toBe('broker unavailable')
+        expect(inspected?.metadata.topics).toHaveLength(1)
+    })
+
+    test('propagates unexpected and access failures instead of treating them as missing ARM', async () => {
+        for (const failure of [new AccessDeniedError('forbidden'), new RuntimeError('failed inventory'), new SyntaxError('invalid JSON')]) {
+            const {client} = setup()
+            const original = client.fetch.bind(client)
+            client.fetch = async (path, init, options) => {
+                if (path.includes('/providers/Microsoft.ServiceBus/namespaces?')) throw failure
+                return original(path, init, options)
+            }
+            await expect(new AzureServiceBusAdapter(client).list()).rejects.toBe(failure)
+        }
+    })
+
+    test('does not turn failure of a later ARM page into a legacy-only list', async () => {
+        const {client} = setup()
+        const original = client.fetch.bind(client)
+        client.fetch = async (path, init, options) => {
+            if (path.includes('/providers/Microsoft.ServiceBus/namespaces?')) return Response.json({value: [], nextLink: '/missing-page'})
+            if (path === '/missing-page') throw new NotFoundError('page missing')
+            return original(path, init, options)
+        }
+        await expect(new AzureServiceBusAdapter(client).list()).rejects.toBeInstanceOf(NotFoundError)
+    })
+
+    test('bounds discovery concurrency while preserving every topic and subscription', async () => {
+        const {adapter, client} = setup()
+        await adapter.create({values: {namespaceName: 'test-namespace', resourceGroup: 'rg'}})
+        for (let i = 0; i < 12; i++) {
+            await adapter.create({values: {kind: 'topic', namespaceName: `topic-${i}`, parentId: 'rg/test-namespace'}})
+            await adapter.create({values: {kind: 'subscription', namespaceName: 'worker', parentId: `rg/test-namespace/topics/topic-${i}`}})
+        }
+        const original = client.fetch.bind(client)
+        let active = 0
+        let maximum = 0
+        client.fetch = async (path, init, options) => {
+            active++
+            maximum = Math.max(maximum, active)
+            try {
+                await Bun.sleep(2)
+                return await original(path, init, options)
+            } finally { active-- }
+        }
+        const rows = await adapter.list()
+        expect(rows.filter(row => row.type === 'servicebus-topic')).toHaveLength(12)
+        expect(rows.filter(row => row.type === 'servicebus-subscription')).toHaveLength(12)
+        expect(maximum).toBeGreaterThan(1)
+        expect(maximum).toBeLessThanOrEqual(4)
+    })
 })
