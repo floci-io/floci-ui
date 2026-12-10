@@ -1,0 +1,334 @@
+import {describe, expect, test} from 'bun:test'
+import {
+    CreateDatabaseCommand,
+    DeleteDatabaseCommand,
+    DeleteTableCommand,
+    GetDatabaseCommand,
+    GetDatabasesCommand,
+    GetTableCommand,
+    GetTablesCommand,
+    type Database,
+    type GlueClient,
+    type Table,
+} from '@aws-sdk/client-glue'
+import {AwsGlueAdapter} from './AwsGlueAdapter'
+import {RuntimeError, ValidationError} from '../cloud-spi/errors'
+
+type SendHandler = (command: unknown) => Promise<unknown>
+
+function createAdapter(send: SendHandler = async () => ({})) {
+    return new AwsGlueAdapter({send} as unknown as GlueClient)
+}
+
+function entityNotFound(message: string): Error {
+    return Object.assign(new Error(message), {name: 'EntityNotFoundException', $metadata: {httpStatusCode: 400}})
+}
+
+const SALES: Database = {
+    Name: 'sales_db',
+    Description: 'demo',
+    LocationUri: 's3://lake/sales',
+    CatalogId: '000000000000',
+    CreateTime: new Date('2026-12-01T00:00:00Z'),
+}
+
+const ORDERS: Table = {
+    Name: 'orders',
+    DatabaseName: 'sales_db',
+    TableType: 'EXTERNAL_TABLE',
+    CreateTime: new Date('2026-12-02T00:00:00Z'),
+    Parameters: {classification: 'parquet'},
+    PartitionKeys: [{Name: 'dt', Type: 'string'}],
+    VersionId: '0',
+    StorageDescriptor: {
+        Columns: [{Name: 'id', Type: 'bigint'}, {Name: 'item', Type: 'string', Comment: 'sku'}],
+        Location: 's3://lake/sales/orders/',
+        InputFormat: 'org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat',
+        SerdeInfo: {SerializationLibrary: 'org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe'},
+    },
+}
+
+const EVENTS: Table = {
+    Name: 'events',
+    DatabaseName: 'logs_db',
+    StorageDescriptor: {
+        Columns: [{Name: 'line', Type: 'string'}],
+        SerdeInfo: {SerializationLibrary: 'org.openx.data.jsonserde.JsonSerDe'},
+    },
+}
+
+function runtime(): SendHandler {
+    return async (command) => {
+        if (command instanceof GetDatabasesCommand) {
+            return {DatabaseList: [SALES, {Name: 'logs_db', CreateTime: new Date('2026-12-03T00:00:00Z')}]}
+        }
+        if (command instanceof GetTablesCommand) {
+            if (command.input.DatabaseName === 'sales_db') return {TableList: [ORDERS]}
+            if (command.input.DatabaseName === 'logs_db') return {TableList: [EVENTS]}
+            return {TableList: []}
+        }
+        if (command instanceof GetDatabaseCommand) {
+            if (command.input.Name === 'sales_db') return {Database: SALES}
+            throw entityNotFound(`Database not found: ${command.input.Name}`)
+        }
+        if (command instanceof GetTableCommand) {
+            if (command.input.DatabaseName === 'sales_db' && command.input.Name === 'orders') return {Table: ORDERS}
+            throw entityNotFound(`Table not found: ${command.input.DatabaseName}.${command.input.Name}`)
+        }
+        return {}
+    }
+}
+
+describe('AwsGlueAdapter schema', () => {
+    test('is the Glue flavour of the data catalog and offers no table creation', () => {
+        const schema = createAdapter().schema()
+
+        expect(schema.service).toBe('datacatalog')
+        expect(schema.displayName).toBe('Glue')
+        expect(schema.actions).toEqual(['list', 'create', 'inspect', 'delete'])
+        expect(schema.fields.map((field) => field.name)).toEqual(['name', 'description', 'locationUri'])
+    })
+})
+
+describe('AwsGlueAdapter list', () => {
+    test('is an empty list when the catalog holds nothing', async () => {
+        expect(await createAdapter(async () => ({DatabaseList: []})).list()).toEqual([])
+    })
+
+    test('lists every database followed by its tables, a table keyed by database and name', async () => {
+        const resources = await createAdapter(runtime()).list()
+
+        expect(resources.map((resource) => [resource.id, resource.type])).toEqual([
+            ['database/c2FsZXNfZGI', 'glue-database'],
+            ['database/bG9nc19kYg', 'glue-database'],
+            ['database/c2FsZXNfZGI/table/b3JkZXJz', 'glue-table'],
+            ['database/bG9nc19kYg/table/ZXZlbnRz', 'glue-table'],
+        ])
+        const orders = resources.find((resource) => resource.id === 'database/c2FsZXNfZGI/table/b3JkZXJz')!
+        expect(orders.metadata).toMatchObject({
+            database: 'sales_db',
+            tableType: 'EXTERNAL_TABLE',
+            location: 's3://lake/sales/orders/',
+            dataFormat: 'parquet',
+            columnCount: 2,
+            partitionKeyCount: 1,
+        })
+        expect(orders.createdAt).toBe('2026-12-02T00:00:00.000Z')
+    })
+
+    test('names the format from the serde when the table sets no classification', async () => {
+        const resources = await createAdapter(runtime()).list()
+
+        expect(resources.find((resource) => resource.id === 'database/bG9nc19kYg/table/ZXZlbnRz')?.metadata.dataFormat).toBe('json')
+    })
+
+    test('follows NextToken for databases and for the tables of a database', async () => {
+        const databasePages: Array<string | undefined> = []
+        const tablePages: Array<string | undefined> = []
+        const adapter = createAdapter(async (command) => {
+            if (command instanceof GetDatabasesCommand) {
+                databasePages.push(command.input.NextToken)
+                return command.input.NextToken
+                    ? {DatabaseList: [{Name: 'two'}]}
+                    : {DatabaseList: [{Name: 'one'}], NextToken: 'page-2'}
+            }
+            if (command instanceof GetTablesCommand) {
+                tablePages.push(command.input.NextToken)
+                if (command.input.DatabaseName !== 'one') return {TableList: []}
+                return command.input.NextToken
+                    ? {TableList: [{Name: 't2', DatabaseName: 'one'}]}
+                    : {TableList: [{Name: 't1', DatabaseName: 'one'}], NextToken: 'tables-2'}
+            }
+            return {}
+        })
+
+        const resources = await adapter.list()
+
+        expect(resources.map((resource) => resource.id)).toEqual(['database/b25l', 'database/dHdv', 'database/b25l/table/dDE', 'database/b25l/table/dDI'])
+        expect(databasePages).toEqual([undefined, 'page-2'])
+        expect(tablePages).toContain('tables-2')
+    })
+
+    test('refuses a runtime that never stops paging rather than returning a partial list', async () => {
+        const adapter = createAdapter(async () => ({DatabaseList: [{Name: 'x'}], NextToken: 'again'}))
+
+        await expect(adapter.list()).rejects.toBeInstanceOf(RuntimeError)
+    })
+
+    test('lets a failure on one database fail the list', async () => {
+        const adapter = createAdapter(async (command) => {
+            if (command instanceof GetDatabasesCommand) return {DatabaseList: [{Name: 'a'}, {Name: 'b'}]}
+            if (command instanceof GetTablesCommand && command.input.DatabaseName === 'b') throw new Error('boom')
+            return {TableList: []}
+        })
+
+        await expect(adapter.list()).rejects.toThrow('boom')
+    })
+
+    test('searches by name, database, location and format, case-insensitively', async () => {
+        const adapter = createAdapter(runtime())
+
+        expect((await adapter.list({search: 'ORDERS'})).map((resource) => resource.id)).toEqual(['database/c2FsZXNfZGI/table/b3JkZXJz'])
+        expect((await adapter.list({search: 'lake/sales'})).map((resource) => resource.id)).toEqual(['database/c2FsZXNfZGI', 'database/c2FsZXNfZGI/table/b3JkZXJz'])
+        expect((await adapter.list({search: 'json'})).map((resource) => resource.id)).toEqual(['database/bG9nc19kYg/table/ZXZlbnRz'])
+        expect(await adapter.list({search: 'nothing-matches'})).toEqual([])
+    })
+})
+
+describe('AwsGlueAdapter get', () => {
+    test('inspects a database', async () => {
+        const database = await createAdapter(runtime()).get('database/c2FsZXNfZGI')
+
+        expect(database).toMatchObject({id: 'database/c2FsZXNfZGI', type: 'glue-database'})
+        expect(database?.metadata).toMatchObject({description: 'demo', location: 's3://lake/sales', catalogId: '000000000000'})
+    })
+
+    test('inspects a table with its columns, partition keys, location and format', async () => {
+        const table = await createAdapter(runtime()).get('database/c2FsZXNfZGI/table/b3JkZXJz')
+
+        expect(table?.metadata.columns).toEqual([
+            {name: 'id', type: 'bigint', comment: null},
+            {name: 'item', type: 'string', comment: 'sku'},
+        ])
+        expect(table?.metadata.partitionKeys).toEqual([{name: 'dt', type: 'string', comment: null}])
+        expect(table?.metadata).toMatchObject({
+            location: 's3://lake/sales/orders/',
+            dataFormat: 'parquet',
+            inputFormat: 'org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat',
+            serializationLibrary: 'org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe',
+            versionId: '0',
+        })
+    })
+
+    test('is null for a missing database or table, which Glue answers with a 400', async () => {
+        const adapter = createAdapter(runtime())
+
+        expect(await adapter.get('database/bm9wZQ')).toBeNull()
+        expect(await adapter.get('database/c2FsZXNfZGI/table/bm9wZQ')).toBeNull()
+        await expect(adapter.get('a/b/c')).rejects.toBeInstanceOf(ValidationError)
+    })
+
+    test('does not hide a failure that is not a missing entity', async () => {
+        const adapter = createAdapter(async () => {
+            throw Object.assign(new Error('denied'), {name: 'AccessDeniedException'})
+        })
+
+        await expect(adapter.get('database/c2FsZXNfZGI')).rejects.toThrow('denied')
+    })
+
+    test('refuses an id that is not a Glue name before calling the runtime', async () => {
+        const sent: unknown[] = []
+        const adapter = createAdapter(async (command) => {
+            sent.push(command)
+            return {}
+        })
+
+        await expect(adapter.get('../x')).rejects.toBeInstanceOf(ValidationError)
+        expect(sent).toEqual([])
+    })
+})
+
+describe('AwsGlueAdapter create', () => {
+    test('creates a database and returns the stored one, whose name Glue lower-cases', async () => {
+        const sent: unknown[] = []
+        const adapter = createAdapter(async (command) => {
+            sent.push(command)
+            if (command instanceof GetDatabaseCommand) return {Database: {Name: 'sales_db', Description: 'demo'}}
+            return {}
+        })
+
+        const created = await adapter.create({values: {name: 'Sales_DB', description: ' demo ', locationUri: 's3://lake/sales'}})
+
+        const create = sent.find((command) => command instanceof CreateDatabaseCommand) as CreateDatabaseCommand
+        expect(create.input.DatabaseInput).toEqual({Name: 'Sales_DB', Description: 'demo', LocationUri: 's3://lake/sales'})
+        expect((sent.find((command) => command instanceof GetDatabaseCommand) as GetDatabaseCommand).input.Name).toBe('sales_db')
+        expect(created.id).toBe('database/c2FsZXNfZGI')
+    })
+
+    test('leaves out a description and a location that were not given', async () => {
+        const sent: unknown[] = []
+        const adapter = createAdapter(async (command) => {
+            sent.push(command)
+            return command instanceof GetDatabaseCommand ? {Database: {Name: 'plain'}} : {}
+        })
+
+        await adapter.create({values: {name: 'plain'}})
+
+        const create = sent.find((command) => command instanceof CreateDatabaseCommand) as CreateDatabaseCommand
+        expect(create.input.DatabaseInput).toEqual({Name: 'plain', Description: undefined, LocationUri: undefined})
+    })
+
+    test('rejects missing names and provider-invalid control characters', async () => {
+        const adapter = createAdapter()
+
+        await expect(adapter.create({values: {}})).rejects.toBeInstanceOf(ValidationError)
+        await expect(adapter.create({values: {name: 'has\nnewline'}})).rejects.toBeInstanceOf(ValidationError)
+        await expect(adapter.create({values: {name: 'bad\u0000name'}})).rejects.toBeInstanceOf(ValidationError)
+    })
+})
+
+describe('AwsGlueAdapter delete', () => {
+    test('deletes a database by name and a table by database and name', async () => {
+        const sent: unknown[] = []
+        const adapter = createAdapter(async (command) => {
+            sent.push(command)
+            return {}
+        })
+
+        await adapter.delete('database/c2FsZXNfZGI')
+        await adapter.delete('database/c2FsZXNfZGI/table/b3JkZXJz')
+
+        expect((sent[0] as DeleteDatabaseCommand).input).toEqual({Name: 'sales_db'})
+        expect((sent[1] as DeleteTableCommand).input).toEqual({DatabaseName: 'sales_db', Name: 'orders'})
+    })
+
+    test('refuses an id that names neither a database nor a table', async () => {
+        await expect(createAdapter().delete('a/b/c')).rejects.toBeInstanceOf(ValidationError)
+    })
+})
+
+describe('AwsGlueAdapter health', () => {
+    test('asks for one database', async () => {
+        const sent: unknown[] = []
+        await createAdapter(async (command) => {
+            sent.push(command)
+            return {}
+        }).health()
+
+        expect((sent[0] as GetDatabasesCommand).input).toEqual({MaxResults: 1})
+    })
+})
+
+describe('Glue provider names and unambiguous identity', () => {
+    test('round trips colliding database and table names without deleting the other resource', async () => {
+        const sent: unknown[] = []
+        const adapter = createAdapter(async command => {
+            sent.push(command)
+            if (command instanceof GetDatabasesCommand) return {DatabaseList: [{Name: 'a/b'}, {Name: 'a'}, {Name: ' café '}]}
+            if (command instanceof GetTablesCommand) return {TableList: command.input.DatabaseName === 'a' ? [{Name: 'b', DatabaseName: 'a'}] : []}
+            if (command instanceof GetDatabaseCommand) return {Database: {Name: command.input.Name}}
+            if (command instanceof GetTableCommand) return {Table: {Name: command.input.Name, DatabaseName: command.input.DatabaseName}}
+            return {}
+        })
+        const rows = await adapter.list()
+        const slash = rows.find(row => row.name === 'a/b')!
+        const table = rows.find(row => row.type === 'glue-table')!
+        const unicode = rows.find(row => row.name === ' café ')!
+        expect(slash.id).not.toBe(table.id)
+        expect((await adapter.get(unicode.id))?.name).toBe(' café ')
+        await adapter.delete(slash.id)
+        expect((sent.at(-1) as DeleteDatabaseCommand).input).toEqual({Name: 'a/b'})
+        await adapter.delete(table.id)
+        expect((sent.at(-1) as DeleteTableCommand).input).toEqual({DatabaseName: 'a', Name: 'b'})
+        await expect(adapter.delete('a/b')).rejects.toBeInstanceOf(ValidationError)
+    })
+    test('accepts provider-valid Unicode, spaces and slash at creation without trimming names', async () => {
+        let name = ''
+        const adapter = createAdapter(async command => {
+            if (command instanceof CreateDatabaseCommand) name = command.input.DatabaseInput!.Name!
+            return command instanceof GetDatabaseCommand ? {Database: {Name: name}} : {}
+        })
+        expect((await adapter.create({values: {name: ' café/a '}})).name).toBe(' café/a ')
+        expect(name).toBe(' café/a ')
+    })
+})

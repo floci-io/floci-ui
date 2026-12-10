@@ -16,6 +16,7 @@ import { DynamicFormRenderer } from "@/components/DynamicFormRenderer";
 import { ResourceInspector } from "@/components/ResourceInspector";
 import { ResourceTable } from "@/components/ResourceTable";
 import { StorageObjectBrowser } from "@/components/StorageObjectBrowser";
+import {deleteWarning} from '@/lib/deleteWarning';
 import { displayNameOf, namesUnavailableOf, optionLabelOf } from "@/lib/displayName";
 import { getPath } from "@/lib/resourcePath";
 import { deleteWaves } from "@/lib/deleteOrder";
@@ -990,7 +991,7 @@ export function DynamicResourceView({
                   {canDelete && !viewingDeleted && (
                     deleteConfirm ? (
                       <>
-                        <span className="muted">Delete {bulkDeleteNames(selectedItems)}?</span>
+                        <span className="muted">Delete {bulkDeleteNames(selectedItems)}? {deleteWarning(selectedItems)}</span>
                         <button
                           className="button danger"
                           type="button"
