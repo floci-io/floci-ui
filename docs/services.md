@@ -50,7 +50,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Security | Payment Cryptography | ✅ | – | – | – |
 | Security | Parameters (AWS: Parameter Store) | ✅ | – | – | – |
 | Observability | Logs (AWS: CloudWatch Logs, GCP: Cloud Logging) | ✅ | – | 👁 | – |
-| Observability | Monitoring (AWS: CloudWatch, GCP: Cloud Monitoring) | ✅ | – | ✅ | – |
+| Observability | Monitoring (AWS: CloudWatch, Azure: Azure Monitor, GCP: Cloud Monitoring) | ✅ | ✅ | ✅ | – |
 | Observability | Tracing (AWS: X-Ray) | 👁 | – | – | – |
 | Observability | Operations (OCI: Work Requests) | – | – | – | 👁 |
 
@@ -83,3 +83,5 @@ Adding a service is a catalog row, a schema and an adapter, with no frontend cha
 <p align="center">
   <img src="images/floci-ui-console-azure.png" alt="Azure console home with services grouped by category" width="900" />
 </p>
+
+Azure Monitor lists and inspects Log Analytics workspaces. Workspace creation and deletion are supported. Application Insights components are read-only and require Floci-AZ 0.18.0 or later; older runtimes continue to show workspaces. KQL execution is not offered.

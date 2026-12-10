@@ -1,3 +1,4 @@
+import {AzureMonitorAdapter} from './adapter-azure/AzureMonitorAdapter'
 import {AzureSearchAdapter} from './adapter-azure/AzureSearchAdapter'
 import {CloudAdapterRegistry} from './registry/CloudAdapterRegistry'
 import {AwsComputeAdapter} from './adapter-aws/AwsComputeAdapter'
@@ -167,6 +168,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new AzureContainerAppsAdapter(),
         new AzureRegistryAdapter(),
         new AzureCacheAdapter(),
+        new AzureMonitorAdapter(),
         new AzureSearchAdapter(),
         new AzureApiManagementAdapter(),
         new AzureEventGridAdapter(),
