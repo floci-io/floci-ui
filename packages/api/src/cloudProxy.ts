@@ -1,3 +1,4 @@
+import {OciComputeAdapter} from './adapter-oci/OciComputeAdapter'
 import {CloudAdapterRegistry} from './registry/CloudAdapterRegistry'
 import {AwsComputeAdapter} from './adapter-aws/AwsComputeAdapter'
 import {AwsNetworkingAdapter} from './adapter-aws/AwsNetworkingAdapter'
@@ -197,6 +198,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new OciFunctionsAdapter(),
         new OciOkeAdapter(),
         new OciDatabaseAdapter(),
+        new OciComputeAdapter(),
         new OciWorkRequestsAdapter(),
         new OciOrganizationsAdapter(),
         new OciGovernanceRulesAdapter(),

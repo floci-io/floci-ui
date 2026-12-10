@@ -371,3 +371,30 @@ export function gcpComputeSchema(): ServiceSchema {
         notice: 'Floci-GCP emulates the Compute Engine control plane: instances are records and run no guest operating system. Disks are listed and inspected only.',
     }
 }
+
+export function ociComputeSchema(): ServiceSchema {
+    return {
+        cloud: 'oci', service: 'compute', displayName: 'Compute', resourceName: 'instances',
+        fields: [
+            {name: 'name', label: 'Name', type: 'text', required: true},
+            {name: 'shape', label: 'Shape', type: 'text', required: true, defaultValue: 'VM.Standard.E4.Flex'},
+            {name: 'imageId', label: 'Image OCID', type: 'text', required: true},
+            {name: 'subnetId', label: 'Subnet OCID', type: 'text', required: true},
+            {name: 'availabilityDomain', label: 'Availability domain', type: 'text', required: false, description: 'Leave empty to use the first availability domain returned by the runtime.'},
+            {name: 'ocpus', label: 'OCPUs', type: 'text', required: false, description: 'Leave empty to use the selected shape default.'},
+            {name: 'memoryInGBs', label: 'Memory (GB)', type: 'text', required: false, description: 'Leave empty to use the selected shape default.'},
+        ],
+        actions: ['list', 'create', 'inspect', 'delete'],
+        capabilities: {resourceActions: [
+            {name: 'list', label: 'List instances', enabled: true, status: 'available', runtimeRequired: true},
+            {name: 'create', label: 'Launch instance', enabled: true, status: 'available', runtimeRequired: true},
+            {name: 'inspect', label: 'Inspect instance', enabled: true, status: 'available', runtimeRequired: true},
+            {name: 'delete', label: 'Terminate instance', enabled: true, status: 'available', runtimeRequired: true},
+            {name: 'start', label: 'Start', enabled: true, status: 'available', runtimeRequired: true},
+            {name: 'stop', label: 'Stop', enabled: true, status: 'available', runtimeRequired: true},
+            {name: 'reboot', label: 'Restart', enabled: true, status: 'available', runtimeRequired: true},
+        ]},
+        filters: [{name: 'search', label: 'Search', type: 'text', required: false}],
+        columns: [{name: 'name', label: 'Instance'}, {name: 'instanceClass', label: 'Shape'}, {name: 'status', label: 'State'}, {name: 'availabilityDomain', label: 'Availability domain', path: 'metadata.availabilityDomain'}],
+    }
+}

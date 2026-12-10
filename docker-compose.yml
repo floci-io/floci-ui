@@ -96,10 +96,11 @@ services:
     ports:
       - "4599:4599"
     environment:
-      # Functions and OKE run real Fn/k3s sidecars only with the Docker socket
+      # Functions, OKE and Compute need the Docker socket for real sidecars
       # mounted; mock mode keeps their control planes usable without it.
       FLOCI_OCI_SERVICES_FUNCTIONS_MOCK: "true"
       FLOCI_OCI_SERVICES_OKE_MOCK: "true"
+      FLOCI_OCI_SERVICES_COMPUTE_MOCK: "true"
     networks:
       - floci_default
 

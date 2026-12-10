@@ -72,8 +72,8 @@ export function ComputePowerPanel({resource, capabilities, onChanged}: ComputePo
             key={action}
             className="button"
             type="button"
-            title={capability?.reason}
-            disabled={!capabilityEnabled(capability) || pending !== null || !appliesNow(action)}
+            title={resource.unavailableActions?.[action] ?? capability?.reason}
+            disabled={!capabilityEnabled(capability) || pending !== null || !appliesNow(action) || Boolean(resource.unavailableActions?.[action])}
             onClick={() => void run(action)}
           >
             {pending === action ? <Loader2 size={13} className="spin"/> : null} {capability?.label ?? fallbackLabel}
