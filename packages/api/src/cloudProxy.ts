@@ -93,6 +93,7 @@ import {AwsRoute53Adapter} from './adapter-aws/AwsRoute53Adapter'
 import {AwsSchedulerAdapter} from './adapter-aws/AwsSchedulerAdapter'
 import {AwsAthenaAdapter} from './adapter-aws/AwsAthenaAdapter'
 import {AwsGlueAdapter} from './adapter-aws/AwsGlueAdapter'
+import {AwsEfsAdapter} from './adapter-aws/AwsEfsAdapter'
 import {AwsOrganizationsAdapter} from './adapter-aws/AwsOrganizationsAdapter'
 import {AwsXrayAdapter} from './adapter-aws/AwsXrayAdapter'
 import {awsClientsForAccount, resolveAccountId, resolveRegion} from './aws'
@@ -152,6 +153,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new AwsSchedulerAdapter(clients.scheduler),
         new AwsAthenaAdapter(clients.athena),
         new AwsGlueAdapter(clients.glue),
+        new AwsEfsAdapter(clients.efs),
         new AwsOrganizationsAdapter(clients.organizations),
         new AwsXrayAdapter(clients.xray, awsRegion),
         new AzureStorageAdapter(),
