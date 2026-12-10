@@ -50,9 +50,8 @@ export interface ServiceCatalogMetadata {
     /** Defaults to the catalog key. A leading '/' marks a page outside Cloud Explorer. */
     route?: string
     /**
-     * Per-cloud route override. Needed when one category is served by a legacy
-     * standalone page on one cloud and by Cloud Explorer on another — AWS secrets
-     * still live at /secretsmanager while Azure Key Vault is a normal explorer route.
+     * Per-cloud route override, for a category served by a standalone page on one
+     * cloud and by Cloud Explorer on another.
      */
     routeByCloud?: Partial<Record<CloudProvider, string>>
     /**
@@ -379,8 +378,6 @@ export const SERVICE_CATALOG = {
         iconKey: 'secrets',
         group: 'Security',
         order: 10,
-        // AWS retains its dedicated page while Azure and GCP use Cloud Explorer.
-        routeByCloud: {aws: '/secretsmanager'},
     },
     resourcegroups: {
         displayName: 'Resource Groups',
