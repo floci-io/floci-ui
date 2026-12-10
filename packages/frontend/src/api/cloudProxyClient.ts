@@ -560,6 +560,32 @@ export async function recoverSecretResource(cloud: CloudProvider, id: string, si
   return res.data;
 }
 
+export interface SecretValue {
+  versionId: string | null;
+  secretString?: string;
+  secretBinaryBase64?: string;
+  createdAt: string | null;
+}
+
+/** A secret's current value. The answer is plaintext: callers keep it out of shared caches. */
+export async function revealSecretValue(cloud: CloudProvider, id: string, signal?: AbortSignal): Promise<SecretValue> {
+  const res = await apiClient.call<SecretValue>(
+    apiEndpointKeys.clouds.resources.secretValue,
+    requestOptions(cloud, "secrets", { signal }),
+    { cloud, id },
+  );
+  return res.data;
+}
+
+export async function setSecretValue(cloud: CloudProvider, id: string, value: string): Promise<{ versionId: string | null }> {
+  const res = await apiClient.call<{ versionId: string | null }>(
+    apiEndpointKeys.clouds.resources.setSecretValue,
+    requestOptions(cloud, "secrets", { body: { value } }),
+    { cloud, id },
+  );
+  return res.data;
+}
+
 export async function purgeDeletedSecretResource(cloud: CloudProvider, id: string, signal?: AbortSignal): Promise<void> {
   await apiClient.call(
     apiEndpointKeys.clouds.resources.purgeDeleted,

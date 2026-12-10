@@ -66,12 +66,12 @@ function series(value: Record<string, unknown>, endTime = NOW, labels: Record<st
 describe('GcpMonitoringAdapter list and get', () => {
     test('an empty project answers {} and lists nothing', async () => {
         record(() => json({}))
-        expect(await adapter().list({filters: {kind: 'metricDescriptors'}})).toEqual([])
+        expect(await adapter().list()).toEqual([])
     })
 
     test('maps the kind, value type, unit and labels of a descriptor', async () => {
         record(() => json({metricDescriptors: [descriptor('custom.googleapis.com/demo')]}))
-        const [resource] = await adapter().list({filters: {kind: 'metricDescriptors'}})
+        const [resource] = await adapter().list()
 
         expect(resource.id).toBe('custom.googleapis.com/demo')
         expect(resource.type).toBe('metric-descriptor')
@@ -87,7 +87,7 @@ describe('GcpMonitoringAdapter list and get', () => {
                 ? json({metricDescriptors: [descriptor('custom.googleapis.com/b')]})
                 : json({metricDescriptors: [descriptor('custom.googleapis.com/a')], nextPageToken: 'p2'}),
         )
-        const resources = await adapter().list({filters: {kind: 'metricDescriptors'}})
+        const resources = await adapter().list()
 
         expect(resources.map((resource) => resource.id)).toEqual(['custom.googleapis.com/a', 'custom.googleapis.com/b'])
         expect(calls[1].url).toBe(`${DESCRIPTORS_PATH}?pageToken=p2`)
@@ -95,12 +95,12 @@ describe('GcpMonitoringAdapter list and get', () => {
 
     test('refuses a partial list when the runtime never stops paging', async () => {
         record(() => json({metricDescriptors: [descriptor('custom.googleapis.com/a')], nextPageToken: 'again'}))
-        await expect(adapter().list({filters: {kind: 'metricDescriptors'}})).rejects.toThrow('refusing a partial list')
+        await expect(adapter().list()).rejects.toThrow('refusing a partial list')
     })
 
     test('filters by metric type', async () => {
         record(() => json({metricDescriptors: [descriptor('custom.googleapis.com/alpha'), descriptor('custom.googleapis.com/beta')]}))
-        expect((await adapter().list({filters: {kind: 'metricDescriptors'}, search: 'BET'})).map((resource) => resource.id)).toEqual(['custom.googleapis.com/beta'])
+        expect((await adapter().list({search: 'BET'})).map((resource) => resource.id)).toEqual(['custom.googleapis.com/beta'])
     })
 
     test('inspect keeps the slash of the type and carries the latest points, newest first', async () => {

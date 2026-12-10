@@ -35,6 +35,8 @@ import type {
     LogsInsightsQueryResult,
     KmsDecryptInput,
     KmsDecryptResult,
+    SecretValue,
+    SecretValueVersion,
     KmsEncryptInput,
     KmsEncryptResult,
     KmsSignInput,
@@ -524,6 +526,18 @@ export class CloudProxyService {
         const adapter = this.requireAdapter(cloud, 'secrets')
         if (!adapter.recover) throw new NotSupportedError(`${cloud}/secrets recover is not supported`)
         return adapter.recover(id)
+    }
+
+    async revealSecretValue(cloud: CloudProvider, id: string): Promise<SecretValue> {
+        const adapter = this.requireAdapter(cloud, 'secrets')
+        if (!adapter.revealValue) throw new NotSupportedError(`${cloud}/secrets revealValue is not supported`)
+        return adapter.revealValue(id)
+    }
+
+    async setSecretValue(cloud: CloudProvider, id: string, value: string): Promise<SecretValueVersion> {
+        const adapter = this.requireAdapter(cloud, 'secrets')
+        if (!adapter.setValue) throw new NotSupportedError(`${cloud}/secrets setValue is not supported`)
+        return adapter.setValue(id, value)
     }
 
     async purgeDeletedSecret(cloud: CloudProvider, id: string): Promise<void> {

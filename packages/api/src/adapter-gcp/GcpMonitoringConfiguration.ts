@@ -1,4 +1,4 @@
-import {RuntimeError, ValidationError} from '../cloud-spi/errors'
+import {NotFoundError, NotImplementedByRuntimeError, RuntimeError, ValidationError} from '../cloud-spi/errors'
 import type {CloudResource, CreateResourceInput} from '../cloud-spi/types'
 import type {GcpRuntimeClient} from '../gcp'
 
@@ -26,13 +26,23 @@ export class GcpMonitoringConfiguration {
         for (let page = 0; page < 100; page++) {
             const params = new URLSearchParams({pageSize: '100'})
             if (token) params.set('pageToken', token)
-            const result = await this.client.json<{[key: string]: unknown}>(`/v3/projects/${encodeURIComponent(this.client.project)}/${kind}?${params}`)
+            const result = await this.collectionRequest<{[key: string]: unknown}>(kind, {}, `?${params}`)
             const records = result?.[kind] as Configuration[] | undefined
             resources.push(...(records ?? []).map(record => this.resource(record, kind)))
             token = typeof result?.nextPageToken === 'string' ? result.nextPageToken : undefined
             if (!token) return resources
         }
         throw new RuntimeError('Monitoring configuration pagination did not finish')
+    }
+    private async collectionRequest<T>(kind: MonitoringCollection, init: RequestInit = {}, query = ''): Promise<T | null> {
+        try {
+            return await this.client.json<T>(`/v3/projects/${encodeURIComponent(this.client.project)}/${kind}${query}`, init)
+        } catch (error) {
+            if (error instanceof NotFoundError || error instanceof NotImplementedByRuntimeError) {
+                throw new NotImplementedByRuntimeError(`Cloud Monitoring ${kind} requires Floci-GCP 0.14.0 or newer. Metric descriptors remain available.`, {cause: error})
+            }
+            throw error
+        }
     }
     async get(id: string): Promise<CloudResource | null> {
         const record = await this.client.json<Configuration>(await this.path(id), {}, {emptyOnNotFound: true})
@@ -46,7 +56,7 @@ export class GcpMonitoringConfiguration {
             try { body = JSON.parse(body) } catch { throw new ValidationError('Configuration must be valid JSON') }
         }
         if (!body || typeof body !== 'object' || Array.isArray(body)) throw new ValidationError('Configuration must be a JSON object')
-        const record = await this.client.json<Configuration>(`/v3/projects/${encodeURIComponent(this.client.project)}/${kind}`, {
+        const record = await this.collectionRequest<Configuration>(kind, {
             method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body),
         })
         if (!record?.name) throw new RuntimeError('Monitoring returned no created resource name')
@@ -78,7 +88,7 @@ export class GcpMonitoringConfiguration {
 }
 
 function credentialLabel(key: string): boolean {
-    return /username|password|secret|token|api[_-]?key|authorization/i.test(key)
+    return /username|password|secret|token|api[_-]?key|service[_-]?key|authorization/i.test(key)
 }
 function credentialHeader(key: string): boolean {
     return /^(authorization|proxy-authorization|cookie|set-cookie|x-api-key|api-key)$/i.test(key)

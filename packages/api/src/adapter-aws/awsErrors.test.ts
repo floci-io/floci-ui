@@ -156,6 +156,25 @@ describe('ecs errors carry HTTP 400 and must not fall through to it', () => {
     })
 })
 
+/**
+ * Floci Glue answers a missing database or table with HTTP 400, verified against
+ * `floci/floci:latest-compat`: GetDatabase, GetTable and DeleteTable all answer
+ * 400 EntityNotFoundException. Without a name entry each would land on the 400
+ * floor as a validation error.
+ */
+describe('glue errors carry HTTP 400 and must not fall through to it', () => {
+    test('a missing database or table is a 404', () => {
+        const mapped = mapAwsSdkError(sdkError('EntityNotFoundException', {$metadata: {httpStatusCode: 400}}))
+
+        expect(mapped?.status).toBe(404)
+        expect(mapped?.code).toBe('resource_not_found')
+    })
+
+    test('a database that already exists is a 409', () => {
+        expect(mapAwsSdkError(sdkError('AlreadyExistsException', {$metadata: {httpStatusCode: 400}}))?.status).toBe(409)
+    })
+})
+
 describe('efs errors', () => {
     test('a missing file system is a 404 and one still in use is a 409', () => {
         expect(mapAwsSdkError(sdkError('FileSystemNotFound'))?.status).toBe(404)

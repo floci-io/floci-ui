@@ -159,7 +159,7 @@ export function gcpMonitoringSchema(): ServiceSchema {
             {name: 'configuration', label: 'Configuration (JSON)', type: 'textarea', required: false, requiredWhen: {field: 'kind', notEquals: 'metricDescriptors'}, visibleWhen: {field: 'kind', notEquals: 'metricDescriptors'}, description: 'Provider resource JSON. Policies need displayName and conditions; channels need type and labels; uptime checks need a target, HTTP or TCP check, and timeout.'},
         ],
         actions: ['list', 'create', 'delete', 'inspect'],
-        filters: [{name: 'search', label: 'Search', type: 'text', required: false}, {name: 'kind', label: 'Resource type', type: 'select', required: false, options: monitoringKinds}],
+        filters: [{name: 'search', label: 'Search', type: 'text', required: false}, {name: 'kind', label: 'Resource type', type: 'select', required: false, defaultValue: 'metricDescriptors', options: monitoringKinds}],
         columns: [
             {name: 'name', label: 'Name'},
             {name: 'type', label: 'Resource type'},

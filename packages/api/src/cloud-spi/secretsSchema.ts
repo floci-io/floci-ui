@@ -143,9 +143,10 @@ export function awsSecretsSchema(): ServiceSchema {
             {
                 name: 'secretValue',
                 label: 'Secret value',
-                type: 'password',
+                // Multi-line, so a pasted PEM or JSON value keeps its line breaks.
+                type: 'textarea',
                 required: false,
-                description: 'Optional initial value. Stored by the runtime and never read back into the console.',
+                description: 'Optional initial value. Shown in the console only when you reveal it.',
                 span: true,
             },
         ],
@@ -158,6 +159,8 @@ export function awsSecretsSchema(): ServiceSchema {
                 {name: 'create', label: 'Create secret', enabled: true, status: 'available', runtimeRequired: true},
                 {name: 'delete', label: 'Delete secret', enabled: true, status: 'available', runtimeRequired: true},
                 {name: 'inspect', label: 'Inspect metadata', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'revealValue', label: 'Reveal value', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'setValue', label: 'Set value', enabled: true, status: 'available', runtimeRequired: true},
             ],
         },
     }

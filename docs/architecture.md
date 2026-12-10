@@ -18,7 +18,7 @@ The UI knows no cloud, the proxy knows no implementation, adapters translate, ru
 
     cd packages/api && bun run scripts/service-matrix.ts
 
-The visible console is `Console Home`, `Cloud Explorer` for each catalog service, and the dedicated `/secretsmanager` page. Not every registered adapter is promoted into the visible sidebar for every provider.
+The visible console is `Console Home` and `Cloud Explorer` for each catalog service; `/secretsmanager` redirects to AWS secrets in Cloud Explorer. Not every registered adapter is promoted into the visible sidebar for every provider.
 
 ## Transitional state
 
@@ -27,7 +27,6 @@ The codebase is in a hybrid stage:
 
 - Unified shell and metadata-driven proxy are the default direction.
 - Some AWS workflows still depend on provider-specific panels inside the new shell.
-- `Secrets Manager` remains outside Cloud Explorer for now.
 
 ## Next cleanup targets
 

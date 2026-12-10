@@ -60,6 +60,7 @@ import type {CloudResource} from '@/types/resource'
 import {useAccountId} from '@/lib/accountStore'
 import {useRegion} from '@/lib/regionStore'
 import {calculateSubnetCidrs, isSubnetLayoutWithinBlock, isValidCidr, isValidPort} from '@/lib/network'
+import {routeTarget} from '@/features/ec2/routeTarget'
 import {ModalOverlay} from './ModalOverlay'
 
 // ─── Props ────────────────────────────────────────────────────────────────────
@@ -1301,7 +1302,7 @@ function RtbDetail({rtb, vpcs, igws, onDelete}: {rtb: Ec2RouteTable; vpcs: Ec2Vp
                                 {rtb.routes.map((r, i) => (
                                     <tr key={i} style={{borderBottom: i < rtb.routes.length - 1 ? '1px solid var(--border-faint)' : 'none'}}>
                                         <td style={{...tdS, fontFamily: 'var(--mono)'}}>{r.destinationCidrBlock ?? '—'}</td>
-                                        <td style={{...tdS, fontFamily: 'var(--mono)', fontSize: 11}}>{r.gatewayId ?? r.natGatewayId ?? r.vpcPeeringConnectionId ?? '—'}</td>
+                                        <td style={{...tdS, fontFamily: 'var(--mono)', fontSize: 11}}>{routeTarget(r)}</td>
                                         <td style={{...tdS, color: 'var(--text-2)'}}>{r.state ?? '—'}</td>
                                         <td style={{...tdS, textAlign: 'center'}}>
                                             {r.origin !== 'CreateRouteTable' && r.destinationCidrBlock && (

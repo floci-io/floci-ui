@@ -189,6 +189,10 @@ export type Ec2Route = {
     gatewayId?: string
     natGatewayId?: string
     vpcPeeringConnectionId?: string
+    transitGatewayId?: string
+    egressOnlyInternetGatewayId?: string
+    instanceId?: string
+    networkInterfaceId?: string
     state?: string
     origin?: string
 }
@@ -420,6 +424,10 @@ function toEc2RouteTable(rt: RouteTable): Ec2RouteTable {
             gatewayId: r.GatewayId,
             natGatewayId: r.NatGatewayId,
             vpcPeeringConnectionId: r.VpcPeeringConnectionId,
+            transitGatewayId: r.TransitGatewayId,
+            egressOnlyInternetGatewayId: r.EgressOnlyInternetGatewayId,
+            instanceId: r.InstanceId,
+            networkInterfaceId: r.NetworkInterfaceId,
             state: r.State,
             origin: r.Origin,
         })),

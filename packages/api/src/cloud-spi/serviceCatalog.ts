@@ -50,9 +50,8 @@ export interface ServiceCatalogMetadata {
     /** Defaults to the catalog key. A leading '/' marks a page outside Cloud Explorer. */
     route?: string
     /**
-     * Per-cloud route override. Needed when one category is served by a legacy
-     * standalone page on one cloud and by Cloud Explorer on another — AWS secrets
-     * still live at /secretsmanager while Azure Key Vault is a normal explorer route.
+     * Per-cloud route override, for a category served by a standalone page on one
+     * cloud and by Cloud Explorer on another.
      */
     routeByCloud?: Partial<Record<CloudProvider, string>>
     /**
@@ -176,9 +175,9 @@ export const SERVICE_CATALOG = {
     },
     search: {
         displayName: 'Search',
-        displayNameByCloud: {aws: 'OpenSearch'},
+        displayNameByCloud: {aws: 'OpenSearch', azure: 'AI Search'},
         description: 'Run search and log analytics domains.',
-        docsSlugByCloud: {aws: 'opensearch'},
+        docsSlugByCloud: {aws: 'opensearch', azure: 'search'},
         iconKey: 'database', group: 'Databases', order: 25,
     },
     analytics: {
@@ -187,6 +186,13 @@ export const SERVICE_CATALOG = {
         description: 'Browse analytics datasets and the tables inside them.',
         docsSlugByCloud: {aws: 'athena', gcp: 'bigquery'},
         iconKey: 'analytics', group: 'Databases', order: 30,
+    },
+    datacatalog: {
+        displayName: 'Data Catalog',
+        displayNameByCloud: {aws: 'Glue'},
+        description: 'Browse catalog databases and the tables inside them.',
+        docsSlugByCloud: {aws: 'glue'},
+        iconKey: 'analytics', group: 'Databases', order: 35,
     },
     networking: {
         displayName: 'Networking',
@@ -372,8 +378,6 @@ export const SERVICE_CATALOG = {
         iconKey: 'secrets',
         group: 'Security',
         order: 10,
-        // AWS retains its dedicated page while Azure and GCP use Cloud Explorer.
-        routeByCloud: {aws: '/secretsmanager'},
     },
     resourcegroups: {
         displayName: 'Resource Groups',

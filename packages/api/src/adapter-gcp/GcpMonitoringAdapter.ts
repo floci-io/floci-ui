@@ -103,8 +103,11 @@ export class GcpMonitoringAdapter implements CloudServiceAdapter {
             if (!token) break
         }
         const resources = filterBySearch(descriptors.map(toResource), query.search)
-        if (!kind) for (const collection of MONITORING_COLLECTIONS) resources.push(...filterConfigurationSearch(await this.configurations.list(collection), query.search))
         return resources
+    }
+
+    async health(): Promise<void> {
+        await this.client.fetch(`${this.descriptorsPath()}?pageSize=1`, {method: 'GET'})
     }
 
     async get(id: string): Promise<CloudResource | null> {

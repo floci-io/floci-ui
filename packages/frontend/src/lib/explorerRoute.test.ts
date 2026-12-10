@@ -18,6 +18,6 @@ describe('serviceRouteOf', () => {
     })
 
     test('keeps an absolute route for a page outside Cloud Explorer', () => {
-        expect(serviceRouteOf('aws', {route: '/secretsmanager'})).toBe('/secretsmanager')
+        expect(serviceRouteOf('aws', {route: '/aws-only-page'})).toBe('/aws-only-page')
     })
 })
