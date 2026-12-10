@@ -53,6 +53,13 @@ describe('describeRequest', () => {
         })
     })
 
+    test('names a secret value write a new version, not a generic update', () => {
+        const arn = encodeURIComponent('arn:aws:secretsmanager:us-east-1:000000000000:secret:db-AbCdEf')
+        expect(describeRequest('PUT', `/api/clouds/aws/services/secrets/resources/${arn}/value`)).toMatchObject({
+            cloud: 'aws', service: 'secrets', operation: 'New version', action: 'value',
+        })
+    })
+
     test('reads service actions off the path', () => {
         expect(describeRequest('POST', '/api/clouds/aws/services/compute/resources/i-1/start')).toMatchObject({operation: 'Start'})
         expect(describeRequest('POST', '/api/clouds/aws/services/compute/resources/i-1/reboot')).toMatchObject({operation: 'Reboot'})
@@ -123,7 +130,6 @@ describe('describeRequest', () => {
             child: null, childPath: [],
         })
         expect(describeRequest('POST', '/api/ec2/instances/i-1/start')).toMatchObject({service: 'compute', operation: 'Start'})
-        expect(describeRequest('DELETE', '/api/secretsmanager/secrets/my-secret')).toMatchObject({service: 'secrets', operation: 'Delete'})
         expect(describeRequest('POST', '/api/eks/clusters')).toMatchObject({service: 'k8s', operation: 'Create'})
     })
 

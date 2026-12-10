@@ -494,6 +494,25 @@ describe('ec2Service Route Tables', () => {
         expect(await createEc2Service(client).listRouteTables()).toEqual([])
     })
 
+    test('listRouteTables reports routes to a transit gateway and to an instance', async () => {
+        const client: EC2Client = {
+            send: async () => ({RouteTables: [{RouteTableId: 'rtb-0a1b2c3d', VpcId: 'vpc-0a1b2c3d', Routes: [
+                {DestinationCidrBlock: '10.99.0.0/16', TransitGatewayId: 'tgw-0a1b2c3d', State: 'active', Origin: 'CreateRoute'},
+                {DestinationCidrBlock: '10.97.0.0/16', InstanceId: 'i-0a1b2c3d', NetworkInterfaceId: 'eni-0a1b2c3d', State: 'active', Origin: 'CreateRoute'},
+            ]}]}),
+        } as unknown as EC2Client
+        const [table] = await createEc2Service(client).listRouteTables()
+        expect(table.routes).toEqual([{
+            destinationCidrBlock: '10.99.0.0/16', gatewayId: undefined, natGatewayId: undefined,
+            vpcPeeringConnectionId: undefined, transitGatewayId: 'tgw-0a1b2c3d', egressOnlyInternetGatewayId: undefined,
+            instanceId: undefined, networkInterfaceId: undefined, state: 'active', origin: 'CreateRoute',
+        }, {
+            destinationCidrBlock: '10.97.0.0/16', gatewayId: undefined, natGatewayId: undefined,
+            vpcPeeringConnectionId: undefined, transitGatewayId: undefined, egressOnlyInternetGatewayId: undefined,
+            instanceId: 'i-0a1b2c3d', networkInterfaceId: 'eni-0a1b2c3d', state: 'active', origin: 'CreateRoute',
+        }])
+    })
+
     test('createRoute sends CreateRouteCommand', async () => {
         const sent: unknown[] = []
         const client: EC2Client = {send: async (cmd: unknown) => { sent.push(cmd); return {} }} as unknown as EC2Client

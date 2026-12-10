@@ -14,6 +14,7 @@ import { KMSClient } from "@aws-sdk/client-kms";
 import { PaymentCryptographyClient } from "@aws-sdk/client-payment-cryptography";
 import { SFNClient } from "@aws-sdk/client-sfn";
 import { AthenaClient } from "@aws-sdk/client-athena";
+import { GlueClient } from "@aws-sdk/client-glue";
 import { EFSClient } from "@aws-sdk/client-efs";
 import { OrganizationsClient } from "@aws-sdk/client-organizations";
 import { ElasticLoadBalancingV2Client } from "@aws-sdk/client-elastic-load-balancing-v2";
@@ -143,6 +144,7 @@ export type AwsClients = {
   route53: Route53Client;
   scheduler: SchedulerClient;
   athena: AthenaClient;
+  glue: GlueClient;
   efs: EFSClient;
   organizations: OrganizationsClient;
   xray: XRayClient;
@@ -198,6 +200,7 @@ function buildClients(accountId: string, region: string): AwsClients {
     route53: new Route53Client(base),
     scheduler: new SchedulerClient(base),
     athena: new AthenaClient(base),
+    glue: new GlueClient(base),
     efs: new EFSClient(base),
     organizations: new OrganizationsClient(base),
     xray: new XRayClient(base),

@@ -1,5 +1,5 @@
 import type {CollectionPage, ChildItem, ItemStoreAdapter, PageQuery} from '../cloud-spi/childCollections'
-import {NotFoundError, NotSupportedError, RuntimeError, ValidationError} from '../cloud-spi/errors'
+import {NotFoundError, NotImplementedByRuntimeError, NotSupportedError, RuntimeError, ValidationError} from '../cloud-spi/errors'
 import {gcpLogsSchema} from '../cloud-spi/logsSchema'
 import type {CloudResource, CloudServiceAdapter, CreateResourceInput, ResourceQuery, ServiceSchema, UpdateResourceInput} from '../cloud-spi/types'
 import {gcp, type GcpRuntimeClient} from '../gcp'
@@ -55,7 +55,11 @@ export class GcpLoggingAdapter implements CloudServiceAdapter {
         const resources = logNames
             .filter((name) => !search || displayName(name).toLowerCase().includes(search))
             .map(toResource)
-        return kind === 'logs' ? resources : [...resources, ...await this.listSinks(query.search)]
+        return kind === 'logs' ? resources : [...resources, ...await this.listSinks(query.search, true)]
+    }
+
+    async health(): Promise<void> {
+        await this.client.fetch(`/v2/projects/${encodeURIComponent(this.client.project)}/logs?pageSize=1`, {method: 'GET'})
     }
 
     async get(id: string): Promise<CloudResource | null> {
@@ -70,7 +74,7 @@ export class GcpLoggingAdapter implements CloudServiceAdapter {
     async create(input: CreateResourceInput): Promise<CloudResource> {
         const name = text(input.values.name, 'name')
         const destination = text(input.values.destination, 'destination')
-        const sink = await this.client.json<LogSink>(`/v2/projects/${encodeURIComponent(this.client.project)}/sinks?uniqueWriterIdentity=true`, {
+        const sink = await this.sinkCollection<LogSink>(`/v2/projects/${encodeURIComponent(this.client.project)}/sinks?uniqueWriterIdentity=true`, {
             method: 'POST', headers: {'content-type': 'application/json'},
             body: JSON.stringify({name, destination, filter: input.values.filter ?? '', disabled: false}),
         })
@@ -104,13 +108,16 @@ export class GcpLoggingAdapter implements CloudServiceAdapter {
         if (!id.startsWith(prefix) || !name || name.includes('/') || ['.', '..'].includes(name)) throw new ValidationError('Sink must belong to the configured GCP project')
         return `/v2/projects/${encodeURIComponent(this.client.project)}/sinks/${encodeURIComponent(name)}`
     }
-    private async listSinks(search?: string): Promise<CloudResource[]> {
+    private async listSinks(search?: string, unsupportedAsEmpty = false): Promise<CloudResource[]> {
         const sinks: CloudResource[] = []
         let token: string | undefined
         for (let page = 0; page < 100; page++) {
             const params = new URLSearchParams({pageSize: '100'})
             if (token) params.set('pageToken', token)
-            const result = await this.client.json<{sinks?: LogSink[]; nextPageToken?: string}>(`/v2/projects/${encodeURIComponent(this.client.project)}/sinks?${params}`)
+            const path = `/v2/projects/${encodeURIComponent(this.client.project)}/sinks?${params}`
+            const result = page === 0
+                ? await this.sinkCollection<{sinks?: LogSink[]; nextPageToken?: string}>(path, {}, unsupportedAsEmpty)
+                : await this.client.json<{sinks?: LogSink[]; nextPageToken?: string}>(path)
             sinks.push(...(result?.sinks ?? []).map(sink => this.sinkResource(sink)))
             token = result?.nextPageToken
             if (!token) {
@@ -120,6 +127,18 @@ export class GcpLoggingAdapter implements CloudServiceAdapter {
         }
         throw new RuntimeError('Cloud Logging sink pagination did not finish')
     }
+    private async sinkCollection<T>(path: string, init: RequestInit = {}, unsupportedAsEmpty = false): Promise<T | null> {
+        try {
+            return await this.client.json<T>(path, init)
+        } catch (error) {
+            if (error instanceof NotFoundError || error instanceof NotImplementedByRuntimeError) {
+                if (unsupportedAsEmpty) return null
+                throw new NotImplementedByRuntimeError('Cloud Logging sinks require Floci-GCP 0.12.0 or newer. Logs and entries remain available.', {cause: error})
+            }
+            throw error
+        }
+    }
+
     private sinkResource(sink: LogSink): CloudResource {
         if (!sink.name) throw new RuntimeError('Cloud Logging returned a sink without a name')
         return {id: `projects/${this.client.project}/sinks/${sink.name}`, name: sink.name, cloud: 'gcp', service: 'logs',

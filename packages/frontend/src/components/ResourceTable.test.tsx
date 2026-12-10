@@ -173,3 +173,12 @@ describe('resource update restrictions', () => {
     expect(screen.queryByRole('button', {name: 'Edit blocked'})).not.toBeInTheDocument();
   });
 });
+
+it('warns about cascading database deletion before the destructive action', async () => {
+  const onDelete = vi.fn();
+  const database = {...resource('catalog'), metadata: {deleteWarning: 'Deleting this database also deletes all tables in it.'}};
+  render(<ResourceTable schema={schema} resources={[database]} onSelect={vi.fn()} onDelete={onDelete} />);
+  await userEvent.click(screen.getByRole('button', {name: 'Delete catalog'}));
+  expect(screen.getByText(/also deletes all tables/)).toBeVisible();
+  expect(onDelete).not.toHaveBeenCalled();
+});

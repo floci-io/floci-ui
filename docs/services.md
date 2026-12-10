@@ -19,8 +19,9 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Databases | Distributed SQL (AWS: Aurora DSQL) | ✅ | – | – | – |
 | Databases | Cache (AWS: ElastiCache, Azure: Azure Cache for Redis) | ✅ | ✅ | – | – |
 | Databases | NoSQL (AWS: DynamoDB, Azure: Cosmos DB NoSQL, GCP: Firestore) | ✅ | ✅ | ✅ | – |
-| Databases | Search (AWS: OpenSearch) | ✅ | – | – | – |
+| Databases | Search (AWS: OpenSearch, Azure: AI Search) | ✅ | ✅ | – | – |
 | Databases | Analytics (AWS: Athena, GCP: BigQuery) | ✅ | – | ✅ | – |
+| Databases | Data Catalog (AWS: Glue) | ✅ | – | – | – |
 | Networking | Networking | 👁 | ✅ | ✅ | – |
 | Networking | Load Balancing (AWS: ELB) | ✅ | – | – | – |
 | Networking | CDN (AWS: CloudFront) | ✅ | – | – | – |
@@ -49,7 +50,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Security | Payment Cryptography | ✅ | – | – | – |
 | Security | Parameters (AWS: Parameter Store) | ✅ | – | – | – |
 | Observability | Logs (AWS: CloudWatch Logs, GCP: Cloud Logging) | ✅ | – | ✅ | – |
-| Observability | Monitoring (AWS: CloudWatch, GCP: Cloud Monitoring) | ✅ | – | ✅ | – |
+| Observability | Monitoring (AWS: CloudWatch, Azure: Azure Monitor, GCP: Cloud Monitoring) | ✅ | ✅ | ✅ | – |
 | Observability | Tracing (AWS: X-Ray) | 👁 | – | – | – |
 | Observability | Operations (OCI: Work Requests) | – | – | – | 👁 |
 
@@ -67,7 +68,9 @@ Azure Queue Storage messages: send (Put Message), receive (Get Messages), delete
 
 GCP Pub/Sub messages: publish, pull and acknowledge are verified with adapter tests and against Floci-GCP. A topic holds no messages of its own, so a receive pulls from the topic's existing subscriptions and refuses when it has none; an acknowledge goes to the subscription the message came from.
 
-GCP Cloud Logging project sinks: list, create, inspect, enable, disable and delete were verified against Floci-GCP 0.14.0. Disabling uses PATCH with updateMask=disabled, preserving the destination and filter. Log rows remain read-only, and the existing entries panel was verified with a real log entry. Log-based metrics remain out of scope.
+GCP Cloud Logging lists project sinks beside logs, with their destination, filter and writer identity. Sinks support create, inspect, enable, disable and delete on Floci-GCP 0.12.0 or newer. Older runtimes retain log listing and entries; unsupported sink listing and creation explain the upgrade requirement. State changes preserve the destination, filter and writer identity. Log rows remain read-only. Log-based metrics are not offered.
+
+Azure AI Search services: list, create, inspect and delete were verified against Floci-AZ latest on 2026-12-07, with adapter tests and empty and populated browser views. Inspection lists indexes and their real document counts. Query execution is not offered.
 
 
 AWS API Gateway v2 via Floci core 2.6.0: HTTP and WebSocket APIs list and inspect correctly with the regenerated frozen lockfiles. The corrected schema also merges cleanly with current main. A separate integration against main passed 3425 API and 681 frontend tests, type-check, build and lint. No history was rewritten.
@@ -82,3 +85,5 @@ Adding a service is a catalog row, a schema and an adapter, with no frontend cha
 <p align="center">
   <img src="images/floci-ui-console-azure.png" alt="Azure console home with services grouped by category" width="900" />
 </p>
+
+Azure Monitor lists and inspects Log Analytics workspaces. Workspace creation and deletion are supported. Application Insights components are read-only and require Floci-AZ 0.18.0 or later; older runtimes continue to show workspaces. KQL execution is not offered.

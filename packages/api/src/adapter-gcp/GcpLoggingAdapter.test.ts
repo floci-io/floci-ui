@@ -1,3 +1,6 @@
+import {AccessDeniedError, NotFoundError, NotImplementedByRuntimeError, RateLimitedError, RuntimeError, RuntimeUnavailableError} from '../cloud-spi/errors'
+import {CloudProxyService} from '../service/CloudProxyService'
+import {CloudAdapterRegistry} from '../registry/CloudAdapterRegistry'
 import {afterEach, describe, expect, test} from 'bun:test'
 import {GcpRestRuntimeClient} from '../gcp'
 import {GcpLoggingAdapter} from './GcpLoggingAdapter'
@@ -171,4 +174,67 @@ test('creates a unique writer for cross-project destinations', async () => {
     const resource = await adapter().create({values: {name: 'cross', destination: 'pubsub.googleapis.com/projects/another/topics/audit'}})
     expect(new URL(requested).searchParams.get('uniqueWriterIdentity')).toBe('true')
     expect(resource.metadata.writerIdentity).toBe('serviceAccount:unique')
+})
+
+describe('Cloud Logging compatibility regressions', () => {
+    for (const status of [404, 501]) {
+        test(`default list and service health retain logs when sinks return HTTP${status}`, async () => {
+            const paths: string[] = []
+            globalThis.fetch = (async (url: string) => {
+                paths.push(String(url))
+                return String(url).includes('/sinks')
+                    ? Response.json({error: {message: 'Sink collection unsupported'}}, {status})
+                    : Response.json({logNames: [logName]})
+            }) as unknown as typeof fetch
+            const api = adapter()
+            expect((await api.list()).map(row => row.id)).toEqual([logName])
+            const service = new CloudProxyService(new CloudAdapterRegistry([api]))
+            expect((await service.serviceStatus('gcp', 'logs')).runtime).toBe('reachable')
+            expect(paths).toEqual([
+                `${endpoint}/v2/projects/floci-local/logs`,
+                `${endpoint}/v2/projects/floci-local/sinks?pageSize=100`,
+                `${endpoint}/v2/projects/floci-local/logs?pageSize=1`,
+            ])
+        })
+        test(`explicit sink listing and creation explain the upgrade for HTTP${status}`, async () => {
+            globalThis.fetch = (async () => Response.json({error: {message: 'Unsupported'}}, {status})) as unknown as typeof fetch
+            await expect(adapter().list({filters: {kind: 'sinks'}})).rejects.toBeInstanceOf(NotImplementedByRuntimeError)
+            await expect(adapter().list({filters: {kind: 'sinks'}})).rejects.toThrow('Floci-GCP 0.12.0 or newer')
+            await expect(adapter().create({values: {name: 'sink', destination: 'pubsub.googleapis.com/projects/floci-local/topics/errors'}})).rejects.toBeInstanceOf(NotImplementedByRuntimeError)
+            if (status === 404) expect(await adapter().get('projects/floci-local/sinks/missing')).toBeNull()
+            else await expect(adapter().get('projects/floci-local/sinks/missing')).rejects.toBeInstanceOf(NotImplementedByRuntimeError)
+        })
+    }
+    test('does not hide auth, throttling or server errors from sink discovery', async () => {
+        for (const [status, Failure] of [[403, AccessDeniedError], [429, RateLimitedError], [500, RuntimeError], [503, RuntimeUnavailableError]] as const) {
+            globalThis.fetch = (async (url: string) => String(url).includes('/sinks')
+                ? Response.json({error: {message: 'Runtime failed'}}, {status})
+                : Response.json({logNames: [logName]})) as unknown as typeof fetch
+            await expect(adapter().list()).rejects.toBeInstanceOf(Failure)
+            await expect(adapter().list({filters: {kind: 'sinks'}})).rejects.toBeInstanceOf(Failure)
+        }
+    })
+    test('does not turn transport errors into unsupported collections', async () => {
+        globalThis.fetch = (async (url: string) => {
+            if (String(url).includes('/sinks')) throw new TypeError('connection refused')
+            return Response.json({logNames: [logName]})
+        }) as unknown as typeof fetch
+        await expect(adapter().list()).rejects.toBeInstanceOf(RuntimeUnavailableError)
+    })
+    test('does not return partial inventory when a later sink page fails', async () => {
+        for (const [status, Failure] of [[404, NotFoundError], [501, NotImplementedByRuntimeError]] as const) {
+            globalThis.fetch = (async (url: string) => {
+                const path = String(url)
+                if (path.includes('/logs')) return Response.json({logNames: [logName]})
+                return path.includes('pageToken=next')
+                    ? Response.json({error: {message: 'Missing later page'}}, {status})
+                    : Response.json({sinks: [{name: 'first'}], nextPageToken: 'next'})
+            }) as unknown as typeof fetch
+            await expect(adapter().list()).rejects.toBeInstanceOf(Failure)
+        }
+    })
+    test('health propagates errors from the actual logs endpoint', async () => {
+        globalThis.fetch = (async () => Response.json({error: {message: 'No permission'}}, {status: 403})) as unknown as typeof fetch
+        await expect(adapter().health()).rejects.toBeInstanceOf(AccessDeniedError)
+    })
 })

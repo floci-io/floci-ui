@@ -1128,6 +1128,21 @@ describe("DynamicResourceView Empty bucket", () => {
     expect(screen.getByRole("button", { name: "Delete 5" })).toBeInTheDocument();
   });
 
+  it("adds the selected rows' delete warning to the bulk delete confirm", async () => {
+    const user = userEvent.setup();
+    const warning = "It is deleted immediately, with no recovery window.";
+    vi.mocked(listCloudResources).mockResolvedValue(["a", "b"].map((name) => {
+      const bucket = storageBucket(name);
+      return { ...bucket, metadata: { ...bucket.metadata, deleteWarning: warning } };
+    }));
+    renderStorage();
+    await screen.findByText("b");
+    await user.click(screen.getByLabelText("Select all resources"));
+    await user.click(screen.getByRole("button", { name: "Delete Selected (2)" }));
+
+    expect(screen.getByText(`Delete a and b? ${warning}`)).toBeInTheDocument();
+  });
+
   it("deletes a selected child before the parent that holds it", async () => {
     const user = userEvent.setup();
     vi.mocked(listCloudResources).mockResolvedValue([storageBucket("sales"), storageBucket("sales/orders")]);
