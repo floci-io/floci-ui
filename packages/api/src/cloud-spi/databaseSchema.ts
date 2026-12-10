@@ -398,7 +398,7 @@ export function ociDatabaseSchema(): ServiceSchema {
                 type: 'text',
                 required: true,
                 span: true,
-                description: 'Floci-OCI has no networking service and does not check that the subnet exists, so locally any ocid1.subnet... value is accepted.',
+                description: 'Use the OCID of the subnet for this database. Create and inspect subnets in Networking.',
                 validation: {pattern: '^ocid1\\.subnet\\.', message: 'Use a subnet OCID starting with ocid1.subnet.'},
             },
             {

@@ -1148,9 +1148,9 @@ describe("DynamicResourceView Empty bucket", () => {
     expect(order).toEqual(["start sales/orders", "end sales/orders", "start sales", "end sales"]);
   });
 
-  it("deletes an opaque child before its parent using parentId metadata", async () => {
+  it.each(["vcnId", "parentId"])("deletes an opaque child before its parent using %s metadata", async (parentField) => {
     const user = userEvent.setup();
-    vi.mocked(listCloudResources).mockResolvedValue([storageBucket("sales"), {...storageBucket("orders"), metadata: {parentId: "sales"}}]);
+    vi.mocked(listCloudResources).mockResolvedValue([storageBucket("sales"), {...storageBucket("orders"), metadata: {[parentField]: "sales"}}]);
     const order: string[] = [];
     vi.mocked(deleteCloudResource).mockImplementation(async (_cloud, _service, id) => {
       order.push(`start ${id}`);

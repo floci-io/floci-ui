@@ -1593,7 +1593,7 @@ export function NetworkingPanel({cloud, resource, runtimeReachable}: NetworkingP
                             ? 'Virtual networks are managed in the table above. Subnets, security groups, gateways and route tables are AWS-only today.'
                             : cloud === 'gcp'
                               ? 'VPC networks, subnetworks and firewall rules are managed in the table above. The emulator stores and validates them but forwards no traffic.'
-                              : `Networking management coming soon for ${cloud.toUpperCase()}.`}
+                              : 'VCNs and subnets are managed in the table above. Inspect a VCN to see its gateways, route tables and security lists.'}
                     </p>
                 </div>
             </div>
