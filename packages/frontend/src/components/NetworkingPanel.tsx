@@ -1304,7 +1304,7 @@ function RtbDetail({rtb, vpcs, igws, onDelete}: {rtb: Ec2RouteTable; vpcs: Ec2Vp
                                     return (
                                     <tr key={i} style={{borderBottom: i < rtb.routes.length - 1 ? '1px solid var(--border-faint)' : 'none'}}>
                                         <td style={{...tdS, fontFamily: 'var(--mono)'}}>{destination ?? '—'}</td>
-                                        <td style={{...tdS, fontFamily: 'var(--mono)', fontSize: 11}}>{routeTarget(r)}</td>
+                                        <td style={{...tdS, fontFamily: 'var(--mono)', fontSize: 11, overflowWrap: 'anywhere'}}>{routeTarget(r)}</td>
                                         <td style={{...tdS, color: 'var(--text-2)'}}>{r.state ?? '—'}</td>
                                         <td style={{...tdS, textAlign: 'center'}}>
                                             {r.origin !== 'CreateRouteTable' && destination && (
