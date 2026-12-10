@@ -176,9 +176,9 @@ export const SERVICE_CATALOG = {
     },
     search: {
         displayName: 'Search',
-        displayNameByCloud: {aws: 'OpenSearch'},
+        displayNameByCloud: {aws: 'OpenSearch', azure: 'AI Search'},
         description: 'Run search and log analytics domains.',
-        docsSlugByCloud: {aws: 'opensearch'},
+        docsSlugByCloud: {aws: 'opensearch', azure: 'search'},
         iconKey: 'database', group: 'Databases', order: 25,
     },
     analytics: {
@@ -187,6 +187,13 @@ export const SERVICE_CATALOG = {
         description: 'Browse analytics datasets and the tables inside them.',
         docsSlugByCloud: {aws: 'athena', gcp: 'bigquery'},
         iconKey: 'analytics', group: 'Databases', order: 30,
+    },
+    datacatalog: {
+        displayName: 'Data Catalog',
+        displayNameByCloud: {aws: 'Glue'},
+        description: 'Browse catalog databases and the tables inside them.',
+        docsSlugByCloud: {aws: 'glue'},
+        iconKey: 'analytics', group: 'Databases', order: 35,
     },
     networking: {
         displayName: 'Networking',
