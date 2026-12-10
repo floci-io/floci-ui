@@ -6,5 +6,11 @@ import type { Ec2Route } from '@/api/aws/ec2.api'
  */
 export function routeTarget(r: Ec2Route): string {
   return r.gatewayId ?? r.natGatewayId ?? r.vpcPeeringConnectionId ?? r.transitGatewayId
-    ?? r.egressOnlyInternetGatewayId ?? r.instanceId ?? r.networkInterfaceId ?? '\u2014'
+    ?? r.egressOnlyInternetGatewayId ?? r.instanceId ?? r.networkInterfaceId ?? r.carrierGatewayId
+    ?? r.localGatewayId ?? r.coreNetworkArn ?? '\u2014'
+}
+
+/** The destination a route matches, IPv4 or IPv6, or undefined for one the route tables don't show (a prefix list). */
+export function routeDestination(r: Ec2Route): string | undefined {
+  return r.destinationCidrBlock ?? r.destinationIpv6CidrBlock
 }
