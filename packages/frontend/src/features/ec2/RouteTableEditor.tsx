@@ -7,6 +7,7 @@ import {
   useDisassociateRouteTableMutation,
 } from '@/api/aws/ec2.mutations'
 import { isValidCidr } from './validators'
+import { routeTarget } from './routeTarget'
 import type { Ec2Route, Ec2RouteTableAssociation, Ec2InternetGateway, Ec2NatGateway, Ec2Subnet } from '@/api/aws/ec2.api'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -23,14 +24,6 @@ type Props = {
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
-
-function targetLabel(r: Ec2Route): string {
-  if (r.gatewayId === 'local') return 'local'
-  if (r.gatewayId) return r.gatewayId
-  if (r.natGatewayId) return r.natGatewayId
-  if (r.vpcPeeringConnectionId) return r.vpcPeeringConnectionId
-  return '—'
-}
 
 function canDeleteRoute(r: Ec2Route): boolean {
   return r.gatewayId !== 'local' && r.origin !== 'CreateRouteTable'
@@ -141,7 +134,7 @@ export function RouteTableEditor({ rtbId, routes, associations, igws, natGws, su
             {routes.map((r, i) => (
               <tr key={i}>
                 <td className="mono" style={{ fontSize: 12 }}>{r.destinationCidrBlock ?? '—'}</td>
-                <td className="mono" style={{ fontSize: 12 }}>{targetLabel(r)}</td>
+                <td className="mono" style={{ fontSize: 12 }}>{routeTarget(r)}</td>
                 <td>
                   <span className={`status ${r.state === 'active' ? 'healthy' : 'unknown'}`}>
                     {r.state ?? '—'}

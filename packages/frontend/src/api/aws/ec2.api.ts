@@ -197,6 +197,7 @@ export type Ec2Route = {
   gatewayId?: string;
   natGatewayId?: string;
   vpcPeeringConnectionId?: string;
+  transitGatewayId?: string;
   state?: string;
   origin?: string;
 };
