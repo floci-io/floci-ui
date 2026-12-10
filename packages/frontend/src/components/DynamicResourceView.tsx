@@ -542,10 +542,8 @@ export function DynamicResourceView({
       void qc.invalidateQueries({
         queryKey: cloudQueryKeys.explorer(cloud, service, accountId, region),
       });
-      void qc.resetQueries({
-        queryKey: cloudQueryKeys.explorerResource(cloud, service, accountId, region, updatedResource.id),
-        exact: true,
-      });
+      qc.setQueryData(cloudQueryKeys.explorerResource(cloud, service, accountId, region, updatedResource.id), updatedResource);
+      qc.setQueriesData<CloudResource[]>({queryKey: cloudQueryKeys.explorer(cloud, service, accountId, region)}, rows => rows?.map(row => row.id === updatedResource.id ? updatedResource : row));
     },
     onError: (err) => {
       setUpdateError(err instanceof Error ? err.message : "Failed to update resource");
@@ -1167,6 +1165,7 @@ export function DynamicResourceView({
             runtimeReachable={canUseRuntime}
             serviceName={serviceDisplayName ?? schema.displayName}
             canEditTags={canEditTags}
+            canUpdateResource={capabilityEnabled(capabilityFor(normalizeCapabilities(resourceCapabilityInputs), "update"))}
             inspectNotice={inspectNotice}
           />
         )}

@@ -1,3 +1,4 @@
+import {NotFoundError} from '../cloud-spi/errors'
 import {RuntimeError, ValidationError} from '../cloud-spi/errors'
 import {
     GCP_ACCOUNT_DESCRIPTION_MAX_LENGTH,
@@ -18,6 +19,7 @@ import type {
     CloudServiceAdapter,
     CreateResourceInput,
     ResourceQuery,
+    UpdateResourceInput,
     ServiceSchema,
 } from '../cloud-spi/types'
 
@@ -139,6 +141,19 @@ export class GcpIdentityAdapter implements CloudServiceAdapter {
             if (kind === 'roles' && error instanceof ValidationError && !(await this.get(id))) return
             throw error
         }
+    }
+
+    async update(id: string, input: UpdateResourceInput): Promise<CloudResource> {
+        if (kindOf(id) !== 'serviceAccounts') throw new ValidationError('Only service accounts can be enabled or disabled')
+        const value = input.values?.disabled
+        if (value !== true && value !== false && value !== 'true' && value !== 'false') throw new ValidationError('disabled must be true or false')
+        const disabled = value === true || value === 'true'
+        const resource = await this.get(id)
+        if (!resource) throw new NotFoundError('Service account not found')
+        await this.client.fetch(`${this.itemPath('serviceAccounts', id)}:${disabled ? 'disable' : 'enable'}`, {
+            method: 'POST', headers: JSON_HEADERS, body: '{}',
+        })
+        return {...resource, status: disabled ? 'DISABLED' : 'ENABLED', metadata: {...resource.metadata, disabled}}
     }
 
     private async createAccount(values: Record<string, unknown>): Promise<CloudResource> {
