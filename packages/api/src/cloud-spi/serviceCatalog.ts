@@ -134,6 +134,13 @@ export const SERVICE_CATALOG = {
         docsSlugByCloud: {azure: 'table'},
         iconKey: 'database', group: 'Storage', order: 20,
     },
+    filestorage: {
+        displayName: 'File Storage',
+        displayNameByCloud: {aws: 'EFS'},
+        description: 'Manage shared file systems and how they are mounted.',
+        docsSlugByCloud: {aws: 'efs'},
+        iconKey: 'storage', group: 'Storage', order: 30,
+    },
     database: {
         displayName: 'Database',
         description: 'Create and manage relational databases.',
