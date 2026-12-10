@@ -156,6 +156,14 @@ describe('ecs errors carry HTTP 400 and must not fall through to it', () => {
     })
 })
 
+describe('efs errors', () => {
+    test('a missing file system is a 404 and one still in use is a 409', () => {
+        expect(mapAwsSdkError(sdkError('FileSystemNotFound'))?.status).toBe(404)
+        expect(mapAwsSdkError(sdkError('FileSystemInUse'))?.status).toBe(409)
+        expect(mapAwsSdkError(sdkError('FileSystemAlreadyExists'))?.status).toBe(409)
+    })
+})
+
 /** Floci Organizations answers these with HTTP 400, verified against `floci/floci:latest-compat`. */
 describe('organizations errors carry HTTP 400 and must not fall through to it', () => {
     test('a missing unit, account, request or parent is a 404', () => {
