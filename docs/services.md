@@ -18,7 +18,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Databases | Database | ✅ | ✅ | ✅ | ✅ |
 | Databases | Distributed SQL (AWS: Aurora DSQL) | ✅ | – | – | – |
 | Databases | Cache (AWS: ElastiCache, Azure: Azure Cache for Redis) | ✅ | ✅ | – | – |
-| Databases | NoSQL (AWS: DynamoDB, Azure: Cosmos DB NoSQL, GCP: Firestore) | ✅ | ✅ | ✅ | – |
+| Databases | NoSQL (AWS: DynamoDB, Azure: Cosmos DB NoSQL, GCP: Firestore, OCI: NoSQL Database) | ✅ | ✅ | ✅ | ✅ |
 | Databases | Search (AWS: OpenSearch) | ✅ | – | – | – |
 | Databases | Analytics (AWS: Athena, GCP: BigQuery) | ✅ | – | ✅ | – |
 | Networking | Networking | 👁 | ✅ | ✅ | – |
@@ -66,6 +66,8 @@ Azure Resource Groups list, inspect, create, and delete are verified with adapte
 Azure Queue Storage messages: send (Put Message), receive (Get Messages), delete (with the id and pop receipt) and clear (Clear Messages) are verified with adapter tests and against Floci-AZ. A receive hides the messages for one second only, so a message read in the console is back on the queue almost at once, and its pop receipt still deletes it.
 
 GCP Pub/Sub messages: publish, pull and acknowledge are verified with adapter tests and against Floci-GCP. A topic holds no messages of its own, so a receive pulls from the topic's existing subscriptions and refuses when it has none; an acknowledge goes to the subscription the message came from.
+
+OCI NoSQL Database tables: list, create from DDL, inspect and delete were verified against Floci-OCI nightly. Creation resolves the table OCID from its work request; deleted tombstones are omitted. Schema, indexes and table limits were checked through the API and browser, including an invalid DDL error. Row editing and queries are not offered.
 
 
 AWS API Gateway v2 via Floci core 2.6.0: HTTP and WebSocket APIs list and inspect correctly with the regenerated frozen lockfiles. The corrected schema also merges cleanly with current main. A separate integration against main passed 3425 API and 681 frontend tests, type-check, build and lint. No history was rewritten.
