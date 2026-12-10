@@ -13,6 +13,12 @@ describe('routeTarget', () => {
     expect(routeTarget({ vpcPeeringConnectionId: 'pcx-0a1b2c3d' })).toBe('pcx-0a1b2c3d')
   })
 
+  test('shows an instance, a network interface and an egress-only internet gateway', () => {
+    expect(routeTarget({ instanceId: 'i-0a1b2c3d', networkInterfaceId: 'eni-0a1b2c3d' })).toBe('i-0a1b2c3d')
+    expect(routeTarget({ networkInterfaceId: 'eni-0a1b2c3d' })).toBe('eni-0a1b2c3d')
+    expect(routeTarget({ egressOnlyInternetGatewayId: 'eigw-0a1b2c3d' })).toBe('eigw-0a1b2c3d')
+  })
+
   test('shows a dash for a route with no target it knows', () => {
     expect(routeTarget({ destinationCidrBlock: '10.98.0.0/16' })).toBe('\u2014')
   })
