@@ -68,6 +68,8 @@ Azure Queue Storage messages: send (Put Message), receive (Get Messages), delete
 
 GCP Pub/Sub messages: publish, pull and acknowledge are verified with adapter tests and against Floci-GCP. A topic holds no messages of its own, so a receive pulls from the topic's existing subscriptions and refuses when it has none; an acknowledge goes to the subscription the message came from.
 
+GCP Cloud Monitoring opens on metric descriptors and retains time-series inspection. Select a resource type to list, create, inspect or delete alert policies, notification channels and uptime checks on Floci-GCP 0.14.0 or newer. Older runtimes retain metric operations. Notification channel credentials, including PagerDuty service keys, and uptime authentication credentials are omitted from resource metadata; non-secret channel labels remain visible.
+
 Azure AI Search services: list, create, inspect and delete were verified against Floci-AZ latest on 2026-12-07, with adapter tests and empty and populated browser views. Inspection lists indexes and their real document counts. Query execution is not offered.
 
 
