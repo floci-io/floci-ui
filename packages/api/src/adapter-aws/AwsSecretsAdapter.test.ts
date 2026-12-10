@@ -157,6 +157,13 @@ describe('AwsSecretsAdapter', () => {
         expect(command.input.ForceDeleteWithoutRecovery).toBe(true)
     })
 
+    test('warns every delete confirmation that there is no recovery window', async () => {
+        const {client} = stubSecrets()
+        const [secret] = await new AwsSecretsAdapter(client).list()
+
+        expect(secret.metadata.deleteWarning).toBe('It is deleted immediately, with no recovery window.')
+    })
+
     test('reveals a text value with its version, only when asked', async () => {
         const {client, sent} = stubSecrets()
 

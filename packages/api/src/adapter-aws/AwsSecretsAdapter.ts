@@ -143,6 +143,8 @@ function toResource(secret: SecretMetadata): CloudResource {
             lastAccessedDate: secret.LastAccessedDate?.toISOString() ?? null,
             tags: (secret.Tags ?? []).map((tag) => ({key: tag.Key, value: tag.Value})),
             ...(secret.VersionIdsToStages ? {versions: versionsOf(secret.VersionIdsToStages)} : {}),
+            // delete() forces deletion, so the confirmation says there is no recovery window.
+            deleteWarning: 'It is deleted immediately, with no recovery window.',
         },
     }
 }
