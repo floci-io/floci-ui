@@ -8,6 +8,7 @@ import {
     GetTablesCommand,
     type Column,
     type Database,
+    type GetTablesCommandOutput,
     type GlueClient,
     type Table,
 } from '@aws-sdk/client-glue'
@@ -52,15 +53,21 @@ export class AwsGlueAdapter implements CloudServiceAdapter {
         return {displayName: 'Glue'}
     }
 
-    /** A failure on any database fails the whole list: a partial list would read as missing tables. */
+    /**
+     * A failure on any database fails the whole list: a partial list would read as
+     * missing tables. The one exception is a database whose tables Glue did return
+     * but the SDK could not read. That database is still listed, with the tables
+     * read before the unreadable page, and says so, since hiding the whole catalog
+     * would leave it unreachable from the console.
+     */
     async list(query: ResourceQuery = {}): Promise<CloudResource[]> {
         const databases = await this.listDatabases()
         const tablesByDatabase = await mapWithLimit(databases, LIST_CONCURRENCY, (database) =>
-            this.listTables(database.Name ?? ''),
+            this.readTables(database.Name ?? ''),
         )
         const resources = [
-            ...databases.map((database) => databaseResource(database)),
-            ...tablesByDatabase.flat().map((table) => tableResource(table)),
+            ...databases.map((database, index) => databaseResource(database, false, tablesByDatabase[index].unreadable)),
+            ...tablesByDatabase.flatMap((result) => result.tables).map((table) => tableResource(table)),
         ]
         const search = query.search?.trim().toLowerCase()
         return search ? resources.filter((resource) => matches(resource, search)) : resources
@@ -70,7 +77,9 @@ export class AwsGlueAdapter implements CloudServiceAdapter {
         const resource = parseResourceId(id)
         if (resource.kind === 'database') {
             const database = await this.loadDatabase(resource.database)
-            return database ? databaseResource(database, true) : null
+            if (!database) return null
+            // Read again so the detail says the same about the tables as the listed row.
+            return databaseResource(database, true, (await this.readTables(resource.database)).unreadable)
         }
         const table = await this.loadTable(resource.database, resource.table)
         return table ? tableResource(table, true) : null
@@ -114,14 +123,24 @@ export class AwsGlueAdapter implements CloudServiceAdapter {
         throw new RuntimeError(`Glue kept returning pages after ${MAX_PAGES}; refusing a partial list`)
     }
 
-    private async listTables(database: string): Promise<Table[]> {
+    /**
+     * Stops at the first page the SDK cannot read and keeps the pages before it,
+     * so tables Glue did return stay listed and searchable.
+     */
+    private async readTables(database: string): Promise<{tables: Table[]; unreadable?: UnreadableTables}> {
         const tables: Table[] = []
         let nextToken: string | undefined
         for (let page = 0; page < MAX_PAGES; page++) {
-            const response = await this.glue.send(new GetTablesCommand({DatabaseName: database, NextToken: nextToken}))
+            let response: GetTablesCommandOutput
+            try {
+                response = await this.glue.send(new GetTablesCommand({DatabaseName: database, NextToken: nextToken}))
+            } catch (error) {
+                if (!isUnreadableResponse(error)) throw error
+                return {tables, unreadable: {reason: error.message.split('\n')[0], incomplete: tables.length > 0}}
+            }
             tables.push(...(response.TableList ?? []))
             nextToken = response.NextToken
-            if (!nextToken) return tables
+            if (!nextToken) return {tables}
         }
         throw new RuntimeError(`Glue kept returning pages after ${MAX_PAGES}; refusing a partial list`)
     }
@@ -149,7 +168,13 @@ export class AwsGlueAdapter implements CloudServiceAdapter {
     }
 }
 
-function databaseResource(database: Database, includeDetails = false): CloudResource {
+/** Why a database's tables are not all listed, and whether some were read before the failure. */
+interface UnreadableTables {
+    reason: string
+    incomplete: boolean
+}
+
+function databaseResource(database: Database, includeDetails = false, tablesUnreadable?: UnreadableTables): CloudResource {
     const name = database.Name ?? ''
     return {
         id: databaseId(name),
@@ -167,6 +192,12 @@ function databaseResource(database: Database, includeDetails = false): CloudReso
             description: database.Description,
             location: database.LocationUri,
             ...(includeDetails ? {parameters: database.Parameters ?? {}} : {}),
+            ...(tablesUnreadable ? {
+                tablesState: tablesUnreadable.incomplete ? 'Incomplete' : 'Could not be read',
+                tablesUnavailableReason: tablesUnreadable.incomplete
+                    ? `Glue returned some of this database's tables in a form the console could not read, so the list is incomplete: ${tablesUnreadable.reason}`
+                    : `Glue returned this database's tables in a form the console could not read: ${tablesUnreadable.reason}`,
+            } : {}),
         },
     }
 }
@@ -243,6 +274,16 @@ function glueName(value: unknown, field: string): string {
 
 function stringValue(value: unknown): string {
     return typeof value === 'string' ? value.trim() : ''
+}
+
+/**
+ * A successful response the SDK could not deserialize. The SDK marks it with the
+ * raw response and a hint in the message; a service error carries neither.
+ */
+function isUnreadableResponse(error: unknown): error is Error {
+    if (!(error instanceof Error) || !error.message.includes('Deserialization error')) return false
+    const status = (error as {$response?: {statusCode?: number}}).$response?.statusCode
+    return typeof status === 'number' && status >= 200 && status < 300
 }
 
 function isNotFound(error: unknown): boolean {
