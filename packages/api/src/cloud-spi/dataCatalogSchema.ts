@@ -17,6 +17,7 @@ const awsGlueColumns: TableColumnSchema[] = [
     {name: 'tableType', label: 'Table type', path: 'metadata.tableType', format: 'badge'},
     {name: 'dataFormat', label: 'Format', path: 'metadata.dataFormat', format: 'badge'},
     {name: 'location', label: 'Location', path: 'metadata.location'},
+    {name: 'tables', label: 'Tables', path: 'metadata.tablesState'},
     {name: 'createdAt', label: 'Created', format: 'datetime'},
 ]
 
