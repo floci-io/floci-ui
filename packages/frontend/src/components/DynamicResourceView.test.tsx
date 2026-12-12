@@ -1385,6 +1385,8 @@ describe("DynamicResourceView Empty bucket and object writes already sent", () =
       start: async (user) => {
         await user.click(screen.getByLabelText("Select a.txt"));
         await user.click(screen.getByRole("button", { name: "Delete 1" }));
+        const confirm = screen.getByText("Delete 1 object?").parentElement!;
+        await user.click(within(confirm).getByRole("button", { name: "Delete" }));
       },
     },
     {
