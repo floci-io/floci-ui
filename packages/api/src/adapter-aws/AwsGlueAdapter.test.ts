@@ -8,7 +8,7 @@ import {
     GetTableCommand,
     GetTablesCommand,
     type Database,
-    type GlueClient,
+    GlueClient,
     type Table,
 } from '@aws-sdk/client-glue'
 import {AwsGlueAdapter} from './AwsGlueAdapter'
@@ -56,6 +56,29 @@ const EVENTS: Table = {
         SerdeInfo: {SerializationLibrary: 'org.openx.data.jsonserde.JsonSerDe'},
     },
 }
+
+/**
+ * The real client and deserializer over a transport that answers canned bodies:
+ * `GetTables` by database name and then by `NextToken`, anything else by target.
+ */
+function glueOver(bodies: Record<string, string>): GlueClient {
+    return new GlueClient({
+        region: 'us-east-1',
+        endpoint: 'http://glue.test',
+        credentials: {accessKeyId: 'test', secretAccessKey: 'test'},
+        requestHandler: {
+            handle: async (request: {headers: Record<string, string>; body: string | Uint8Array}) => {
+                const target = request.headers['x-amz-target']
+                const sent = JSON.parse(typeof request.body === 'string' ? request.body : new TextDecoder().decode(request.body))
+                const key = target === 'AWSGlue.GetTables' ? [sent.DatabaseName, sent.NextToken].filter(Boolean).join('@') : target
+                return {response: {statusCode: 200, headers: {'content-type': 'application/x-amz-json-1.1'}, body: new Response(bodies[key]).body}}
+            },
+        } as never,
+    })
+}
+
+/** What Floci core sends: a table CreateTime with nanosecond precision, which the SDK refuses. */
+const UNREADABLE_TABLES = '{"TableList":[{"Name":"t1","DatabaseName":"bad","CreateTime":1797044051.838072718}]}'
 
 function runtime(): SendHandler {
     return async (command) => {
@@ -165,6 +188,49 @@ describe('AwsGlueAdapter list', () => {
         await expect(adapter.list()).rejects.toThrow('boom')
     })
 
+    test('keeps a database listed when the SDK cannot read the tables Glue returned for it', async () => {
+        const glue = glueOver({
+            'AWSGlue.GetDatabases': '{"DatabaseList":[{"Name":"good"},{"Name":"bad"}]}',
+            good: '{"TableList":[{"Name":"orders","DatabaseName":"good","CreateTime":1797042445.234}]}',
+            bad: UNREADABLE_TABLES,
+        })
+
+        const resources = await new AwsGlueAdapter(glue).list()
+
+        expect(resources.map((resource) => resource.name)).toEqual(['good', 'bad', 'orders'])
+        expect(resources[0].metadata.tablesState).toBeUndefined()
+        expect(resources[1].metadata.tablesState).toBe('Could not be read')
+        expect(String(resources[1].metadata.tablesUnavailableReason)).toContain('Epoch timestamps')
+    })
+
+    test('keeps the tables read before a page the SDK cannot read, and says the list is incomplete', async () => {
+        const glue = glueOver({
+            'AWSGlue.GetDatabases': '{"DatabaseList":[{"Name":"bad"}]}',
+            bad: '{"TableList":[{"Name":"early","DatabaseName":"bad","CreateTime":1797042445.234}],"NextToken":"page-2"}',
+            'bad@page-2': UNREADABLE_TABLES,
+        })
+        const adapter = new AwsGlueAdapter(glue)
+
+        const resources = await adapter.list()
+
+        expect(resources.map((resource) => resource.name)).toEqual(['bad', 'early'])
+        expect(resources[0].metadata.tablesState).toBe('Incomplete')
+        expect(String(resources[0].metadata.tablesUnavailableReason)).toContain('the list is incomplete')
+        expect(String(resources[0].metadata.tablesUnavailableReason)).toContain('Epoch timestamps')
+        expect((await adapter.list({search: 'early'})).map((resource) => resource.name)).toEqual(['early'])
+    })
+
+    test('does not treat a service error or a failed request as unreadable tables', async () => {
+        const throttled = Object.assign(new Error('Rate exceeded'), {name: 'ThrottlingException', $metadata: {httpStatusCode: 400}})
+        for (const failure of [throttled, new Error('socket hang up')]) {
+            const adapter = createAdapter(async (command) => {
+                if (command instanceof GetDatabasesCommand) return {DatabaseList: [{Name: 'a'}]}
+                throw failure
+            })
+            await expect(adapter.list()).rejects.toBe(failure)
+        }
+    })
+
     test('searches by name, database, location and format, case-insensitively', async () => {
         const adapter = createAdapter(runtime())
 
@@ -181,6 +247,41 @@ describe('AwsGlueAdapter get', () => {
 
         expect(database).toMatchObject({id: 'database/c2FsZXNfZGI', type: 'glue-database'})
         expect(database?.metadata).toMatchObject({description: 'demo', location: 's3://lake/sales', catalogId: '000000000000'})
+    })
+
+    test('says nothing about the tables of a database whose tables can be read', async () => {
+        const database = await createAdapter(runtime()).get('database/c2FsZXNfZGI')
+
+        expect(database?.metadata.tablesState).toBeUndefined()
+        expect(database?.metadata.tablesUnavailableReason).toBeUndefined()
+    })
+
+    test('says the same about unreadable tables as the listed row', async () => {
+        const adapter = new AwsGlueAdapter(glueOver({
+            'AWSGlue.GetDatabases': '{"DatabaseList":[{"Name":"bad"}]}',
+            'AWSGlue.GetDatabase': '{"Database":{"Name":"bad","Parameters":{"owner":"etl"}}}',
+            bad: UNREADABLE_TABLES,
+        }))
+
+        const [listed] = await adapter.list()
+        const detail = await adapter.get(listed.id)
+
+        expect(detail?.metadata.tablesState).toBe('Could not be read')
+        expect(detail?.metadata.tablesState).toBe(listed.metadata.tablesState)
+        expect(detail?.metadata.tablesUnavailableReason).toBe(listed.metadata.tablesUnavailableReason)
+        expect(detail?.metadata.parameters).toEqual({owner: 'etl'})
+    })
+
+    test('does not read tables for a database that is missing', async () => {
+        const sent: unknown[] = []
+        const inner = runtime()
+        const adapter = createAdapter(async (command) => {
+            sent.push(command)
+            return inner(command)
+        })
+
+        expect(await adapter.get('database/bm9wZQ')).toBeNull()
+        expect(sent.some((command) => command instanceof GetTablesCommand)).toBe(false)
     })
 
     test('inspects a table with its columns, partition keys, location and format', async () => {
