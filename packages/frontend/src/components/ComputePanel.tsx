@@ -719,6 +719,7 @@ export function LaunchInstanceForm({
         mutationFn: (values: Record<string, unknown>) => createCloudResource(cloud, 'compute', values),
         onSuccess: (created) => {
             void qc.invalidateQueries({ queryKey: cloudQueryKeys.explorer(cloud, 'compute', accountId, region) })
+            void qc.invalidateQueries({ queryKey: cloudQueryKeys.resourceCounts(cloud) })
             onSuccess(created)
         },
     })

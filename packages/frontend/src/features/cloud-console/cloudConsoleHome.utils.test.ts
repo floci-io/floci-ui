@@ -10,10 +10,12 @@ describe('Console Home status copy', () => {
     })
 
     it.each([
-        [status('coming_soon'), false, false, false, 'Not available in this emulator yet'],
-        [status('reachable'), false, true, false, 'Loading resources'],
-        [status('reachable'), false, false, false, 'Resources across available services'],
-    ] as const)('names resources plainly (%#)', (cloudStatus, statusLoading, resourcesLoading, resourcesError, expected) => {
-        expect(resourceDetailFor(cloudStatus, statusLoading, resourcesLoading, resourcesError)).toBe(expected)
+        [status('coming_soon'), false, false, 0, 'Not available in this emulator yet'],
+        [status('reachable'), false, true, 0, 'Loading resources'],
+        [status('reachable'), false, false, 0, 'Resources across available services'],
+        [status('reachable'), false, false, 2, 'Failed to load 2 services'],
+        [status('reachable'), false, true, 1, 'Loading resources; 1 service failed'],
+    ] as const)('names resources plainly (%#)', (cloudStatus, statusLoading, resourcesLoading, resourcesErrorCount, expected) => {
+        expect(resourceDetailFor(cloudStatus, statusLoading, resourcesLoading, resourcesErrorCount)).toBe(expected)
     })
 })
