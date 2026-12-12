@@ -231,8 +231,10 @@ export type CreateNatGatewayInput = {
     allocationId?: string
 }
 
+/** A route's destination is one of the two blocks: EC2 takes an IPv6 destination in its own parameter. */
 export type CreateRouteInput = {
-    destinationCidrBlock: string
+    destinationCidrBlock?: string
+    destinationIpv6CidrBlock?: string
     gatewayId?: string
     natGatewayId?: string
     vpcPeeringConnectionId?: string
@@ -1013,9 +1015,13 @@ export function createEc2Service(
         },
 
         async createRoute(rtbId: string, input: CreateRouteInput): Promise<void> {
+            if (!input.destinationCidrBlock === !input.destinationIpv6CidrBlock) {
+                throw new Error('Exactly one of destinationCidrBlock or destinationIpv6CidrBlock is required')
+            }
             await client.send(new CreateRouteCommand({
                 RouteTableId: rtbId,
-                DestinationCidrBlock: input.destinationCidrBlock,
+                DestinationCidrBlock: input.destinationCidrBlock || undefined,
+                DestinationIpv6CidrBlock: input.destinationIpv6CidrBlock || undefined,
                 GatewayId: input.gatewayId || undefined,
                 NatGatewayId: input.natGatewayId || undefined,
                 VpcPeeringConnectionId: input.vpcPeeringConnectionId || undefined,
