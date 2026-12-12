@@ -338,6 +338,12 @@ export interface CloudResource {
      * The adapter sets it, so the console can disable the control and say why.
      */
     unavailableActions?: Record<string, string>
+    /**
+     * Why rows that belong under this resource are missing from the list: the
+     * adapter listed it but could not read all of its children. A count of the
+     * list is then a lower bound, and the console says so.
+     */
+    incompleteListing?: string
     metadata: Record<string, unknown>
 }
 
