@@ -40,6 +40,35 @@ export function isValidCidr(cidr: string): boolean {
   return parseIpAndPrefix(cidr) !== null
 }
 
+const IPV6_GROUP_RE = /^[0-9a-f]{1,4}$/i
+/** The dotted IPv4 address an IPv6 address can end with: octets without leading zeros. */
+const IPV4_TAIL_RE = /^(?:0|[1-9]\d{0,2})(?:\.(?:0|[1-9]\d{0,2})){3}$/
+
+/** The 16-bit groups an IPv6 address part spells out, or null when one is malformed. A trailing IPv4 address is two. */
+function countIpv6Groups(part: string, allowIpv4Tail: boolean): number | null {
+  if (part === '') return 0
+  const groups = part.split(':')
+  const last = groups[groups.length - 1]
+  const ipv4Tail = allowIpv4Tail && last.includes('.')
+  if (ipv4Tail && (!IPV4_TAIL_RE.test(last) || parseIpAndPrefix(`${last}/32`) === null)) return null
+  const hexGroups = ipv4Tail ? groups.slice(0, -1) : groups
+  if (!hexGroups.every((group) => IPV6_GROUP_RE.test(group))) return null
+  return hexGroups.length + (ipv4Tail ? 2 : 0)
+}
+
+/** True when `cidr` is a syntactically valid IPv6 CIDR (e.g. ::/0 or 2001:db8::/32). */
+export function isValidIpv6Cidr(cidr: string): boolean {
+  const m = cidr.trim().match(/^([0-9a-f:.]+)\/(\d{1,3})$/i)
+  if (!m || Number(m[2]) > 128) return false
+  const halves = m[1].split('::')
+  if (halves.length > 2) return false
+  const compressed = halves.length === 2
+  const head = countIpv6Groups(halves[0], !compressed)
+  const tail = compressed ? countIpv6Groups(halves[1], true) : 0
+  if (head === null || tail === null) return false
+  return compressed ? head + tail <= 7 : head === 8
+}
+
 /**
  * True when `innerCidr` fits entirely inside `outerCidr`.
  *

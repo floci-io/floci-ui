@@ -1,5 +1,5 @@
-import {useEffect, useMemo, useState} from 'react'
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
+import {useEffect, useId, useMemo, useState} from 'react'
+import {useMutation, useQuery, useQueryClient, type QueryClient} from '@tanstack/react-query'
 import {
     AlertCircle, AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Globe,
     Key, Loader2, Network, Plus, Router, Server, Shield, Trash2, X,
@@ -59,7 +59,8 @@ import type {CloudProvider} from '@/types/cloud'
 import type {CloudResource} from '@/types/resource'
 import {useAccountId} from '@/lib/accountStore'
 import {useRegion} from '@/lib/regionStore'
-import {calculateSubnetCidrs, isSubnetLayoutWithinBlock, isValidCidr, isValidPort} from '@/lib/network'
+import {isExplorerListKey} from '@/api/queries/cloudQueries'
+import {calculateSubnetCidrs, isSubnetLayoutWithinBlock, isValidCidr, isValidIpv6Cidr, isValidPort} from '@/lib/network'
 import {routeDestination, routeTarget} from '@/features/ec2/routeTarget'
 import {ModalOverlay} from './ModalOverlay'
 
@@ -168,6 +169,19 @@ function ruleKey(r: EditRule): string {
 
 function isValidKeyPairName(name: string): boolean {
     return /^[\w\-.@]{1,255}$/.test(name)
+}
+
+// ─── Resources table refresh ──────────────────────────────────────────────────
+
+/**
+ * The Resources table above the panel lists the VPCs, so a VPC created or deleted
+ * here refetches it, in whichever account and region the change ran. A list still on
+ * its first load is cancelled first: with no data yet, invalidating would reuse that
+ * request, which may have read the inventory before the change.
+ */
+function refreshResourcesTable(qc: QueryClient) {
+    const filters = {predicate: ({queryKey}: {queryKey: readonly unknown[]}) => isExplorerListKey(queryKey, 'aws', 'networking')}
+    void qc.cancelQueries(filters).then(() => qc.invalidateQueries(filters))
 }
 
 // ─── Shared confirm delete modal ──────────────────────────────────────────────
@@ -531,6 +545,7 @@ function CreateVpcModal({onClose}: {onClose: () => void}) {
         mutationFn: () => createEc2Vpc(cidr.trim()),
         onSuccess: () => {
             void qc.invalidateQueries({queryKey: ['ec2', 'vpcs']})
+            refreshResourcesTable(qc)
             onClose()
         },
         onError: (e) => setErr(e instanceof Error ? e.message : 'Create failed'),
@@ -607,15 +622,19 @@ function WizardModal({onClose}: {onClose: () => void}) {
     const mut = useMutation({
         mutationFn: (input: VpcWizardInput) => createVpcWizard(input),
         onSuccess: (data) => {
+            setResult(data)
+            setStep('done')
+        },
+        onError: (e: Error) => {setErrMsg(e.message); setStep('error')},
+        // A failed run can leave resources behind when its rollback fails, so refresh either way.
+        onSettled: () => {
             void qc.invalidateQueries({queryKey: ['ec2', 'vpcs']})
             void qc.invalidateQueries({queryKey: ['ec2', 'subnets']})
             void qc.invalidateQueries({queryKey: ['ec2', 'igws']})
             void qc.invalidateQueries({queryKey: ['ec2', 'route-tables']})
             void qc.invalidateQueries({queryKey: ['ec2', 'eips']})
-            setResult(data)
-            setStep('done')
+            refreshResourcesTable(qc)
         },
-        onError: (e: Error) => {setErrMsg(e.message); setStep('error')},
     })
 
     function updateGroup(idx: number, patch: Partial<SubnetGroup>) {
@@ -1240,14 +1259,23 @@ function RtbDetail({rtb, vpcs, igws, onDelete}: {rtb: Ec2RouteTable; vpcs: Ec2Vp
     const qc = useQueryClient()
     const [newCidr, setNewCidr]     = useState('')
     const [newTarget, setNewTarget] = useState('')
-    const [routeErr, setRouteErr]   = useState('')
+    const [addErr, setAddErr]       = useState('')
+    const [deleteErr, setDeleteErr] = useState('')
+    const [routeToDelete, setRouteToDelete] = useState<string | null>(null)
+    const destinationHintId = useId()
+
+    const destination = newCidr.trim()
+    const isIpv6Destination = isValidIpv6Cidr(destination)
+    const destinationValid = isIpv6Destination || isValidCidr(destination)
 
     const isMain = rtb.associations.some((a) => a.isMain)
     const vpc = vpcs.find((v) => v.vpcId === rtb.vpcId)
 
     const createRouteMut = useMutation({
         mutationFn: () => {
-            const input: CreateRouteInput = {destinationCidrBlock: newCidr.trim()}
+            const input: CreateRouteInput = isIpv6Destination
+                ? {destinationIpv6CidrBlock: destination}
+                : {destinationCidrBlock: destination}
             const igw = igws.find((g) => g.internetGatewayId === newTarget)
             if (igw) input.gatewayId = newTarget
             else input.natGatewayId = newTarget
@@ -1257,17 +1285,31 @@ function RtbDetail({rtb, vpcs, igws, onDelete}: {rtb: Ec2RouteTable; vpcs: Ec2Vp
             void qc.invalidateQueries({queryKey: ['ec2', 'route-tables']})
             setNewCidr('')
             setNewTarget('')
-            setRouteErr('')
+            setAddErr('')
         },
-        onError: (e) => setRouteErr(e instanceof Error ? e.message : 'Add route failed'),
+        onError: (e) => setAddErr(e instanceof Error ? e.message : 'Add route failed'),
     })
 
     const deleteRouteMut = useMutation({
         mutationFn: (cidr: string) => deleteEc2Route(rtb.routeTableId, cidr),
-        onSuccess: () => void qc.invalidateQueries({queryKey: ['ec2', 'route-tables']}),
+        onSuccess: () => {
+            void qc.invalidateQueries({queryKey: ['ec2', 'route-tables']})
+            setDeleteErr('')
+        },
+        onError: (e) => setDeleteErr(e instanceof Error ? e.message : 'Delete route failed'),
     })
 
     return (
+        <>
+        {routeToDelete && (
+            <ConfirmDeleteModal
+                title="Delete route"
+                detail={`Delete the route to "${routeToDelete}" from ${rtb.routeTableId}?`}
+                isPending={deleteRouteMut.isPending}
+                onConfirm={() => { deleteRouteMut.mutate(routeToDelete); setRouteToDelete(null) }}
+                onClose={() => setRouteToDelete(null)}
+            />
+        )}
         <div className="widget">
             <div className="widget-header">
                 <Router size={14} style={{color: 'var(--accent)'}}/>
@@ -1300,16 +1342,19 @@ function RtbDetail({rtb, vpcs, igws, onDelete}: {rtb: Ec2RouteTable; vpcs: Ec2Vp
                             </thead>
                             <tbody>
                                 {rtb.routes.map((r, i) => {
-                                    const destination = routeDestination(r)
+                                    const routeDest = routeDestination(r)
                                     return (
                                     <tr key={i} style={{borderBottom: i < rtb.routes.length - 1 ? '1px solid var(--border-faint)' : 'none'}}>
-                                        <td style={{...tdS, fontFamily: 'var(--mono)'}}>{destination ?? '—'}</td>
+                                        <td style={{...tdS, fontFamily: 'var(--mono)'}}>{routeDest ?? '—'}</td>
                                         <td style={{...tdS, fontFamily: 'var(--mono)', fontSize: 11, overflowWrap: 'anywhere'}}>{routeTarget(r)}</td>
                                         <td style={{...tdS, color: 'var(--text-2)'}}>{r.state ?? '—'}</td>
                                         <td style={{...tdS, textAlign: 'center'}}>
-                                            {r.origin !== 'CreateRouteTable' && destination && (
-                                                <button className="icon-btn danger" disabled={deleteRouteMut.isPending} onClick={() => deleteRouteMut.mutate(destination)}>
-                                                    <Trash2 size={11}/>
+                                            {r.origin !== 'CreateRouteTable' && routeDest && (
+                                                <button
+                                                    className="icon-btn danger" aria-label={`Delete route ${routeDest}`} title={`Delete route ${routeDest}`}
+                                                    disabled={deleteRouteMut.isPending} onClick={() => setRouteToDelete(routeDest)}
+                                                >
+                                                    <Trash2 size={11} aria-hidden="true"/>
                                                 </button>
                                             )}
                                         </td>
@@ -1324,20 +1369,29 @@ function RtbDetail({rtb, vpcs, igws, onDelete}: {rtb: Ec2RouteTable; vpcs: Ec2Vp
                 <div className="field-row" style={{gap: 6, flexWrap: 'wrap'}}>
                     <input aria-label="Destination CIDR"
                         className="input" placeholder="Destination CIDR" style={{width: 150, fontSize: 12, minWidth: 'unset'}}
+                        aria-invalid={destination !== '' && !destinationValid}
+                        aria-describedby={destination !== '' && !destinationValid ? destinationHintId : undefined}
                         value={newCidr} onChange={(e) => setNewCidr(e.target.value)}
                     />
                     <select aria-label="Route target" className="input" style={{flex: 1, fontSize: 12, minWidth: 120}} value={newTarget} onChange={(e) => setNewTarget(e.target.value)}>
                         <option value="">Select target…</option>
                         {igws.map((g) => <option key={g.internetGatewayId} value={g.internetGatewayId}>{g.internetGatewayId} (IGW)</option>)}
                     </select>
-                    <button className="button compact" disabled={!isValidCidr(newCidr) || !newTarget || createRouteMut.isPending} onClick={() => createRouteMut.mutate()}>
+                    <button className="button compact" disabled={!destinationValid || !newTarget || createRouteMut.isPending} onClick={() => createRouteMut.mutate()}>
                         {createRouteMut.isPending ? <Loader2 size={12}/> : <Plus size={12}/>}
                         Add
                     </button>
                 </div>
-                {routeErr && <p style={{fontSize: 11, color: 'var(--status-error)', marginTop: 4}}>{routeErr}</p>}
+                {destination !== '' && !destinationValid && (
+                    <p id={destinationHintId} style={{fontSize: 11, color: 'var(--status-error)', margin: '4px 0 0'}}>
+                        Enter an IPv4 or IPv6 CIDR, such as 10.0.0.0/16 or ::/0.
+                    </p>
+                )}
+                {addErr && <p style={{fontSize: 11, color: 'var(--status-error)', marginTop: 4}}>{addErr}</p>}
+                {deleteErr && <p style={{fontSize: 11, color: 'var(--status-error)', marginTop: 4}}>{deleteErr}</p>}
             </div>
         </div>
+        </>
     )
 }
 
@@ -1562,7 +1616,7 @@ export function NetworkingPanel({cloud, resource, runtimeReachable}: NetworkingP
     })
     const delVpcMut = useMutation({
         mutationFn: (id: string) => deleteEc2Vpc(id),
-        onSuccess: (_, id) => {if (selected?.id === id) setSelected(null); void qc.invalidateQueries({queryKey: ['ec2', 'vpcs']})},
+        onSuccess: (_, id) => {if (selected?.id === id) setSelected(null); void qc.invalidateQueries({queryKey: ['ec2', 'vpcs']}); refreshResourcesTable(qc)},
     })
     const delSubnetMut = useMutation({
         mutationFn: (id: string) => deleteEc2Subnet(id),
@@ -1787,6 +1841,7 @@ export function NetworkingPanel({cloud, resource, runtimeReachable}: NetworkingP
 
                             {selectedRtb && (
                                 <RtbDetail
+                                    key={`${accountId}:${region}:${selectedRtb.routeTableId}`}
                                     rtb={selectedRtb}
                                     vpcs={vpcs}
                                     igws={igws}

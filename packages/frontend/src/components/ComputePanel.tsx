@@ -84,7 +84,7 @@ function CreateAmiModal({ instanceId, instanceName, onClose, onCreated }: {
     instanceId: string
     instanceName: string
     onClose: () => void
-    onCreated: () => void
+    onCreated: (scope: { accountId: string; region: string | null }) => void
 }) {
     const [name, setName] = useState(`${instanceName}-ami`)
     const [description, setDescription] = useState('')
@@ -92,15 +92,17 @@ function CreateAmiModal({ instanceId, instanceName, onClose, onCreated }: {
     const [err, setErr] = useState('')
 
     const qc = useQueryClient()
+    const accountId = useAccountId()
+    const region = useRegion()
     const mutation = useMutation({
-        mutationFn: () => createEc2Ami(instanceId, {
+        mutationFn: (_scope: { accountId: string; region: string | null }) => createEc2Ami(instanceId, {
             name: name.trim(),
             description: description || undefined,
             noReboot,
         }),
-        onSuccess: () => {
+        onSuccess: (_data, scope) => {
             void qc.invalidateQueries({ queryKey: ['ec2', 'amis'] })
-            onCreated()
+            onCreated(scope)
             onClose()
         },
         onError: (e) => setErr(e instanceof Error ? e.message : 'AMI creation failed'),
@@ -109,7 +111,7 @@ function CreateAmiModal({ instanceId, instanceName, onClose, onCreated }: {
     function handleSubmit() {
         if (!name.trim()) { setErr('Name is required.'); return }
         setErr('')
-        mutation.mutate()
+        mutation.mutate({ accountId, region })
     }
 
     return (
@@ -351,7 +353,10 @@ function InstancePanel({ instanceId, onChanged }: { instanceId: string; onChange
                     instanceId={instanceId}
                     instanceName={inst.name}
                     onClose={() => setShowAmiModal(false)}
-                    onCreated={() => void qc.invalidateQueries({ queryKey: ['ec2', 'amis'] })}
+                    onCreated={(scope) => {
+                        void qc.invalidateQueries({ queryKey: ['ec2', 'amis'] })
+                        onChanged?.({ ...scope, resourceId: instanceId, removed: false })
+                    }}
                 />
             )}
             {showConsoleModal && (

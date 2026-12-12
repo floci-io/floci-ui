@@ -538,6 +538,33 @@ describe('ec2Service Route Tables', () => {
         const client: EC2Client = {send: async (cmd: unknown) => { sent.push(cmd); return {} }} as unknown as EC2Client
         await createEc2Service(client).createRoute('rtb-0a1b2c3d', {destinationCidrBlock: '0.0.0.0/0', gatewayId: 'igw-0a1b2c3d'})
         expect(sent[0]).toBeInstanceOf(CreateRouteCommand)
+        expect((sent[0] as CreateRouteCommand).input).toMatchObject({
+            RouteTableId: 'rtb-0a1b2c3d', DestinationCidrBlock: '0.0.0.0/0', GatewayId: 'igw-0a1b2c3d',
+        })
+        expect((sent[0] as CreateRouteCommand).input.DestinationIpv6CidrBlock).toBeUndefined()
+    })
+
+    test('createRoute sends an IPv6 destination as DestinationIpv6CidrBlock', async () => {
+        const sent: unknown[] = []
+        const client: EC2Client = {send: async (cmd: unknown) => { sent.push(cmd); return {} }} as unknown as EC2Client
+        await createEc2Service(client).createRoute('rtb-0a1b2c3d', {destinationIpv6CidrBlock: '::/0', gatewayId: 'igw-0a1b2c3d'})
+        expect((sent[0] as CreateRouteCommand).input).toMatchObject({
+            RouteTableId: 'rtb-0a1b2c3d', DestinationIpv6CidrBlock: '::/0', GatewayId: 'igw-0a1b2c3d',
+        })
+        expect((sent[0] as CreateRouteCommand).input.DestinationCidrBlock).toBeUndefined()
+    })
+
+    test.each([
+        ['neither destination', {gatewayId: 'igw-0a1b2c3d'}],
+        ['an empty destination', {destinationCidrBlock: '', gatewayId: 'igw-0a1b2c3d'}],
+        ['both destinations', {destinationCidrBlock: '0.0.0.0/0', destinationIpv6CidrBlock: '::/0', gatewayId: 'igw-0a1b2c3d'}],
+    ])('createRoute rejects %s without calling EC2', async (_case, input) => {
+        const sent: unknown[] = []
+        const client: EC2Client = {send: async (cmd: unknown) => { sent.push(cmd); return {} }} as unknown as EC2Client
+        await expect(createEc2Service(client).createRoute('rtb-0a1b2c3d', input)).rejects.toThrow(
+            'Exactly one of destinationCidrBlock or destinationIpv6CidrBlock is required',
+        )
+        expect(sent).toEqual([])
     })
 
     test('deleteRoute sends DeleteRouteCommand', async () => {
