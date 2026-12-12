@@ -150,8 +150,8 @@ export class AwsServerlessAdapter implements CloudServiceAdapter {
     const handler = String(values.handler ?? "").trim();
     const role = String(values.role ?? "").trim();
     const description = String(values.description ?? "").trim();
-    const memorySize = Number(values.memorySize ?? 128);
-    const timeout = Number(values.timeout ?? 3);
+    const memorySize = positiveInteger(values.memorySize, "memorySize") ?? 128;
+    const timeout = positiveInteger(values.timeout, "timeout") ?? 3;
     const code =
       String(values.code ?? "").trim() ||
       `
@@ -178,8 +178,8 @@ exports.handler = async (event) => {
         Handler: handler,
         Role: role,
         Description: description || undefined,
-        MemorySize: Number.isFinite(memorySize) ? memorySize : 128,
-        Timeout: Number.isFinite(timeout) ? timeout : 3,
+        MemorySize: memorySize,
+        Timeout: timeout,
         Code: {
           // Must be a real archive: the runtime looks for the handler's module
           // inside it, so raw source text is rejected outright.
@@ -713,6 +713,22 @@ exports.handler = async (event) => {
 
     await this.lambda.send(new DeleteEventSourceMappingCommand({ UUID: triggerId }));
   }
+}
+
+/**
+ * A blank or missing value is absent, so the caller's default applies. A whole
+ * number may be spelled with a zero fraction ("128.0"), as the form field is
+ * free text.
+ */
+function positiveInteger(value: unknown, field: string): number | null {
+  if (value === undefined || value === null) return null;
+  const invalid = new ValidationError(`${field} must be a positive whole number.`);
+  if (typeof value !== "string" && typeof value !== "number") throw invalid;
+  const text = String(value).trim();
+  if (!text) return null;
+  const parsed = Number(text);
+  if (!/^\d+(\.0+)?$/.test(text) || !Number.isSafeInteger(parsed) || parsed < 1) throw invalid;
+  return parsed;
 }
 
 function decodePayload(payload: InvokeCommandOutput["Payload"]): string {

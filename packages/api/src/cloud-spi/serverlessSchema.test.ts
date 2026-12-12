@@ -22,3 +22,15 @@ describe.each([
         }
     })
 })
+
+describe('AWS Lambda inline code field', () => {
+    const code = awsServerlessSchema().fields.find((field) => field.name === 'code')
+
+    test('is a multi-line input, so pasted source keeps its lines', () => {
+        expect(code?.type).toBe('textarea')
+    })
+
+    test('describes what the field does today', () => {
+        expect(code?.description).toBe('Optional inline starter code.')
+    })
+})
