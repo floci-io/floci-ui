@@ -60,7 +60,7 @@ import type {CloudResource} from '@/types/resource'
 import {useAccountId} from '@/lib/accountStore'
 import {useRegion} from '@/lib/regionStore'
 import {calculateSubnetCidrs, isSubnetLayoutWithinBlock, isValidCidr, isValidPort} from '@/lib/network'
-import {routeTarget} from '@/features/ec2/routeTarget'
+import {routeDestination, routeTarget} from '@/features/ec2/routeTarget'
 import {ModalOverlay} from './ModalOverlay'
 
 // ─── Props ────────────────────────────────────────────────────────────────────
@@ -1299,20 +1299,23 @@ function RtbDetail({rtb, vpcs, igws, onDelete}: {rtb: Ec2RouteTable; vpcs: Ec2Vp
                                 </tr>
                             </thead>
                             <tbody>
-                                {rtb.routes.map((r, i) => (
+                                {rtb.routes.map((r, i) => {
+                                    const destination = routeDestination(r)
+                                    return (
                                     <tr key={i} style={{borderBottom: i < rtb.routes.length - 1 ? '1px solid var(--border-faint)' : 'none'}}>
-                                        <td style={{...tdS, fontFamily: 'var(--mono)'}}>{r.destinationCidrBlock ?? '—'}</td>
-                                        <td style={{...tdS, fontFamily: 'var(--mono)', fontSize: 11}}>{routeTarget(r)}</td>
+                                        <td style={{...tdS, fontFamily: 'var(--mono)'}}>{destination ?? '—'}</td>
+                                        <td style={{...tdS, fontFamily: 'var(--mono)', fontSize: 11, overflowWrap: 'anywhere'}}>{routeTarget(r)}</td>
                                         <td style={{...tdS, color: 'var(--text-2)'}}>{r.state ?? '—'}</td>
                                         <td style={{...tdS, textAlign: 'center'}}>
-                                            {r.origin !== 'CreateRouteTable' && r.destinationCidrBlock && (
-                                                <button className="icon-btn danger" disabled={deleteRouteMut.isPending} onClick={() => deleteRouteMut.mutate(r.destinationCidrBlock!)}>
+                                            {r.origin !== 'CreateRouteTable' && destination && (
+                                                <button className="icon-btn danger" disabled={deleteRouteMut.isPending} onClick={() => deleteRouteMut.mutate(destination)}>
                                                     <Trash2 size={11}/>
                                                 </button>
                                             )}
                                         </td>
                                     </tr>
-                                ))}
+                                    )
+                                })}
                             </tbody>
                         </table>
                     </div>

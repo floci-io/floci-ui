@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { routeTarget } from './routeTarget'
+import { routeDestination, routeTarget } from './routeTarget'
 
 describe('routeTarget', () => {
   test('shows the transit gateway a route goes to', () => {
@@ -19,7 +19,23 @@ describe('routeTarget', () => {
     expect(routeTarget({ egressOnlyInternetGatewayId: 'eigw-0a1b2c3d' })).toBe('eigw-0a1b2c3d')
   })
 
+  test('shows a carrier gateway, a local gateway and a core network', () => {
+    expect(routeTarget({ carrierGatewayId: 'cagw-0a1b2c3d' })).toBe('cagw-0a1b2c3d')
+    expect(routeTarget({ localGatewayId: 'lgw-0a1b2c3d' })).toBe('lgw-0a1b2c3d')
+    const coreNetwork = 'arn:aws:networkmanager::123456789012:core-network/core-network-0a1b2c3d'
+    expect(routeTarget({ coreNetworkArn: coreNetwork })).toBe(coreNetwork)
+  })
+
   test('shows a dash for a route with no target it knows', () => {
     expect(routeTarget({ destinationCidrBlock: '10.98.0.0/16' })).toBe('\u2014')
+  })
+})
+
+describe('routeDestination', () => {
+  test('is the IPv4 destination, or the IPv6 one', () => {
+    expect(routeDestination({ destinationCidrBlock: '10.98.0.0/16' })).toBe('10.98.0.0/16')
+    expect(routeDestination({ destinationIpv6CidrBlock: '::/0', egressOnlyInternetGatewayId: 'eigw-0a1b2c3d' }))
+      .toBe('::/0')
+    expect(routeDestination({ gatewayId: 'igw-0a1b2c3d' })).toBeUndefined()
   })
 })
