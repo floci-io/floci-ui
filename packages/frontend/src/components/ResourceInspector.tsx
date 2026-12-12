@@ -154,7 +154,7 @@ export function ResourceInspector({
   const isAwsDatabase = isDatabase && resource.cloud === "aws";
   const isK8sEngine = resource.service === "k8s" || resource.type === "cluster";
   const isLogGroup = resource.cloud === "aws" && (resource.service === "logs" || resource.type === "log-group");
-  const isGcpLog = resource.cloud === "gcp" && resource.service === "logs";
+  const isGcpLog = resource.cloud === "gcp" && resource.service === "logs" && resource.type === "log-group";
   const isSqsQueue =
     resource.cloud === "aws" &&
     (resource.service === "messaging" || resource.type === "queue" || resource.type === "fifo-queue");
