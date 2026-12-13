@@ -5,10 +5,18 @@
  * it can be read. This cuts such a timestamp back to milliseconds before the SDK
  * parses the body. Only keys that name a time are touched, and only as JSON numbers.
  */
-const OVERPRECISE_EPOCH = /("[A-Za-z]*(?:Time|Date|On)":\s*-?\d+\.\d{3})\d+/g
+const TIME_NUMBER = /("[A-Za-z]*(?:Time|Date|On)"\s*:\s*)(-?\d+\.\d+(?:[eE][+-]?\d+)?)(?![\d.eE+-])/g
+const OVERPRECISE_FRACTION = /^(-?\d+\.\d{3})\d+$/
 
 export function truncateEpochPrecision(json: string): string {
-    return json.replace(OVERPRECISE_EPOCH, '$1')
+    return json.replace(TIME_NUMBER, (match, key: string, number: string) => {
+        const fixedPoint = OVERPRECISE_FRACTION.exec(number)
+        if (fixedPoint) return key + fixedPoint[1]
+        if (!/[eE]/.test(number)) return match
+        // An exponent moves the decimal point, so the value is cut, not its digits.
+        const seconds = Number(number)
+        return Number.isFinite(seconds) ? key + String(Math.trunc(seconds * 1000) / 1000) : match
+    })
 }
 
 interface MiddlewareHost {
@@ -26,8 +34,14 @@ export function readingOverpreciseEpochs<T extends MiddlewareHost>(client: T): T
         const result = await next(args)
         const response = result.response
         if (response?.body !== undefined && isJson(response.headers)) {
-            const text = new TextDecoder().decode(await collect(response.body))
-            response.body = new TextEncoder().encode(truncateEpochPrecision(text))
+            try {
+                const text = new TextDecoder().decode(await collect(response.body))
+                response.body = new TextEncoder().encode(truncateEpochPrecision(text))
+            } catch (error) {
+                // The SDK reports a body it could not read together with the response it
+                // came in. Hand it a body that fails the same way, so it still does.
+                response.body = new ReadableStream({start: (controller) => controller.error(error)})
+            }
         }
         return result
     }

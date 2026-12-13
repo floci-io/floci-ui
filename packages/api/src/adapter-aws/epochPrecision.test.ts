@@ -26,6 +26,18 @@ describe('truncateEpochPrecision', () => {
         )
     })
 
+    test('reads a timestamp whatever the spacing around the colon', () => {
+        expect(truncateEpochPrecision('{\n  "CreateTime" : 1797044051.838072718\n}')).toBe('{\n  "CreateTime" : 1797044051.838\n}')
+        expect(truncateEpochPrecision('{"CreateTime"\t:\n1797044051.838072718}')).toBe('{"CreateTime"\t:\n1797044051.838}')
+    })
+
+    test('cuts the value, not the digits, of a timestamp written with an exponent', () => {
+        expect(truncateEpochPrecision('{"CreateTime":1.797044051838072718E9}')).toBe('{"CreateTime":1797044051.838}')
+        expect(truncateEpochPrecision('{"CreateTime":1.797044051838072718e+9,"UpdateTime":17970440518380.72718e-4}')).toBe(
+            '{"CreateTime":1797044051.838,"UpdateTime":1797044051.838}',
+        )
+    })
+
     test('touches only keys that name a time, never a string value or another number', () => {
         const body = '{"Ratio":0.123456789,"Description":"\\"CreateTime\\":1.123456789","Name":"CreateTime: 1.123456789"}'
         expect(truncateEpochPrecision(body)).toBe(body)
@@ -46,6 +58,47 @@ describe('readingOverpreciseEpochs', () => {
 
         expect(result.TableList?.map((table) => table.Name)).toEqual(['t1'])
         expect(result.TableList?.[0].CreateTime?.toISOString()).toBe('2026-12-12T02:54:11.838Z')
+    })
+
+    test('reads a pretty-printed body and a timestamp written with an exponent', async () => {
+        const pretty = await readingOverpreciseEpochs(
+            glueAnswering('{\n  "TableList" : [ {\n    "Name" : "t1",\n    "CreateTime" : 1797044051.838072718\n  } ]\n}'),
+        ).send(new GetTablesCommand({DatabaseName: 'db'}))
+        expect(pretty.TableList?.[0].CreateTime?.toISOString()).toBe('2026-12-12T02:54:11.838Z')
+
+        const exponent = await readingOverpreciseEpochs(
+            glueAnswering('{"TableList":[{"Name":"t1","CreateTime":1.797044051838072718E9}]}'),
+        ).send(new GetTablesCommand({DatabaseName: 'db'}))
+        expect(exponent.TableList?.[0].CreateTime?.toISOString()).toBe('2026-12-12T02:54:11.838Z')
+    })
+
+    test('a body cut off after a 2xx header fails the way it does without the middleware', async () => {
+        const cutOff = () => new GlueClient({
+            region: 'us-east-1',
+            endpoint: 'http://glue.test',
+            credentials: {accessKeyId: 'test', secretAccessKey: 'test'},
+            maxAttempts: 1,
+            requestHandler: {
+                handle: async () => ({response: {
+                    statusCode: 200,
+                    headers: {'content-type': 'application/x-amz-json-1.1'},
+                    body: new ReadableStream({
+                        pull: (controller) => controller.error(new Error('socket hang up')),
+                    }),
+                }}),
+            } as never,
+        })
+        const failure = (glue: GlueClient) => glue.send(new GetTablesCommand({DatabaseName: 'db'})).then(
+            () => { throw new Error('expected the read to fail') },
+            (error: Error & {$response?: {statusCode?: number}}) => ({message: error.message, status: error.$response?.statusCode}),
+        )
+
+        const plain = await failure(cutOff())
+        const wrapped = await failure(readingOverpreciseEpochs(cutOff()))
+
+        expect(plain.status).toBe(200)
+        expect(plain.message).toContain('Deserialization error')
+        expect(wrapped).toEqual(plain)
     })
 
     test('reads a single table and a body that needs no change', async () => {
