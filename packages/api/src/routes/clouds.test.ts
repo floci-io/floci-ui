@@ -2545,6 +2545,30 @@ describe('empty bucket and object writes on the same bucket', () => {
         expect((await running).status).toBe(200)
         expect((await upload(app, 'logs')).status).toBe(200)
     })
+
+    test('a copy of an object onto itself is refused before it reaches the cloud', async () => {
+        const copies: string[] = []
+        const app = appWithRoutes([mockAdapter('aws', {
+            copyObject: async (bucket, src, dest, destBucket) => {
+                copies.push(`${bucket}/${src}->${destBucket ?? bucket}/${dest}`)
+            },
+        })])
+        const copy = (body: Record<string, string>) => app.request('/api/clouds/aws/services/storage/resources/logs/object/copy', {
+            method: 'POST',
+            headers: {'content-type': 'application/json'},
+            body: JSON.stringify(body),
+        }, env)
+
+        const same = await copy({srcKey: 'a.txt', destKey: 'a.txt'})
+        expect(same.status).toBe(400)
+        expect(JSON.stringify(await same.json())).toContain('The destination is the object itself')
+        expect((await copy({srcKey: 'a.txt', destKey: 'a.txt', destResourceId: 'logs'})).status).toBe(400)
+        expect(copies).toEqual([])
+
+        expect((await copy({srcKey: 'a.txt', destKey: 'a.txt', destResourceId: 'archive'})).status).toBe(200)
+        expect((await copy({srcKey: 'a.txt', destKey: 'b.txt'})).status).toBe(200)
+        expect(copies).toEqual(['logs/a.txt->archive/a.txt', 'logs/a.txt->logs/b.txt'])
+    })
 })
 
 describe('empty bucket route', () => {
