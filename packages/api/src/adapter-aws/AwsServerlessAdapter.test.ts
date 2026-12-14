@@ -275,6 +275,21 @@ describe('AwsServerlessAdapter', () => {
         expect(node).not.toContain('def handler')
     })
 
+    test('the starter defines the function the handler names', async () => {
+        const starter = async (runtime: string, handler: string) => {
+            const {client, sent} = stubLambda(() => ({FunctionName: 'hello'}))
+            await new AwsServerlessAdapter(client).create({
+                values: {functionName: 'hello', runtime, handler, role: 'arn:role'},
+            })
+            return new TextDecoder().decode((sent[0] as CreateFunctionCommand).input.Code?.ZipFile as Uint8Array)
+        }
+
+        const python = await starter('python3.12', 'lambda_function.lambda_handler')
+        expect(python).toContain('lambda_function.py')
+        expect(python).toContain('def lambda_handler(event, context):')
+        expect(await starter('nodejs20.x', 'src/app.main')).toContain('exports.main = async (event) =>')
+    })
+
     test('deletes a function by name', async () => {
         const {client, sent} = stubLambda(() => ({}))
         await new AwsServerlessAdapter(client).delete('hello')
