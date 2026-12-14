@@ -15,6 +15,7 @@ import { PaymentCryptographyClient } from "@aws-sdk/client-payment-cryptography"
 import { SFNClient } from "@aws-sdk/client-sfn";
 import { AthenaClient } from "@aws-sdk/client-athena";
 import { GlueClient } from "@aws-sdk/client-glue";
+import { readingOverpreciseEpochs } from "./adapter-aws/epochPrecision";
 import { EFSClient } from "@aws-sdk/client-efs";
 import { OrganizationsClient } from "@aws-sdk/client-organizations";
 import { ElasticLoadBalancingV2Client } from "@aws-sdk/client-elastic-load-balancing-v2";
@@ -200,7 +201,8 @@ function buildClients(accountId: string, region: string): AwsClients {
     route53: new Route53Client(base),
     scheduler: new SchedulerClient(base),
     athena: new AthenaClient(base),
-    glue: new GlueClient(base),
+    // Floci core sends Glue table times with nanosecond precision, which the SDK refuses.
+    glue: readingOverpreciseEpochs(new GlueClient(base)),
     efs: new EFSClient(base),
     organizations: new OrganizationsClient(base),
     xray: new XRayClient(base),
