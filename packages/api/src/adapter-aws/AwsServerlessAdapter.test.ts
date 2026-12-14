@@ -255,6 +255,26 @@ describe('AwsServerlessAdapter', () => {
         expect(new TextDecoder().decode(zip)).toContain(code)
     })
 
+    test('gives a function with no code a starter in the language of its runtime', async () => {
+        const starter = async (runtime: string) => {
+            const {client, sent} = stubLambda(() => ({FunctionName: 'hello'}))
+            await new AwsServerlessAdapter(client).create({
+                values: {functionName: 'hello', runtime, handler: 'index.handler', role: 'arn:role', code: '  '},
+            })
+            return new TextDecoder().decode((sent[0] as CreateFunctionCommand).input.Code?.ZipFile as Uint8Array)
+        }
+
+        for (const runtime of ['python3.12', 'python3.11']) {
+            const archive = await starter(runtime)
+            expect(archive).toContain('index.py')
+            expect(archive).toContain('def handler(event, context):')
+            expect(archive).not.toContain('exports.handler')
+        }
+        const node = await starter('nodejs20.x')
+        expect(node).toContain('exports.handler = async (event) =>')
+        expect(node).not.toContain('def handler')
+    })
+
     test('deletes a function by name', async () => {
         const {client, sent} = stubLambda(() => ({}))
         await new AwsServerlessAdapter(client).delete('hello')
