@@ -75,6 +75,14 @@ export const SERVICE_CATALOG = {
         docsSlugByCloud: {aws: 'ec2', azure: 'vm', gcp: 'compute', oci: 'compute'},
         iconKey: 'compute', group: 'Compute', order: 10,
     },
+    autoscaling: {
+        displayName: 'Auto Scaling',
+        description: 'Automatically adjust compute capacity to maintain availability.',
+        docsSlugByCloud: {aws: 'autoscaling'},
+        iconKey: 'loadbalancing',
+        group: 'Compute',
+        order: 15,
+    },
     k8s: {
         displayName: 'k8s Engine',
         displayNameByCloud: {aws: 'EKS', azure: 'AKS', gcp: 'GKE', oci: 'OKE'},
