@@ -17,6 +17,7 @@ import { AthenaClient } from "@aws-sdk/client-athena";
 import { GlueClient } from "@aws-sdk/client-glue";
 import { readingOverpreciseEpochs } from "./adapter-aws/epochPrecision";
 import { EFSClient } from "@aws-sdk/client-efs";
+import { AutoScalingClient } from "@aws-sdk/client-auto-scaling";
 import { OrganizationsClient } from "@aws-sdk/client-organizations";
 import { ElasticLoadBalancingV2Client } from "@aws-sdk/client-elastic-load-balancing-v2";
 import { EventBridgeClient } from "@aws-sdk/client-eventbridge";
@@ -147,6 +148,7 @@ export type AwsClients = {
   athena: AthenaClient;
   glue: GlueClient;
   efs: EFSClient;
+  autoScaling: AutoScalingClient;
   organizations: OrganizationsClient;
   xray: XRayClient;
   dsql: DSQLClient;
@@ -204,6 +206,7 @@ function buildClients(accountId: string, region: string): AwsClients {
     // Floci core sends Glue table times with nanosecond precision, which the SDK refuses.
     glue: readingOverpreciseEpochs(new GlueClient(base)),
     efs: new EFSClient(base),
+    autoScaling: new AutoScalingClient(base),
     organizations: new OrganizationsClient(base),
     xray: new XRayClient(base),
     dsql: new DSQLClient(base),

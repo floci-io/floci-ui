@@ -39,6 +39,8 @@ describe('mapAwsSdkError', () => {
         ['ResourceExistsException', 409, 'resource_conflict'],
         ['StateMachineAlreadyExists', 409, 'resource_conflict'],
         ['ResourceInUseException', 409, 'resource_conflict'],
+        ['ResourceInUseFault', 409, 'resource_conflict'],
+        ['ScalingActivityInProgressFault', 409, 'resource_conflict'],
         ['QueueNameExists', 409, 'resource_conflict'],
         // access
         ['AccessDenied', 403, 'access_denied'],

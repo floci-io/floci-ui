@@ -1,5 +1,15 @@
 import {describe, expect, test} from 'bun:test'
+import {
+    CreateAutoScalingGroupCommand,
+    DeleteAutoScalingGroupCommand,
+    DescribeAutoScalingGroupsCommand,
+    DescribePoliciesCommand,
+    DescribeScalingActivitiesCommand,
+    type AutoScalingClient,
+    type AutoScalingGroup,
+} from '@aws-sdk/client-auto-scaling'
 import {Hono} from 'hono'
+import {AwsAutoScalingAdapter} from '../adapter-aws/AwsAutoScalingAdapter'
 import {httpStatusToCloudError, NotImplementedByRuntimeError, RuntimeError, RuntimeUnavailableError, ValidationError} from '../cloud-spi/errors'
 import type {
     ChildCollection,
@@ -2963,4 +2973,108 @@ describe('the export route', () => {
 
         expect(res.headers.get('access-control-allow-origin')).toBeNull()
     })
+})
+
+describe('Auto Scaling resource routes', () => {
+    function autoScalingApp() {
+        const groups = new Map<string, AutoScalingGroup>()
+        const client = {
+            send: async (cmd: unknown) => {
+                if (cmd instanceof CreateAutoScalingGroupCommand) {
+                    const name = cmd.input.AutoScalingGroupName!
+                    groups.set(name, {
+                        AutoScalingGroupName: name,
+                        AutoScalingGroupARN: `arn:aws:autoscaling:us-east-1:000000000000:autoScalingGroup:1:autoScalingGroupName/${name}`,
+                        MinSize: cmd.input.MinSize,
+                        MaxSize: cmd.input.MaxSize,
+                        DesiredCapacity: cmd.input.DesiredCapacity ?? cmd.input.MinSize,
+                        DefaultCooldown: 300,
+                        AvailabilityZones: cmd.input.AvailabilityZones ?? [],
+                        HealthCheckType: 'EC2',
+                        CreatedTime: new Date('2026-10-01T00:00:00.000Z'),
+                        LaunchConfigurationName: cmd.input.LaunchConfigurationName,
+                    })
+                    return {}
+                }
+                if (cmd instanceof DescribeAutoScalingGroupsCommand) {
+                    const requested = cmd.input.AutoScalingGroupNames
+                    const found = requested
+                        ? requested.map((n) => groups.get(n)).filter((g): g is AutoScalingGroup => Boolean(g))
+                        : [...groups.values()]
+                    return {AutoScalingGroups: found}
+                }
+                if (cmd instanceof DescribeScalingActivitiesCommand) {
+                    return {Activities: []}
+                }
+                if (cmd instanceof DescribePoliciesCommand) {
+                    return {ScalingPolicies: []}
+                }
+                if (cmd instanceof DeleteAutoScalingGroupCommand) {
+                    const name = cmd.input.AutoScalingGroupName!
+                    if (!groups.has(name)) {
+                        throw Object.assign(new Error(`Auto Scaling group '${name}' not found.`), {
+                            name: 'ValidationError',
+                            $metadata: {httpStatusCode: 400},
+                        })
+                    }
+                    groups.delete(name)
+                    return {}
+                }
+                throw new Error(`unexpected command`)
+            },
+        } as unknown as AutoScalingClient
+
+        return appWithRoutes([new AwsAutoScalingAdapter(client, 'us-east-1')])
+    }
+
+    test.each(['.', '..', 'team/web.asg'])(
+        'creates, lists, inspects, and deletes group %s through resource routes without path normalization loss',
+        async (groupName) => {
+            const app = autoScalingApp()
+
+            const createRes = await app.request(
+                new Request('http://localhost/api/clouds/aws/services/autoscaling/resources', {
+                    method: 'POST',
+                    headers: {'content-type': 'application/json'},
+                    body: JSON.stringify({
+                        autoScalingGroupName: groupName,
+                        minSize: '1',
+                        maxSize: '2',
+                        launchConfigurationName: 'web-lc',
+                    }),
+                }),
+            )
+            expect(createRes.status).toBe(201)
+            const created = (await createRes.json()) as CloudResource
+            expect(created.name).toBe(groupName)
+            expect(created.id).not.toBe('.')
+            expect(created.id).not.toBe('..')
+
+            const listRes = await app.request(
+                new Request('http://localhost/api/clouds/aws/services/autoscaling/resources'),
+            )
+            expect(listRes.status).toBe(200)
+            const listed = (await listRes.json()) as CloudResource[]
+            expect(listed).toHaveLength(1)
+            expect(listed[0]?.name).toBe(groupName)
+            expect(listed[0]?.id).toBe(created.id)
+
+            const resourceUrl = `http://localhost/api/clouds/aws/services/autoscaling/resources/${encodeURIComponent(created.id)}`
+
+            const inspectRes = await app.request(new Request(resourceUrl))
+            expect(inspectRes.status).toBe(200)
+            const inspected = (await inspectRes.json()) as CloudResource
+            expect(inspected.name).toBe(groupName)
+            expect(inspected.id).toBe(created.id)
+
+            const deleteRes = await app.request(new Request(resourceUrl, {method: 'DELETE'}))
+            expect(deleteRes.status).toBe(200)
+
+            const missingInspect = await app.request(new Request(resourceUrl))
+            expect(missingInspect.status).toBe(404)
+
+            const missingDelete = await app.request(new Request(resourceUrl, {method: 'DELETE'}))
+            expect(missingDelete.status).toBe(404)
+        },
+    )
 })
