@@ -112,3 +112,20 @@ describe("ComputePowerPanel", () => {
     expect(container).toBeEmptyDOMElement();
   });
 });
+
+describe('OCI instance transitions', () => {
+  it('honors provider restrictions while an instance changes state', () => {
+    const resource: CloudResource = {...instance('STARTING'), cloud: 'oci', id: 'ocid1.instance.oc1..vm', unavailableActions: {start: 'Wait for transition', stop: 'Wait for transition', reboot: 'Wait for transition'}};
+    render(<ComputePowerPanel resource={resource} capabilities={capabilities} onChanged={vi.fn()} />);
+    expect(screen.getByRole('button', {name: 'Start'})).toBeDisabled();
+    expect(screen.getByRole('button', {name: 'Stop'})).toBeDisabled();
+    expect(screen.getByRole('button', {name: 'Reset'})).toBeDisabled();
+  });
+  it('starts a stopped OCI instance through the existing power API', async () => {
+    vi.mocked(powerComputeResource).mockClear();
+    const resource: CloudResource = {...instance('STOPPED'), cloud: 'oci', id: 'ocid1.instance.oc1..vm'};
+    render(<ComputePowerPanel resource={resource} capabilities={capabilities} onChanged={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', {name: 'Start'}));
+    expect(powerComputeResource).toHaveBeenCalledWith('oci', resource.id, 'start');
+  });
+});

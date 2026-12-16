@@ -1,4 +1,6 @@
 import {OciNoSqlAdapter} from './adapter-oci/OciNoSqlAdapter'
+import {OciNetworkingAdapter} from './adapter-oci/OciNetworkingAdapter'
+import {OciComputeAdapter} from './adapter-oci/OciComputeAdapter'
 import {AzureMonitorAdapter} from './adapter-azure/AzureMonitorAdapter'
 import {AzureSearchAdapter} from './adapter-azure/AzureSearchAdapter'
 import {CloudAdapterRegistry} from './registry/CloudAdapterRegistry'
@@ -205,6 +207,8 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new OciOkeAdapter(),
         new OciDatabaseAdapter(),
         new OciNoSqlAdapter(),
+        new OciNetworkingAdapter(),
+        new OciComputeAdapter(),
         new OciWorkRequestsAdapter(),
         new OciOrganizationsAdapter(),
         new OciGovernanceRulesAdapter(),
