@@ -68,6 +68,8 @@ Azure Queue Storage messages: send (Put Message), receive (Get Messages), delete
 
 GCP Pub/Sub messages: publish, pull and acknowledge are verified with adapter tests and against Floci-GCP. A topic holds no messages of its own, so a receive pulls from the topic's existing subscriptions and refuses when it has none; an acknowledge goes to the subscription the message came from.
 
+Azure Service Bus: ARM namespaces, queues, topics and subscriptions support create, list, inspect and delete. Namespace and topic inspection lists their children, with lock duration, delivery count and TTL on entity inspection. Legacy namespaces stay visible and keep their original API for inspect and delete; they are not ARM resources and cannot manage children through ARM. AMQP messaging is not offered.
+
 GCP Cloud Logging lists project sinks beside logs, with their destination, filter and writer identity. Sinks support create, inspect, enable, disable and delete on Floci-GCP 0.12.0 or newer. Older runtimes retain log listing and entries; unsupported sink listing and creation explain the upgrade requirement. State changes preserve the destination, filter and writer identity. Log rows remain read-only. Log-based metrics are not offered.
 
 Azure AI Search services: list, create, inspect and delete were verified against Floci-AZ latest on 2026-12-07, with adapter tests and empty and populated browser views. Inspection lists indexes and their real document counts. Query execution is not offered.
