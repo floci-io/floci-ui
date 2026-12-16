@@ -16,6 +16,7 @@ import { DynamicFormRenderer } from "@/components/DynamicFormRenderer";
 import { ResourceInspector } from "@/components/ResourceInspector";
 import { ResourceTable } from "@/components/ResourceTable";
 import { StorageObjectBrowser } from "@/components/StorageObjectBrowser";
+import {deleteWarning} from '@/lib/deleteWarning';
 import { displayNameOf, namesUnavailableOf, optionLabelOf } from "@/lib/displayName";
 import { getPath } from "@/lib/resourcePath";
 import { deleteWaves } from "@/lib/deleteOrder";
@@ -68,6 +69,7 @@ const OciGovernancePanel = lazyPanel(() => import("@/components/OciGovernancePan
 const OciParPanel = lazyPanel(() => import("@/components/OciParPanel").then((m) => m.OciParPanel));
 const OciIdentityPanel = lazyPanel(() => import("@/components/OciIdentityPanel").then((m) => m.OciIdentityPanel));
 const OciKmsActionsPanel = lazyPanel(() => import("@/components/OciKmsActionsPanel").then((m) => m.OciKmsActionsPanel));
+const SecretValuePanel = lazyPanel(() => import("@/components/SecretValuePanel").then((m) => m.SecretValuePanel));
 const SqsMessagingPanel = lazyPanel(() => import("@/components/SqsMessagingPanel").then((m) => m.SqsMessagingPanel));
 const StreamMessagesPanel = lazyPanel(() => import("@/components/StreamMessagesPanel").then((m) => m.StreamMessagesPanel));
 const LogsQueryPanel = lazyPanel(() => import("@/components/LogsQueryPanel").then((m) => m.LogsQueryPanel));
@@ -990,7 +992,7 @@ export function DynamicResourceView({
                   {canDelete && !viewingDeleted && (
                     deleteConfirm ? (
                       <>
-                        <span className="muted">Delete {bulkDeleteNames(selectedItems)}?</span>
+                        <span className="muted">Delete {bulkDeleteNames(selectedItems)}? {deleteWarning(selectedItems)}</span>
                         <button
                           className="button danger"
                           type="button"
@@ -1308,6 +1310,19 @@ export function DynamicResourceView({
               void qc.invalidateQueries({queryKey: cloudQueryKeys.explorerResource(cloud, service, accountId, region, activeSelected.id)});
             }
             if (change === "removed") selectResource(undefined);
+          }}
+        />
+      )}
+      {activeSelected && capabilityFor(resourceCapabilities, "revealValue") !== undefined && (
+        <SecretValuePanel
+          // Keyed by the secret, so another selection starts hidden with no value held.
+          key={`${cloud}:${activeSelected.id}`}
+          cloud={cloud}
+          resource={inspectedResource ?? activeSelected}
+          runtimeReachable={canUseRuntime}
+          canSet={capabilityFor(resourceCapabilities, "setValue") !== undefined}
+          onChanged={() => {
+            void qc.invalidateQueries({queryKey: cloudQueryKeys.explorerResource(cloud, service, accountId, region, activeSelected.id)});
           }}
         />
       )}

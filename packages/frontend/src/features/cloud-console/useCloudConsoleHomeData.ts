@@ -17,6 +17,7 @@ import {
     serviceMetaLabel,
 } from './cloudConsoleHome.utils'
 import type {CloudProvider} from '@/types/cloud'
+import type {CloudResource} from '@/types/resource'
 import type {ConsoleServiceCard} from './types'
 
 /**
@@ -54,13 +55,14 @@ export function useCloudConsoleHomeData(cloud: CloudProvider) {
     })
 
     const countsByService = useMemo(() => {
-        const map = new Map<string, {count?: number; isLoading: boolean; isError: boolean}>()
+        const map = new Map<string, {count?: number; isLoading: boolean; isError: boolean; isIncomplete: boolean}>()
         countable.forEach((service, index) => {
             const query = countQueries[index]
             map.set(service.service, {
                 count: query?.data?.length,
                 isLoading: query?.isLoading ?? false,
                 isError: query?.isError ?? false,
+                isIncomplete: listIsIncomplete(query?.data),
             })
         })
         return map
@@ -88,7 +90,7 @@ export function useCloudConsoleHomeData(cloud: CloudProvider) {
                         service.availability === 'available'
                             ? isLegacyPage
                                 ? 'open service'
-                                : serviceMetaLabel(status, counts?.isLoading ?? false, 'resources')
+                                : serviceMetaLabel(status, counts?.isLoading ?? false, 'resources', counts?.isIncomplete)
                             : 'coming soon',
                 }
             }),
@@ -97,6 +99,7 @@ export function useCloudConsoleHomeData(cloud: CloudProvider) {
 
     const resourcesLoading = countQueries.some((query) => query.isLoading)
     const resourcesError = countQueries.some((query) => query.isError)
+    const resourcesIncomplete = countQueries.some((query) => listIsIncomplete(query.data))
     const resourceCount = countQueries.reduce((total, query) => total + (query.data?.length ?? 0), 0)
     const activeServices = services.filter((service) => service.availability === 'available').length
 
@@ -112,7 +115,12 @@ export function useCloudConsoleHomeData(cloud: CloudProvider) {
             ? `${activeServices} of ${services.length} services available`
             : 'Loading services',
         resourceCount,
-        resourceDetail: resourceDetailFor(status, statusQuery.isLoading, resourcesLoading, resourcesError),
+        resourceDetail: resourceDetailFor(status, statusQuery.isLoading, resourcesLoading, resourcesError, resourcesIncomplete),
         serviceCards,
     }
+}
+
+/** A list is a lower bound when an adapter says rows under one of its resources are missing. */
+function listIsIncomplete(resources: CloudResource[] | undefined): boolean {
+    return resources?.some((resource) => Boolean(resource.incompleteListing)) ?? false
 }

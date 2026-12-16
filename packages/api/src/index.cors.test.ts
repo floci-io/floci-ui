@@ -15,6 +15,7 @@ const AZURE_SECRET_RECOVER_URL = 'http://localhost/api/clouds/azure/services/sec
 const AZURE_SECRET_PURGE_URL = 'http://localhost/api/clouds/azure/services/secrets/resources/db-password/purge-deleted'
 const AZURE_CERTIFICATE_RECOVER_URL = 'http://localhost/api/clouds/azure/services/certificates/resources/app-tls/recover'
 const AZURE_CERTIFICATE_PURGE_URL = 'http://localhost/api/clouds/azure/services/certificates/resources/app-tls/purge-deleted'
+const AWS_SECRET_VALUE_URL = 'http://localhost/api/clouds/aws/services/secrets/resources/db-password/value'
 const KMS_SCHEMA_URL = 'http://localhost/api/clouds/aws/services/kms/schema'
 const PAYMENT_CRYPTOGRAPHY_EXPORT_URL =
     'http://localhost/api/clouds/aws/services/paymentcryptography/resources/key-1/export'
@@ -34,6 +35,18 @@ describe('credentialed route CORS', () => {
 
         expect(res.headers.get('access-control-allow-origin')).toBe(TRUSTED_ORIGIN)
         expect(res.headers.get('access-control-allow-methods')).toContain('POST')
+    })
+
+    test('answers a secret value preflight only from a trusted origin', async () => {
+        for (const method of ['GET', 'PUT']) {
+            for (const origin of [TRUSTED_ORIGIN, UNTRUSTED_ORIGIN, 'null']) {
+                const res = await server.fetch(new Request(AWS_SECRET_VALUE_URL, {
+                    method: 'OPTIONS',
+                    headers: {origin, 'access-control-request-method': method},
+                }))
+                expect(res.headers.get('access-control-allow-origin')).toBe(origin === TRUSTED_ORIGIN ? TRUSTED_ORIGIN : null)
+            }
+        }
     })
 
     test('does not allow an untrusted or null KMS crypto origin', async () => {

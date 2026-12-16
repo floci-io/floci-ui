@@ -1,6 +1,54 @@
 import {describe, expect, it} from 'vitest'
-import {calculateSubnetCidrs, isCidrWithinBlock, isSubnetLayoutWithinBlock} from './network'
+import {calculateSubnetCidrs, isCidrWithinBlock, isSubnetLayoutWithinBlock, isValidCidr, isValidIpv6Cidr} from './network'
 import type {SubnetGroupDef} from './network'
+
+describe('IPv6 CIDR validation', () => {
+  it.each([
+    '::/0',
+    '::1/128',
+    '2001:db8::/32',
+    '2001:DB8:0:0:0:0:0:1/64',
+    'fe80::1:2/10',
+    '64:ff9b::192.0.2.1/96',
+    '::ffff:10.0.0.1/128',
+    ' 2001:db8::/32 ',
+  ])('accepts %s', (cidr) => {
+    expect(isValidIpv6Cidr(cidr)).toBe(true)
+  })
+
+  it.each([
+    '',
+    '::',
+    '::/129',
+    '::/',
+    '10.0.0.0/16',
+    '2001:db8::/32/1',
+    '2001:db8::1::/64',
+    '2001:db8:0:0:0:0:0:0:1/64',
+    '2001:db8:0:0:0:0:0/64',
+    '1:2:3:4:5:6:7::8/64',
+    '2001:dg8::/32',
+    '12345::/16',
+    ':1/128',
+    '2001:db8:/32',
+    '::256.0.0.1/96',
+    '::ffff:192.0.2.001/128',
+    '::ffff:010.0.0.1/128',
+    '64:ff9b::192.0.2.00/96',
+    '1.2.3.4::/96',
+  ])('rejects %s', (cidr) => {
+    expect(isValidIpv6Cidr(cidr)).toBe(false)
+  })
+
+  it('is not accepted as an IPv4 CIDR', () => {
+    expect(isValidCidr('::/0')).toBe(false)
+    expect(isValidCidr('10.0.0.0/16')).toBe(true)
+  })
+
+  it('leaves zero-padded octets in a plain IPv4 CIDR as they were', () => {
+    expect(isValidCidr('010.0.0.0/16')).toBe(true)
+  })
+})
 
 describe('subnet layout validation', () => {
   it('rejects the default four subnets in a /28 VPC', () => {

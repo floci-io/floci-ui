@@ -27,6 +27,8 @@ export type ResourceActionName =
     | 'putMessages'
     | 'readMessages'
     | 'emptyBucket'
+    | 'revealValue'
+    | 'setValue'
 export type ObjectActionName = 'list' | 'upload' | 'download' | 'delete' | 'createFolder' | 'copy'
 export type DatabaseActionName = 'listSnapshots' | 'createSnapshot'
 export type KubernetesActionName =

@@ -494,11 +494,77 @@ describe('ec2Service Route Tables', () => {
         expect(await createEc2Service(client).listRouteTables()).toEqual([])
     })
 
+    test('listRouteTables reports routes to a transit gateway and to an instance', async () => {
+        const client: EC2Client = {
+            send: async () => ({RouteTables: [{RouteTableId: 'rtb-0a1b2c3d', VpcId: 'vpc-0a1b2c3d', Routes: [
+                {DestinationCidrBlock: '10.99.0.0/16', TransitGatewayId: 'tgw-0a1b2c3d', State: 'active', Origin: 'CreateRoute'},
+                {DestinationCidrBlock: '10.97.0.0/16', InstanceId: 'i-0a1b2c3d', NetworkInterfaceId: 'eni-0a1b2c3d', State: 'active', Origin: 'CreateRoute'},
+            ]}]}),
+        } as unknown as EC2Client
+        const [table] = await createEc2Service(client).listRouteTables()
+        expect(table.routes).toEqual([{
+            destinationCidrBlock: '10.99.0.0/16', gatewayId: undefined, natGatewayId: undefined,
+            vpcPeeringConnectionId: undefined, transitGatewayId: 'tgw-0a1b2c3d', egressOnlyInternetGatewayId: undefined,
+            instanceId: undefined, networkInterfaceId: undefined, state: 'active', origin: 'CreateRoute',
+        }, {
+            destinationCidrBlock: '10.97.0.0/16', gatewayId: undefined, natGatewayId: undefined,
+            vpcPeeringConnectionId: undefined, transitGatewayId: undefined, egressOnlyInternetGatewayId: undefined,
+            instanceId: 'i-0a1b2c3d', networkInterfaceId: 'eni-0a1b2c3d', state: 'active', origin: 'CreateRoute',
+        }])
+    })
+
+    test('listRouteTables reports an IPv6 destination and the carrier, local and core network targets', async () => {
+        const client: EC2Client = {
+            send: async () => ({RouteTables: [{RouteTableId: 'rtb-0a1b2c3d', VpcId: 'vpc-0a1b2c3d', Routes: [
+                {DestinationIpv6CidrBlock: '::/0', EgressOnlyInternetGatewayId: 'eigw-0a1b2c3d', State: 'active', Origin: 'CreateRoute'},
+                {DestinationCidrBlock: '10.96.0.0/16', CarrierGatewayId: 'cagw-0a1b2c3d', State: 'active', Origin: 'CreateRoute'},
+                {DestinationCidrBlock: '10.95.0.0/16', LocalGatewayId: 'lgw-0a1b2c3d', State: 'active', Origin: 'CreateRoute'},
+                {DestinationCidrBlock: '10.94.0.0/16', CoreNetworkArn: 'arn:aws:networkmanager::123456789012:core-network/core-network-0a1b2c3d', State: 'active', Origin: 'CreateRoute'},
+            ]}]}),
+        } as unknown as EC2Client
+        const [table] = await createEc2Service(client).listRouteTables()
+        expect(table.routes.map((r) => [r.destinationCidrBlock ?? r.destinationIpv6CidrBlock,
+            r.egressOnlyInternetGatewayId ?? r.carrierGatewayId ?? r.localGatewayId ?? r.coreNetworkArn])).toEqual([
+            ['::/0', 'eigw-0a1b2c3d'],
+            ['10.96.0.0/16', 'cagw-0a1b2c3d'],
+            ['10.95.0.0/16', 'lgw-0a1b2c3d'],
+            ['10.94.0.0/16', 'arn:aws:networkmanager::123456789012:core-network/core-network-0a1b2c3d'],
+        ])
+        expect(table.routes[0].destinationCidrBlock).toBeUndefined()
+    })
+
     test('createRoute sends CreateRouteCommand', async () => {
         const sent: unknown[] = []
         const client: EC2Client = {send: async (cmd: unknown) => { sent.push(cmd); return {} }} as unknown as EC2Client
         await createEc2Service(client).createRoute('rtb-0a1b2c3d', {destinationCidrBlock: '0.0.0.0/0', gatewayId: 'igw-0a1b2c3d'})
         expect(sent[0]).toBeInstanceOf(CreateRouteCommand)
+        expect((sent[0] as CreateRouteCommand).input).toMatchObject({
+            RouteTableId: 'rtb-0a1b2c3d', DestinationCidrBlock: '0.0.0.0/0', GatewayId: 'igw-0a1b2c3d',
+        })
+        expect((sent[0] as CreateRouteCommand).input.DestinationIpv6CidrBlock).toBeUndefined()
+    })
+
+    test('createRoute sends an IPv6 destination as DestinationIpv6CidrBlock', async () => {
+        const sent: unknown[] = []
+        const client: EC2Client = {send: async (cmd: unknown) => { sent.push(cmd); return {} }} as unknown as EC2Client
+        await createEc2Service(client).createRoute('rtb-0a1b2c3d', {destinationIpv6CidrBlock: '::/0', gatewayId: 'igw-0a1b2c3d'})
+        expect((sent[0] as CreateRouteCommand).input).toMatchObject({
+            RouteTableId: 'rtb-0a1b2c3d', DestinationIpv6CidrBlock: '::/0', GatewayId: 'igw-0a1b2c3d',
+        })
+        expect((sent[0] as CreateRouteCommand).input.DestinationCidrBlock).toBeUndefined()
+    })
+
+    test.each([
+        ['neither destination', {gatewayId: 'igw-0a1b2c3d'}],
+        ['an empty destination', {destinationCidrBlock: '', gatewayId: 'igw-0a1b2c3d'}],
+        ['both destinations', {destinationCidrBlock: '0.0.0.0/0', destinationIpv6CidrBlock: '::/0', gatewayId: 'igw-0a1b2c3d'}],
+    ])('createRoute rejects %s without calling EC2', async (_case, input) => {
+        const sent: unknown[] = []
+        const client: EC2Client = {send: async (cmd: unknown) => { sent.push(cmd); return {} }} as unknown as EC2Client
+        await expect(createEc2Service(client).createRoute('rtb-0a1b2c3d', input)).rejects.toThrow(
+            'Exactly one of destinationCidrBlock or destinationIpv6CidrBlock is required',
+        )
+        expect(sent).toEqual([])
     })
 
     test('deleteRoute sends DeleteRouteCommand', async () => {
@@ -506,6 +572,14 @@ describe('ec2Service Route Tables', () => {
         const client: EC2Client = {send: async (cmd: unknown) => { sent.push(cmd); return {} }} as unknown as EC2Client
         await createEc2Service(client).deleteRoute('rtb-0a1b2c3d', '0.0.0.0/0')
         expect(sent[0]).toBeInstanceOf(DeleteRouteCommand)
+        expect((sent[0] as DeleteRouteCommand).input).toEqual({RouteTableId: 'rtb-0a1b2c3d', DestinationCidrBlock: '0.0.0.0/0'})
+    })
+
+    test('deleteRoute addresses an IPv6 destination by DestinationIpv6CidrBlock', async () => {
+        const sent: unknown[] = []
+        const client: EC2Client = {send: async (cmd: unknown) => { sent.push(cmd); return {} }} as unknown as EC2Client
+        await createEc2Service(client).deleteRoute('rtb-0a1b2c3d', '::/0')
+        expect((sent[0] as DeleteRouteCommand).input).toEqual({RouteTableId: 'rtb-0a1b2c3d', DestinationIpv6CidrBlock: '::/0'})
     })
 
     test('associateRouteTable sends AssociateRouteTableCommand and returns associationId', async () => {
