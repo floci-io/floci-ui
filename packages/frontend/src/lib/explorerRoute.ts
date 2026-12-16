@@ -7,7 +7,7 @@ export function explorerServiceOf(pathname: string): string | undefined {
 
 /**
  * Where a service opens: its route under Cloud Explorer, or an absolute path for a
- * page outside it (AWS Secrets Manager lives at /secretsmanager).
+ * page outside it.
  */
 export function serviceRouteOf(cloud: CloudProvider, service: Pick<CloudServiceDescriptor, 'route'>): string {
     return service.route.startsWith('/') ? service.route : `/cloud-explorer/${cloud}/${service.route}`

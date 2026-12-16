@@ -66,8 +66,9 @@ export function azureAccountName(): string {
     return process.env.FLOCI_AZURE_ACCOUNT_NAME ?? manifestDefault('azure', 'storage_account') ?? 'devstoreaccount1'
 }
 
-export function azureSubscriptionId(): string {
+export function azureSubscriptionId(fallback?: string): string {
     return process.env.FLOCI_AZURE_SUBSCRIPTION_ID
+        ?? fallback
         ?? manifestDefault('azure', 'subscription_id')
         ?? '00000000-0000-0000-0000-000000000000'
 }

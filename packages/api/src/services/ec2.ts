@@ -186,9 +186,17 @@ export type Ec2NatGateway = {
 
 export type Ec2Route = {
     destinationCidrBlock?: string
+    destinationIpv6CidrBlock?: string
     gatewayId?: string
     natGatewayId?: string
     vpcPeeringConnectionId?: string
+    transitGatewayId?: string
+    egressOnlyInternetGatewayId?: string
+    instanceId?: string
+    networkInterfaceId?: string
+    carrierGatewayId?: string
+    localGatewayId?: string
+    coreNetworkArn?: string
     state?: string
     origin?: string
 }
@@ -223,8 +231,10 @@ export type CreateNatGatewayInput = {
     allocationId?: string
 }
 
+/** A route's destination is one of the two blocks: EC2 takes an IPv6 destination in its own parameter. */
 export type CreateRouteInput = {
-    destinationCidrBlock: string
+    destinationCidrBlock?: string
+    destinationIpv6CidrBlock?: string
     gatewayId?: string
     natGatewayId?: string
     vpcPeeringConnectionId?: string
@@ -417,9 +427,17 @@ function toEc2RouteTable(rt: RouteTable): Ec2RouteTable {
         vpcId: rt.VpcId ?? '',
         routes: (rt.Routes ?? []).map((r) => ({
             destinationCidrBlock: r.DestinationCidrBlock,
+            destinationIpv6CidrBlock: r.DestinationIpv6CidrBlock,
             gatewayId: r.GatewayId,
             natGatewayId: r.NatGatewayId,
             vpcPeeringConnectionId: r.VpcPeeringConnectionId,
+            transitGatewayId: r.TransitGatewayId,
+            egressOnlyInternetGatewayId: r.EgressOnlyInternetGatewayId,
+            instanceId: r.InstanceId,
+            networkInterfaceId: r.NetworkInterfaceId,
+            carrierGatewayId: r.CarrierGatewayId,
+            localGatewayId: r.LocalGatewayId,
+            coreNetworkArn: r.CoreNetworkArn,
             state: r.State,
             origin: r.Origin,
         })),
@@ -997,9 +1015,13 @@ export function createEc2Service(
         },
 
         async createRoute(rtbId: string, input: CreateRouteInput): Promise<void> {
+            if (!input.destinationCidrBlock === !input.destinationIpv6CidrBlock) {
+                throw new Error('Exactly one of destinationCidrBlock or destinationIpv6CidrBlock is required')
+            }
             await client.send(new CreateRouteCommand({
                 RouteTableId: rtbId,
-                DestinationCidrBlock: input.destinationCidrBlock,
+                DestinationCidrBlock: input.destinationCidrBlock || undefined,
+                DestinationIpv6CidrBlock: input.destinationIpv6CidrBlock || undefined,
                 GatewayId: input.gatewayId || undefined,
                 NatGatewayId: input.natGatewayId || undefined,
                 VpcPeeringConnectionId: input.vpcPeeringConnectionId || undefined,
@@ -1007,9 +1029,12 @@ export function createEc2Service(
         },
 
         async deleteRoute(rtbId: string, destinationCidr: string): Promise<void> {
+            // An IPv6 destination (an egress-only gateway's ::/0) is addressed by its own parameter.
             await client.send(new DeleteRouteCommand({
                 RouteTableId: rtbId,
-                DestinationCidrBlock: destinationCidr,
+                ...(destinationCidr.includes(':')
+                    ? {DestinationIpv6CidrBlock: destinationCidr}
+                    : {DestinationCidrBlock: destinationCidr}),
             }))
         },
 

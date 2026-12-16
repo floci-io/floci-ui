@@ -1,3 +1,5 @@
+import {AzureMonitorAdapter} from './adapter-azure/AzureMonitorAdapter'
+import {AzureSearchAdapter} from './adapter-azure/AzureSearchAdapter'
 import {CloudAdapterRegistry} from './registry/CloudAdapterRegistry'
 import {AwsComputeAdapter} from './adapter-aws/AwsComputeAdapter'
 import {AwsNetworkingAdapter} from './adapter-aws/AwsNetworkingAdapter'
@@ -92,6 +94,7 @@ import {AwsCloudFrontAdapter} from './adapter-aws/AwsCloudFrontAdapter'
 import {AwsRoute53Adapter} from './adapter-aws/AwsRoute53Adapter'
 import {AwsSchedulerAdapter} from './adapter-aws/AwsSchedulerAdapter'
 import {AwsAthenaAdapter} from './adapter-aws/AwsAthenaAdapter'
+import {AwsGlueAdapter} from './adapter-aws/AwsGlueAdapter'
 import {AwsEfsAdapter} from './adapter-aws/AwsEfsAdapter'
 import {AwsOrganizationsAdapter} from './adapter-aws/AwsOrganizationsAdapter'
 import {AwsXrayAdapter} from './adapter-aws/AwsXrayAdapter'
@@ -151,6 +154,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new AwsRoute53Adapter(clients.route53),
         new AwsSchedulerAdapter(clients.scheduler),
         new AwsAthenaAdapter(clients.athena),
+        new AwsGlueAdapter(clients.glue),
         new AwsEfsAdapter(clients.efs),
         new AwsOrganizationsAdapter(clients.organizations),
         new AwsXrayAdapter(clients.xray, awsRegion),
@@ -164,6 +168,8 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new AzureContainerAppsAdapter(),
         new AzureRegistryAdapter(),
         new AzureCacheAdapter(),
+        new AzureMonitorAdapter(),
+        new AzureSearchAdapter(),
         new AzureApiManagementAdapter(),
         new AzureEventGridAdapter(),
         new AzureNoSqlAdapter(),
