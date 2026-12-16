@@ -22,6 +22,8 @@ export interface CloudResource {
     instanceClass?: string | null
     /** Actions this resource refuses although its service offers them, each with the reason. */
     unavailableActions?: Record<string, string>
+    /** Why rows that belong under this resource are missing from the list, so a count of it is a lower bound. */
+    incompleteListing?: string
     metadata: Record<string, unknown>
 }
 

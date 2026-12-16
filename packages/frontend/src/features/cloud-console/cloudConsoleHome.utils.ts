@@ -30,19 +30,22 @@ export function resourceDetailFor(
     statusLoading: boolean,
     resourcesLoading: boolean,
     resourcesError: boolean,
+    resourcesIncomplete = false,
 ): string {
     if (statusLoading) return 'Waiting for runtime status'
     if (status?.runtime === 'unavailable') return 'Blocked until runtime is reachable'
     if (status?.runtime === 'coming_soon') return 'Not available in this emulator yet'
     if (resourcesLoading) return 'Loading resources'
     if (resourcesError) return 'Resource load failed'
+    if (resourcesIncomplete) return 'Some resources could not be read'
     return 'Resources across available services'
 }
 
-export function serviceMetaLabel(status: CloudStatus | undefined, loading: boolean, label: string): string {
+export function serviceMetaLabel(status: CloudStatus | undefined, loading: boolean, label: string, incomplete = false): string {
     if (status?.runtime === 'unavailable') return 'runtime unavailable'
     if (status?.runtime === 'coming_soon') return 'coming soon'
     if (loading) return `loading ${label}`
+    if (incomplete) return `${label}, list incomplete`
     return label
 }
 

@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react'
+import {useEffect, useId, useRef, useState} from 'react'
 import {ChevronLeft, ChevronRight, Copy, Download, Eye, File, Folder, Loader2, RefreshCw, Search, Trash2, Upload, X} from 'lucide-react'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {
@@ -65,6 +65,9 @@ export function StorageObjectBrowser({cloud, resource, capabilities = [], runtim
     const [search, setSearch] = useState('')
     const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set())
     const [bulkDeleting, setBulkDeleting] = useState(false)
+    const [bulkDeleteConfirm, setBulkDeleteConfirm] = useState(false)
+    const returnFocusToBulkDelete = useRef(false)
+    const bulkDeleteConfirmTextId = useId()
     const [bulkDeleteError, setBulkDeleteError] = useState<string | null>(null)
     const [previewObject, setPreviewObject] = useState<StorageObject | null>(null)
 
@@ -102,6 +105,7 @@ export function StorageObjectBrowser({cloud, resource, capabilities = [], runtim
         setCopyObject(null)
         setSearch('')
         setSelectedKeys(new Set())
+        setBulkDeleteConfirm(false)
         setBulkDeleteError(null)
         setPreviewObject(null)
         onSelectObject(undefined)
@@ -124,6 +128,20 @@ export function StorageObjectBrowser({cloud, resource, capabilities = [], runtim
         // A finished delete is forgotten once a listing without its key arrives, so a new object of that name can take focus.
         for (const [key, entry] of pendingDeletes.current) if (entry.done && !present.has(key)) pendingDeletes.current.delete(key)
     }, [query.data])
+
+    // The confirm answers for the selection it was opened on. The checkboxes stay live beside it, so any
+    // change to the selection closes it, and Delete can only ever send the set whose count it showed.
+    useEffect(() => {
+        setBulkDeleteConfirm(false)
+    }, [selectedKeys])
+
+    // A confirm hidden because delete became unavailable is closed, so it cannot come back by itself and
+    // take focus when delete returns. Focus it took with it waits on the heading, as after a confirmed delete.
+    useEffect(() => {
+        if (canDelete || !bulkDeleteConfirm) return
+        setBulkDeleteConfirm(false)
+        if (document.activeElement === document.body) headingRef.current?.focus()
+    }, [canDelete, bulkDeleteConfirm])
 
     const uploadMut = useMutation({
         mutationKey: storageObjectWriteKey,
@@ -254,7 +272,13 @@ export function StorageObjectBrowser({cloud, resource, capabilities = [], runtim
     const error = query.error ?? uploadMut.error ?? createFolderMut.error ?? deleteMut.error ?? moveCopyMut.error
 
     return (
-        <section className="object-browser">
+        <section className="object-browser" onKeyDown={(event) => {
+            // Escape closes the bulk confirm from anywhere in the browser, since focus can go back to the table
+            // while it is open. An open preview or copy dialog answers Escape itself.
+            if (event.key !== 'Escape' || !canDelete || !bulkDeleteConfirm || previewObject || copyObject) return
+            returnFocusToBulkDelete.current = true
+            setBulkDeleteConfirm(false)
+        }}>
             {previewObject && resource && objectPreviewKind(previewObject.name) && (
                 <ImagePreviewModal
                     kind={objectPreviewKind(previewObject.name)!}
@@ -549,23 +573,51 @@ export function StorageObjectBrowser({cloud, resource, capabilities = [], runtim
                         {selectedKeys.size} {objectLabel.replace(/s$/, '')}{selectedKeys.size !== 1 ? 's' : ''} selected
                     </span>
                     <span className="bulk-spacer"/>
-                    <button
-                        className="button"
-                        onClick={() => setSelectedKeys(new Set())}
-                        disabled={bulkDeleting}
-                    >
-                        Deselect all
-                    </button>
-                    {deleteCapability && (
-                        <button
-                            className="button danger"
-                            disabled={!canDelete || bulkDeleting}
-                            title={deleteCapability.reason}
-                            onClick={() => void handleBulkDelete()}
-                        >
-                            {bulkDeleting ? <Loader2 size={13}/> : <Trash2 size={13}/>}
-                            Delete {selectedKeys.size}
-                        </button>
+                    {canDelete && bulkDeleteConfirm ? (
+                        <div className="table-confirm-actions">
+                            <span id={bulkDeleteConfirmTextId}>Delete {selectedKeys.size} {objectLabel.replace(/s$/, '')}{selectedKeys.size !== 1 ? 's' : ''}?</span>
+                            <button className="button danger compact" type="button" aria-describedby={bulkDeleteConfirmTextId} onClick={() => {
+                                // The bulk bar goes once the selection is deleted, so focus waits on the heading.
+                                headingRef.current?.focus()
+                                setBulkDeleteConfirm(false)
+                                void handleBulkDelete()
+                            }}>
+                                Delete
+                            </button>
+                            <button className="button compact" type="button" autoFocus aria-describedby={bulkDeleteConfirmTextId} onClick={() => {
+                                returnFocusToBulkDelete.current = true
+                                setBulkDeleteConfirm(false)
+                            }}>
+                                Cancel
+                            </button>
+                        </div>
+                    ) : (
+                        <>
+                            <button
+                                className="button"
+                                onClick={() => setSelectedKeys(new Set())}
+                                disabled={bulkDeleting}
+                            >
+                                Deselect all
+                            </button>
+                            {deleteCapability && (
+                                <button
+                                    ref={(el) => {
+                                        if (el && returnFocusToBulkDelete.current) {
+                                            returnFocusToBulkDelete.current = false
+                                            el.focus()
+                                        }
+                                    }}
+                                    className="button danger"
+                                    disabled={!canDelete || bulkDeleting}
+                                    title={deleteCapability.reason}
+                                    onClick={() => setBulkDeleteConfirm(true)}
+                                >
+                                    {bulkDeleting ? <Loader2 size={13}/> : <Trash2 size={13}/>}
+                                    Delete {selectedKeys.size}
+                                </button>
+                            )}
+                        </>
                     )}
                 </div>
             )}
