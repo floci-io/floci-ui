@@ -59,6 +59,20 @@ describe('useCloudConsoleHomeData', () => {
         return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     }
 
+    it('says the count is incomplete when an adapter reports rows it could not read', async () => {
+        vi.mocked(listCloudResources).mockResolvedValue([
+            lambda('fn-a', 'us-east-1'),
+            {...lambda('fn-b', 'us-east-1'), incompleteListing: 'Some rows could not be read.'},
+        ])
+
+        const {result} = renderHook(() => useCloudConsoleHomeData('aws'), {wrapper})
+
+        await waitFor(() => expect(result.current.serviceCards[0]?.count).toBe(2))
+        expect(result.current.serviceCards[0]?.meta).toBe('resources, list incomplete')
+        expect(result.current.resourceCount).toBe(2)
+        expect(result.current.resourceDetail).toBe('Some resources could not be read')
+    })
+
     it('does not show the previous region counts after a region switch', async () => {
         vi.mocked(listCloudResources).mockResolvedValue([
             lambda('fn-a', 'us-east-1'),

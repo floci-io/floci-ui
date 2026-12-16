@@ -37,6 +37,8 @@ export const apiEndpointKeys = {
       power: "clouds.services.resources.power",
       recover: "clouds.services.resources.recover",
       purgeDeleted: "clouds.services.resources.purgeDeleted",
+      secretValue: "clouds.services.resources.secretValue",
+      setSecretValue: "clouds.services.resources.setSecretValue",
       recoverKms: "clouds.services.resources.recoverKms",
       purgeDeletedKms: "clouds.services.resources.purgeDeletedKms",
       recoverCertificate: "clouds.services.resources.recoverCertificate",
@@ -174,18 +176,6 @@ export const apiEndpointKeys = {
         describe: "aws.eks.fargate-profiles.describe",
         create: "aws.eks.fargate-profiles.create",
         delete: "aws.eks.fargate-profiles.delete",
-      },
-    },
-    secretsmanager: {
-      secrets: {
-        list: "aws.secretsmanager.secrets.list",
-        create: "aws.secretsmanager.secrets.create",
-        describe: "aws.secretsmanager.secrets.describe",
-        delete: "aws.secretsmanager.secrets.delete",
-        value: {
-          get: "aws.secretsmanager.secrets.value.get",
-          put: "aws.secretsmanager.secrets.value.put",
-        },
       },
     },
     ec2: {
@@ -447,6 +437,22 @@ export const endpointRegistry: EndpointRegistry = new Map([
     {
       path: "/clouds/:cloud/services/secrets/resources/:id/purge-deleted",
       method: "POST",
+      telemetry: { service: "secrets" },
+    },
+  ],
+  [
+    apiEndpointKeys.clouds.resources.secretValue,
+    {
+      path: "/clouds/:cloud/services/secrets/resources/:id/value",
+      method: "GET",
+      telemetry: { service: "secrets" },
+    },
+  ],
+  [
+    apiEndpointKeys.clouds.resources.setSecretValue,
+    {
+      path: "/clouds/:cloud/services/secrets/resources/:id/value",
+      method: "PUT",
       telemetry: { service: "secrets" },
     },
   ],
@@ -1089,55 +1095,6 @@ export const endpointRegistry: EndpointRegistry = new Map([
   ],
 
   // AWS Secrets Manager
-  [
-    apiEndpointKeys.aws.secretsmanager.secrets.list,
-    {
-      path: "/secretsmanager/secrets",
-      method: "GET",
-      telemetry: { provider: "aws", service: "secretsmanager" },
-    },
-  ],
-  [
-    apiEndpointKeys.aws.secretsmanager.secrets.create,
-    {
-      path: "/secretsmanager/secrets",
-      method: "POST",
-      telemetry: { provider: "aws", service: "secretsmanager" },
-    },
-  ],
-  [
-    apiEndpointKeys.aws.secretsmanager.secrets.describe,
-    {
-      path: "/secretsmanager/secret",
-      method: "GET",
-      telemetry: { provider: "aws", service: "secretsmanager" },
-    },
-  ],
-  [
-    apiEndpointKeys.aws.secretsmanager.secrets.delete,
-    {
-      path: "/secretsmanager/secret",
-      method: "DELETE",
-      telemetry: { provider: "aws", service: "secretsmanager" },
-    },
-  ],
-  [
-    apiEndpointKeys.aws.secretsmanager.secrets.value.get,
-    {
-      path: "/secretsmanager/secret/value",
-      method: "GET",
-      telemetry: { provider: "aws", service: "secretsmanager" },
-    },
-  ],
-  [
-    apiEndpointKeys.aws.secretsmanager.secrets.value.put,
-    {
-      path: "/secretsmanager/secret/value",
-      method: "PUT",
-      telemetry: { provider: "aws", service: "secretsmanager" },
-    },
-  ],
-
   // AWS EC2
   [apiEndpointKeys.aws.ec2.instances.list,     { path: "/ec2/instances", method: "GET", telemetry: { provider: "aws", service: "ec2" } }],
   [apiEndpointKeys.aws.ec2.instances.describe, { path: "/ec2/instances/:instanceId", method: "GET", telemetry: { provider: "aws", service: "ec2" } }],

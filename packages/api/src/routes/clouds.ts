@@ -1110,6 +1110,31 @@ export function createCloudRoutes(
         return withRuntime(c, async () => c.json(await svc(c).recoverSecret(cloud, c.req.param('id'))))
     })
 
+    // A secret's value is plaintext: served no-store, and a refusal of the
+    // runtime is told without its raw text.
+    app.get('/:cloud/services/secrets/resources/:id/value', async (c) => {
+        const cloud = c.req.param('cloud') as CloudProvider
+        if (!isCloudProvider(cloud)) throw new NotFoundError('Unknown cloud')
+        return withSensitiveRuntime(
+            c,
+            async () => c.json(await svc(c).revealSecretValue(cloud, c.req.param('id'))),
+            'Secrets',
+            ValidationError,
+        )
+    })
+
+    app.put('/:cloud/services/secrets/resources/:id/value', async (c) => {
+        const cloud = c.req.param('cloud') as CloudProvider
+        if (!isCloudProvider(cloud)) throw new NotFoundError('Unknown cloud')
+        return withSensitiveRuntime(c, async () => {
+            const body = await jsonBody<{value?: unknown}>(c)
+            if (typeof body.value !== 'string' || body.value.length === 0) {
+                throw new ValidationError('value must be a non-empty string')
+            }
+            return c.json(await svc(c).setSecretValue(cloud, c.req.param('id'), body.value))
+        }, 'Secrets', ValidationError)
+    })
+
     app.post('/:cloud/services/secrets/resources/:id/purge-deleted', async (c) => {
         const cloud = c.req.param('cloud') as CloudProvider
         if (!isCloudProvider(cloud)) throw new NotFoundError('Unknown cloud')

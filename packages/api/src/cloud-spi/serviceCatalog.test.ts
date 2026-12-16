@@ -152,20 +152,18 @@ describe('SERVICE_CATALOG', () => {
         expect(routeFor(catalogEntry('storage')!, 'gcp')).toBe('storage')
     })
 
-    test('a per-cloud override routes one provider to its bespoke page', () => {
-        // AWS Secrets Manager keeps its dedicated page until value reveal exists
-        // as a row action; GCP goes through the generic explorer today.
-        const secrets = catalogEntry('secrets')!
-        expect(routeFor(secrets, 'aws')).toBe('/secretsmanager')
-        expect(routeFor(secrets, 'gcp')).toBe('secrets')
-    })
-
-    test('resolves per-cloud routes so one category can span a legacy page and the explorer', () => {
-        const secrets = catalogEntry('secrets')!
-        expect(routeFor(secrets, 'aws')).toBe('/secretsmanager')
-        expect(routeFor(secrets, 'azure')).toBe('secrets')
+    test('a per-cloud override routes one provider to its own page and leaves the others in the explorer', () => {
+        const entry = {...catalogEntry('storage')!, routeByCloud: {aws: '/bespoke'}}
+        expect(routeFor(entry, 'aws')).toBe('/bespoke')
+        expect(routeFor(entry, 'azure')).toBe('storage')
         // A category with no per-cloud override is unaffected by the cloud argument.
         expect(routeFor(catalogEntry('storage')!, 'azure')).toBe('storage')
+    })
+
+    test('AWS secrets open in Cloud Explorer like every other cloud', () => {
+        const secrets = catalogEntry('secrets')!
+        expect(routeFor(secrets, 'aws')).toBe('secrets')
+        expect(routeFor(secrets, 'gcp')).toBe('secrets')
     })
 
     test('resolves per-cloud display names', () => {

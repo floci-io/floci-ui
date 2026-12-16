@@ -157,6 +157,7 @@ describe('StorageObjectBrowser storage cache', () => {
             start: async (user) => {
                 await user.click(screen.getByLabelText('Select a.txt'))
                 await user.click(screen.getByRole('button', {name: 'Delete 1'}))
+                await user.click(screen.getByRole('button', {name: 'Delete'}))
             },
         },
         {
@@ -417,6 +418,164 @@ describe('StorageObjectBrowser storage cache', () => {
         await act(async () => gate.resolve())
     })
 
+    test('the bulk delete asks first, naming the count, and sends nothing until confirmed', async () => {
+        const user = userEvent.setup()
+        liveListing('a.txt', 'b.txt', 'c.txt')
+        renderBrowser()
+        await user.click(await screen.findByLabelText('Select a.txt'))
+        await user.click(screen.getByLabelText('Select b.txt'))
+
+        await user.click(screen.getByRole('button', {name: 'Delete 2'}))
+        expect(screen.getByText('Delete 2 objects?')).toBeInTheDocument()
+        expect(screen.getByRole('button', {name: 'Cancel'})).toHaveFocus()
+        expect(deleteStorageObject).not.toHaveBeenCalled()
+
+        await user.click(screen.getByRole('button', {name: 'Delete'}))
+
+        await waitFor(() => expect(deleteStorageObject).toHaveBeenCalledTimes(2))
+        expect(vi.mocked(deleteStorageObject).mock.calls.map((call) => call[3])).toEqual(['a.txt', 'b.txt'])
+        await waitFor(() => expect(screen.queryByText('a.txt')).not.toBeInTheDocument())
+        expect(screen.queryByText('Delete 2 objects?')).not.toBeInTheDocument()
+        expect(screen.getByText('c.txt')).toBeInTheDocument()
+        expect(screen.getByRole('heading', {name: 'logs'})).toHaveFocus()
+    })
+
+    test('the bulk delete confirm for one object is singular', async () => {
+        const user = userEvent.setup()
+        renderBrowser()
+        await user.click(await screen.findByLabelText('Select a.txt'))
+
+        await user.click(screen.getByRole('button', {name: 'Delete 1'}))
+
+        expect(screen.getByText('Delete 1 object?')).toBeInTheDocument()
+    })
+
+    for (const dismiss of [
+        {name: 'Cancel', run: (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', {name: 'Cancel'}))},
+        {name: 'Escape', run: (user: ReturnType<typeof userEvent.setup>) => user.keyboard('{Escape}')},
+    ]) {
+        test(`${dismiss.name} on the bulk delete confirm sends nothing and returns focus to the bulk delete button`, async () => {
+            const user = userEvent.setup()
+            renderBrowser()
+            await user.click(await screen.findByLabelText('Select a.txt'))
+            await user.click(screen.getByLabelText('Select b.txt'))
+            await user.click(screen.getByRole('button', {name: 'Delete 2'}))
+
+            await dismiss.run(user)
+
+            expect(deleteStorageObject).not.toHaveBeenCalled()
+            expect(screen.queryByText('Delete 2 objects?')).not.toBeInTheDocument()
+            expect(screen.getByText('2 objects selected')).toBeInTheDocument()
+            expect(screen.getByRole('button', {name: 'Delete 2'})).toHaveFocus()
+        })
+    }
+
+    test('a bulk delete confirm left open goes with the selection', async () => {
+        const user = userEvent.setup()
+        renderBrowser()
+        await user.click(await screen.findByLabelText('Select a.txt'))
+        await user.click(screen.getByRole('button', {name: 'Delete 1'}))
+
+        await user.click(screen.getByLabelText('Select a.txt'))
+        await user.click(screen.getByLabelText('Select a.txt'))
+
+        expect(screen.queryByText('Delete 1 object?')).not.toBeInTheDocument()
+        expect(screen.getByRole('button', {name: 'Delete 1'})).toBeInTheDocument()
+        expect(deleteStorageObject).not.toHaveBeenCalled()
+    })
+
+    test('changing the selection under an open bulk delete confirm closes it, even when the count stays the same', async () => {
+        const user = userEvent.setup()
+        liveListing('a.txt', 'b.txt', 'c.txt')
+        renderBrowser()
+        await user.click(await screen.findByLabelText('Select a.txt'))
+        await user.click(screen.getByLabelText('Select b.txt'))
+        await user.click(screen.getByRole('button', {name: 'Delete 2'}))
+
+        await user.click(screen.getByLabelText('Select c.txt'))
+        expect(screen.queryByText(/^Delete \d+ objects\?$/)).not.toBeInTheDocument()
+        expect(screen.getByLabelText('Select c.txt')).toHaveFocus()
+        await user.click(screen.getByLabelText('Select a.txt'))
+
+        expect(screen.queryByText('Delete 2 objects?')).not.toBeInTheDocument()
+        expect(deleteStorageObject).not.toHaveBeenCalled()
+
+        await user.click(screen.getByRole('button', {name: 'Delete 2'}))
+        await user.click(screen.getByRole('button', {name: 'Delete'}))
+
+        await waitFor(() => expect(deleteStorageObject).toHaveBeenCalledTimes(2))
+        expect(vi.mocked(deleteStorageObject).mock.calls.map((call) => call[3])).toEqual(['b.txt', 'c.txt'])
+    })
+
+    test('a bulk delete confirm does not come back when delete becomes available again', async () => {
+        const user = userEvent.setup()
+        const qc = new QueryClient({defaultOptions: {queries: {retry: false}}})
+        const onSelectObject = vi.fn()
+        const view = (runtimeReachable: boolean) => (
+            <QueryClientProvider client={qc}>
+                <StorageObjectBrowser cloud="aws" resource={bucket} capabilities={ACTIONS} runtimeReachable={runtimeReachable} onSelectObject={onSelectObject}/>
+            </QueryClientProvider>
+        )
+        const {rerender} = render(view(true))
+        await user.click(await screen.findByLabelText('Select a.txt'))
+        await user.click(screen.getByRole('button', {name: 'Delete 1'}))
+        expect(screen.getByRole('button', {name: 'Cancel'})).toHaveFocus()
+
+        rerender(view(false))
+        expect(screen.queryByText('Delete 1 object?')).not.toBeInTheDocument()
+        expect(screen.getByRole('button', {name: 'Delete 1'})).toBeDisabled()
+        expect(screen.getByRole('heading', {name: 'logs'})).toHaveFocus()
+
+        rerender(view(true))
+        expect(screen.queryByText('Delete 1 object?')).not.toBeInTheDocument()
+        expect(screen.getByRole('button', {name: 'Delete 1'})).toBeEnabled()
+        expect(screen.getByText('1 object selected')).toBeInTheDocument()
+        expect(deleteStorageObject).not.toHaveBeenCalled()
+    })
+
+    test('Escape closes the bulk delete confirm after focus has gone back to the table', async () => {
+        const user = userEvent.setup()
+        renderBrowser()
+        await user.click(await screen.findByLabelText('Select a.txt'))
+        await user.click(screen.getByLabelText('Select b.txt'))
+        await user.click(screen.getByRole('button', {name: 'Delete 2'}))
+
+        await user.tab({shift: true})
+        await user.tab({shift: true})
+        expect(screen.getByTitle('Delete b.txt')).toHaveFocus()
+        await user.keyboard('{Escape}')
+
+        expect(deleteStorageObject).not.toHaveBeenCalled()
+        expect(screen.queryByText('Delete 2 objects?')).not.toBeInTheDocument()
+        expect(screen.getByText('2 objects selected')).toBeInTheDocument()
+        expect(screen.getByRole('button', {name: 'Delete 2'})).toHaveFocus()
+    })
+
+    test('Escape in a dialog opened over the bulk delete confirm closes the dialog, not the confirm', async () => {
+        const user = userEvent.setup()
+        renderBrowser()
+        await user.click(await screen.findByLabelText('Select a.txt'))
+        await user.click(screen.getByRole('button', {name: 'Delete 1'}))
+        await user.click(screen.getByTitle('Move / Copy a.txt'))
+        const dialog = await screen.findByRole('dialog')
+
+        await user.keyboard('{Escape}')
+
+        await waitFor(() => expect(dialog).not.toBeInTheDocument())
+        expect(screen.getByText('Delete 1 object?')).toBeInTheDocument()
+    })
+
+    test('the bulk delete confirm buttons are described by the count they act on', async () => {
+        const user = userEvent.setup()
+        renderBrowser()
+        await user.click(await screen.findByLabelText('Select a.txt'))
+        await user.click(screen.getByLabelText('Select b.txt'))
+        await user.click(screen.getByRole('button', {name: 'Delete 2'}))
+
+        expect(screen.getByRole('button', {name: 'Cancel'})).toHaveAccessibleDescription('Delete 2 objects?')
+        expect(screen.getByRole('button', {name: 'Delete'})).toHaveAccessibleDescription('Delete 2 objects?')
+    })
+
     test('a partly failed bulk delete refreshes, keeps only the keys that failed, and says so', async () => {
         const user = userEvent.setup()
         vi.mocked(deleteStorageObject).mockImplementation(async (_account, _cloud, _bucket, key) => {
@@ -427,6 +586,7 @@ describe('StorageObjectBrowser storage cache', () => {
         await user.click(screen.getByLabelText('Select b.txt'))
 
         await user.click(screen.getByRole('button', {name: 'Delete 2'}))
+        await user.click(screen.getByRole('button', {name: 'Delete'}))
 
         expect(await screen.findByText('Could not delete 1 of 2 selected. Access Denied')).toBeInTheDocument()
         expect(screen.getByText('1 object selected')).toBeInTheDocument()
@@ -480,6 +640,7 @@ describe('StorageObjectBrowser storage cache', () => {
             startInA: async (user) => {
                 await user.click(screen.getByLabelText('Select a.txt'))
                 await user.click(screen.getByRole('button', {name: 'Delete 1'}))
+                await user.click(screen.getByRole('button', {name: 'Delete'}))
             },
             // Account B has its own a.txt; A's completed delete must not unselect it.
             openInB: async (user) => {

@@ -7,7 +7,6 @@ import {isCloudProvider} from '@/lib/cloudProvider'
 import {lazyPanel} from '@/lib/lazyPanel'
 import {useDefaultCloud} from '@/lib/useDefaultCloud'
 
-const SecretsManagerPage = lazyPanel(() => import('@/features/secretsmanager/SecretsManagerPage').then((m) => m.SecretsManagerPage))
 const DatabaseDataPage = lazyPanel(() => import('@/pages/DatabaseDataPage').then((m) => m.DatabaseDataPage))
 const SettingsPage = lazyPanel(() => import('@/pages/SettingsPage').then((m) => m.SettingsPage))
 const ActivityPage = lazyPanel(() => import('@/pages/ActivityPage').then((m) => m.ActivityPage))
@@ -37,7 +36,8 @@ export default function App() {
                     <Route path="/cloud-explorer" element={<DefaultCloudRedirect to="cloud-explorer"/>}/>
                     <Route path="/cloud-explorer/:cloud/:service" element={<ScopedCloudRoute><CloudExplorerPage/></ScopedCloudRoute>}/>
                     <Route path="/cloud-explorer/:cloud/:service/:resourceId/data" element={<ScopedCloudRoute><DatabaseDataPage/></ScopedCloudRoute>}/>
-                    <Route path="/secretsmanager" element={<ScopedCloudRoute cloud="aws"><SecretsManagerPage/></ScopedCloudRoute>}/>
+                    {/* AWS secrets moved into Cloud Explorer; old bookmarks land there. */}
+                    <Route path="/secretsmanager" element={<Navigate to="/cloud-explorer/aws/secrets" replace/>}/>
                     <Route path="/console/:cloud/settings" element={<LegacySettingsRedirect/>}/>
                     <Route path="/settings" element={<SettingsPage/>}/>
                     <Route path="/activity" element={<ActivityPage/>}/>

@@ -2,7 +2,9 @@ import {
     CreateSecretCommand,
     DeleteSecretCommand,
     DescribeSecretCommand,
+    GetSecretValueCommand,
     ListSecretsCommand,
+    PutSecretValueCommand,
     type SecretsManagerClient,
 } from '@aws-sdk/client-secrets-manager'
 import {secretsManager as defaultSecretsManager} from '../aws'
@@ -12,21 +14,19 @@ import type {
     CloudResource,
     CloudServiceAdapter,
     CreateResourceInput,
+    SecretValue,
+    SecretValueVersion,
     ResourceQuery,
     ServiceSchema,
 } from '../cloud-spi/types'
 
 /**
- * Secrets Manager as a Cloud Explorer service, so the console can count secrets
- * instead of falling back to a dash.
+ * Secrets Manager as a Cloud Explorer service.
  *
- * Deliberately metadata-only: this file imports ListSecrets and DescribeSecret
- * and NOT GetSecretValue, so no code path here can return a secret value. That
- * is a structural guarantee rather than a convention — adding value disclosure
- * would require adding an import.
- *
- * Create accepts an optional write-only value. It is sent to the runtime once,
- * but is never read back or placed on a resource.
+ * List, get and create never carry a value: a resource holds metadata only, so
+ * a value cannot reach a table, the inspector's JSON or a cached list. The value
+ * is read by revealValue alone, which the console calls only when the user asks
+ * to see it, and which the MCP server does not offer to agents.
  */
 export class AwsSecretsAdapter implements CloudServiceAdapter {
     readonly cloud = 'aws' as const
@@ -81,6 +81,25 @@ export class AwsSecretsAdapter implements CloudServiceAdapter {
         return toResource({Name: res.Name ?? name, ARN: res.ARN})
     }
 
+    async revealValue(id: string): Promise<SecretValue> {
+        const res = await this.client.send(new GetSecretValueCommand({SecretId: id}))
+        return {
+            versionId: res.VersionId ?? null,
+            ...(res.SecretString !== undefined ? {secretString: res.SecretString} : {}),
+            // SecretBinary is bytes; base64 lets a binary secret survive JSON.
+            ...(res.SecretString === undefined && res.SecretBinary
+                ? {secretBinaryBase64: Buffer.from(res.SecretBinary).toString('base64')}
+                : {}),
+            createdAt: res.CreatedDate?.toISOString() ?? null,
+        }
+    }
+
+    async setValue(id: string, value: string): Promise<SecretValueVersion> {
+        if (value.length === 0) throw new ValidationError('value must not be empty')
+        const res = await this.client.send(new PutSecretValueCommand({SecretId: id, SecretString: value}))
+        return {versionId: res.VersionId ?? null}
+    }
+
     async delete(id: string): Promise<void> {
         // A generic delete action cannot ask for a recovery window. Immediate
         // deletion avoids leaving a resource visibly present after deletion.
@@ -99,6 +118,7 @@ interface SecretMetadata {
     KmsKeyId?: string
     LastAccessedDate?: Date
     Tags?: {Key?: string; Value?: string}[]
+    VersionIdsToStages?: Record<string, string[]>
 }
 
 function toResource(secret: SecretMetadata): CloudResource {
@@ -122,8 +142,15 @@ function toResource(secret: SecretMetadata): CloudResource {
             lastChangedDate: secret.LastChangedDate?.toISOString() ?? null,
             lastAccessedDate: secret.LastAccessedDate?.toISOString() ?? null,
             tags: (secret.Tags ?? []).map((tag) => ({key: tag.Key, value: tag.Value})),
+            ...(secret.VersionIdsToStages ? {versions: versionsOf(secret.VersionIdsToStages)} : {}),
+            // delete() forces deletion, so the confirmation says there is no recovery window.
+            deleteWarning: 'It is deleted immediately, with no recovery window.',
         },
     }
+}
+
+function versionsOf(stages: Record<string, string[]>): {versionId: string; stages: string[]}[] {
+    return Object.entries(stages).map(([versionId, labels]) => ({versionId, stages: labels}))
 }
 
 function stringValue(value: unknown): string {
@@ -138,7 +165,11 @@ function optionalSecretValue(value: unknown): string | undefined {
 function filterBySearch(resources: CloudResource[], search?: string): CloudResource[] {
     const normalized = search?.trim().toLowerCase()
     if (!normalized) return resources
-    return resources.filter((resource) => resource.name.toLowerCase().includes(normalized))
+    return resources.filter((resource) => {
+        const description = resource.metadata?.description
+        return resource.name.toLowerCase().includes(normalized)
+            || (typeof description === 'string' && description.toLowerCase().includes(normalized))
+    })
 }
 
 function isNotFound(error: unknown): boolean {

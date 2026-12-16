@@ -137,6 +137,7 @@ const NOT_FOUND_NAMES = new Set([
     'NoSuchHostedZone',
     'NoSuchHealthCheck',
     'NoSuchResourceException',
+    'EntityNotFoundException',
     'FileSystemNotFound',
     'OrganizationalUnitNotFoundException',
     'AccountNotFoundException',

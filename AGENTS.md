@@ -60,7 +60,7 @@ Browser (React/Vite :4500)
 
 The repo is mid-migration from an older **AWS-only per-service** style to a newer
 **schema-driven, multi-cloud generic explorer**. The generic pattern is the one to use
-for all new work; the legacy routes survive only for deep EC2 panels and Secrets Manager.
+for all new work; the legacy routes survive only for deep EC2 and EKS panels.
 
 ### The multi-cloud SPI (the part you will use most)
 
@@ -97,7 +97,7 @@ from the schema — most services need **no bespoke UI**.
 
 ### Legacy (do not extend without reason)
 
-`packages/api/src/routes/{ec2,rds,eks,secretsmanager}.ts` and the matching
+`packages/api/src/routes/{ec2,rds,eks}.ts` and the matching
 `features/ec2/*` frontend code. New services go through the generic SPI, not here.
 
 ---
@@ -220,7 +220,7 @@ critical infra.
 - Adding custom backend endpoints instead of using real cloud contracts / the generic SPI
 - Calling cloud endpoints directly from the frontend instead of through `/api/*`
 - Adding fake/sample data instead of real empty states
-- Extending the legacy `ec2/rds/eks/secretsmanager` routes for new work
+- Extending the legacy `ec2/rds/eks` routes for new work
 - Forgetting to register the adapter in `cloudProxy.ts` — that registration *is* what makes
   the service appear; do not hardcode availability in the frontend
 - Advertising a schema capability the adapter cannot perform (`cloudProxy.test.ts` catches it)

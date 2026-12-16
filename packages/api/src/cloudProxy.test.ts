@@ -33,6 +33,8 @@ const METHOD_FOR_ACTION: Record<ResourceActionName, keyof CloudServiceAdapter> =
     cancelDeletion: 'cancelDeletion',
     recover: 'recover',
     purgeDeleted: 'purgeDeleted',
+    revealValue: 'revealValue',
+    setValue: 'setValue',
     invoke: 'invoke',
     start: 'start',
     stop: 'stop',
