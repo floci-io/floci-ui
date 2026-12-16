@@ -378,6 +378,7 @@ const gcpIdentityResourceActions: CapabilitySchema<ResourceActionName>[] = [
     {name: 'create', label: 'Create', enabled: true, status: 'available', runtimeRequired: true},
     {name: 'delete', label: 'Delete', enabled: true, status: 'available', runtimeRequired: true},
     {name: 'inspect', label: 'Inspect', enabled: true, status: 'available', runtimeRequired: true},
+    {name: 'update', label: 'Enable or disable service account', enabled: true, status: 'available', runtimeRequired: true, excludedTypes: ['role']},
 ]
 
 export function gcpIdentitySchema(): ServiceSchema {
@@ -463,7 +464,8 @@ export function gcpIdentitySchema(): ServiceSchema {
                 options: GCP_ROLE_STAGES.map((value) => ({label: value, value})),
             },
         ],
-        actions: ['list', 'create', 'delete', 'inspect'],
+        updateFields: [{name: 'disabled', label: 'State', type: 'select', required: true, valuePath: 'metadata.disabled', description: 'Enable or disable a service account.', options: [{value: 'false', label: 'Enabled'}, {value: 'true', label: 'Disabled'}]}],
+        actions: ['list', 'create', 'delete', 'inspect', 'update'],
         capabilities: {resourceActions: gcpIdentityResourceActions},
         filters: gcpIdentityFilters,
         columns: gcpIdentityColumns,

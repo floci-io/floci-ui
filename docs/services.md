@@ -6,7 +6,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 
 | Group | Service | AWS | Azure | GCP | OCI |
 |---|---|:-:|:-:|:-:|:-:|
-| Compute | Compute | ✅ | ✅ | ✅ | – |
+| Compute | Compute | ✅ | ✅ | ✅ | ✅ |
 | Compute | k8s Engine (AWS: EKS, Azure: AKS, GCP: GKE, OCI: OKE) | 👁 | 👁 | ✅ | ✅ |
 | Compute | Serverless (OCI: Functions) | ✅ | ✅ | ✅ | ✅ |
 | Compute | Containers (AWS: ECS, Azure: Container Apps, GCP: Cloud Run) | ✅ | ✅ | ✅ | – |
@@ -69,6 +69,10 @@ Azure Queue Storage messages: send (Put Message), receive (Get Messages), delete
 GCP Pub/Sub messages: publish, pull and acknowledge are verified with adapter tests and against Floci-GCP. A topic holds no messages of its own, so a receive pulls from the topic's existing subscriptions and refuses when it has none; an acknowledge goes to the subscription the message came from.
 
 OCI VCNs and subnets: list, create, inspect and delete were verified against Floci-OCI nightly, with a subnet outside its VCN CIDR returning the runtime validation error. VCN inspection includes subnets, internet/NAT/service gateways, route tables, security lists and NSGs. A subnet was created through the generic parent selector in the browser.
+
+OCI Compute instances: list, launch, inspect, terminate and start/stop/restart were verified against Floci-OCI nightly-12072026 with COMPUTE_MOCK=false and real Ubuntu 24.04 Docker instances, plus adapter tests and browser checks. The private IP matched Docker, guest process execution passed, and termination removed the container. Inspection includes shape, image, VNICs and private IP. Floci-OCI 0.8.0 does not expose Compute; the service reports that runtime gap with an upgrade reason.
+
+GCP IAM service accounts can be disabled and enabled from their inspector. The generic update API calls the provider disable or enable action, then reads the account back. List and inspector refresh were verified against Floci-GCP 0.14.0, and the control was verified disabled while that runtime was stopped. Custom roles do not offer this action.
 
 GCP Cloud Monitoring lists metric descriptors beside alert policies, notification channels and uptime checks, and retains time-series inspection. The configuration kinds support create, inspect and delete on Floci-GCP 0.14.0 or newer. Older runtimes list metric descriptors only and keep metric operations; selecting an unsupported kind explains the upgrade requirement. Notification channel credentials, including PagerDuty service keys, and uptime authentication credentials are omitted from resource metadata; non-secret channel labels remain visible.
 

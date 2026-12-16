@@ -1,3 +1,4 @@
+import {GcpServiceAccountStateSection} from './GcpServiceAccountStateSection'
 import { useLayoutEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Check, ChevronDown, ChevronUp, Copy, Zap } from 'lucide-react'
@@ -27,6 +28,7 @@ interface ResourceInspectorProps {
   serviceName?: string;
   /** Whether the service's schema declares that its tags can be edited. */
   canEditTags?: boolean;
+  canUpdateResource?: boolean;
   /**
    * Why the inspector shows less than the whole resource: the reason a schema
    * gives when its inspect capability is partial.
@@ -43,6 +45,7 @@ export function ResourceInspector({
   runtimeReachable,
   serviceName,
   canEditTags,
+  canUpdateResource,
   inspectNotice,
 }: ResourceInspectorProps) {
   const [activeTab, setActiveTab] = useState<InspectorTab>('plain');
@@ -483,6 +486,9 @@ export function ResourceInspector({
           <LogsQueryPanel cloud={cloud} logGroupName={resource.id} runtimeReachable={runtimeReachable ?? false} />
           <LogsExplorerPanel cloud={cloud} resource={resource} runtimeReachable={runtimeReachable ?? false} />
         </>
+      )}
+      {canUpdateResource && resource.cloud === 'gcp' && resource.type === 'serviceAccount' && (
+        <GcpServiceAccountStateSection key={resource.id} resource={resource} runtimeReachable={runtimeReachable ?? false} />
       )}
       {isGcpLog && <GcpLogsPanel key={resource.id} logName={resource.id} runtimeReachable={runtimeReachable ?? false} />}
     </aside>
