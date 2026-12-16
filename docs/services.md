@@ -68,6 +68,8 @@ Azure Queue Storage messages: send (Put Message), receive (Get Messages), delete
 
 GCP Pub/Sub messages: publish, pull and acknowledge are verified with adapter tests and against Floci-GCP. A topic holds no messages of its own, so a receive pulls from the topic's existing subscriptions and refuses when it has none; an acknowledge goes to the subscription the message came from.
 
+GCP IAM service accounts can be disabled and enabled from their inspector. The generic update API calls the provider disable or enable action, then reads the account back. List and inspector refresh were verified against Floci-GCP 0.14.0, and the control was verified disabled while that runtime was stopped. Custom roles do not offer this action.
+
 GCP Cloud Monitoring lists metric descriptors beside alert policies, notification channels and uptime checks, and retains time-series inspection. The configuration kinds support create, inspect and delete on Floci-GCP 0.14.0 or newer. Older runtimes list metric descriptors only and keep metric operations; selecting an unsupported kind explains the upgrade requirement. Notification channel credentials, including PagerDuty service keys, and uptime authentication credentials are omitted from resource metadata; non-secret channel labels remain visible.
 
 Azure Service Bus: ARM namespaces, queues, topics and subscriptions support create, list, inspect and delete. Namespace and topic inspection lists their children, with lock duration, delivery count and TTL on entity inspection. Legacy namespaces stay visible and keep their original API for inspect and delete; they are not ARM resources and cannot manage children through ARM. AMQP messaging is not offered.
