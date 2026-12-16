@@ -91,5 +91,5 @@ function credentialLabel(key: string): boolean {
     return /username|password|secret|token|api[_-]?key|service[_-]?key|authorization/i.test(key)
 }
 function credentialHeader(key: string): boolean {
-    return /^(authorization|proxy-authorization|cookie|set-cookie|x-api-key|api-key)$/i.test(key)
+    return /^(proxy-)?authorization$|^(set-)?cookie$|api[_-]?key|token|secret|password|credential/i.test(key)
 }

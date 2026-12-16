@@ -80,7 +80,7 @@ test('accepts the configured project number and canonical ID but rejects a diffe
 
 test('preserves non-secret channel labels and redacts uptime credentials on all reads', async () => {
     const channel = {name: 'projects/project/notificationChannels/email', labels: {email_address: 'test@example.test', auth_token: 'channel-secret', password: 'channel-secret'}, sensitiveLabels: {password: 'channel-secret'}}
-    const uptime = {name: 'projects/project/uptimeCheckConfigs/site', httpCheck: {path: '/status', authInfo: {username: 'user', password: 'uptime-secret'}, headers: {aUtHoRiZaTiOn: 'uptime-secret', Cookie: 'uptime-secret', 'X-Trace': 'trace-id'}}}
+    const uptime = {name: 'projects/project/uptimeCheckConfigs/site', httpCheck: {path: '/status', authInfo: {username: 'user', password: 'uptime-secret'}, headers: {aUtHoRiZaTiOn: 'uptime-secret', Cookie: 'uptime-secret', 'X-Goog-Api-Key': 'uptime-secret', 'X-Auth-Token': 'uptime-secret', 'X-Trace': 'trace-id'}}}
     const {adapter} = setup(path => Response.json(path.includes('/notificationChannels') ? channel : path.includes('uptimeCheckConfigs?') ? {uptimeCheckConfigs: [uptime]} : uptime))
     expect((await adapter.get(channel.name))?.metadata.labels).toEqual({email_address: 'test@example.test'})
     const inspected = await adapter.get(uptime.name)
