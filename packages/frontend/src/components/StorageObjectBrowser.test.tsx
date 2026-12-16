@@ -746,3 +746,60 @@ describe('StorageObjectBrowser move/copy destination buckets', () => {
         expect(qc.getQueryState(explorerKeyB)?.isInvalidated).toBe(false)
     })
 })
+
+describe('StorageObjectBrowser move or copy onto the object itself', () => {
+    beforeEach(() => {
+        vi.clearAllMocks()
+        setAccountId(ACCOUNT_A)
+        vi.mocked(listStorageObjects).mockResolvedValue(listing('a.txt'))
+        vi.mocked(listCloudResources).mockResolvedValue([bucket, {...bucket, id: 'archive', name: 'archive'}])
+        vi.mocked(copyStorageObject).mockResolvedValue(undefined as never)
+        vi.mocked(deleteStorageObject).mockResolvedValue(undefined as never)
+    })
+
+    async function openDialogWithOwnKey(user: ReturnType<typeof userEvent.setup>) {
+        renderBrowser()
+        await user.click(await screen.findByTitle('Move / Copy a.txt'))
+        const dialog = await screen.findByRole('dialog')
+        await within(dialog).findByRole('option', {name: 'archive'})
+        const key = within(dialog).getByLabelText('Destination key')
+        await user.clear(key)
+        await user.type(key, 'a.txt')
+        const submit = (name: string) => {
+            const buttons = within(dialog).getAllByRole('button', {name})
+            return buttons[buttons.length - 1]
+        }
+        return {dialog, key, submit}
+    }
+
+    test('refuses a move to the same key in the same bucket, so the object is not deleted', async () => {
+        const user = userEvent.setup()
+        const {dialog, key, submit} = await openDialogWithOwnKey(user)
+
+        expect(submit('Move')).toBeDisabled()
+        expect(key).toHaveAccessibleDescription('This is the object itself. Choose another key or bucket.')
+        await user.click(submit('Move'))
+        expect(copyStorageObject).not.toHaveBeenCalled()
+        expect(deleteStorageObject).not.toHaveBeenCalled()
+
+        await user.click(within(dialog).getByRole('button', {name: 'Copy'}))
+        expect(submit('Copy')).toBeDisabled()
+    })
+
+    test('allows the same key in another bucket, and another key in the same bucket', async () => {
+        const user = userEvent.setup()
+        const {dialog, key, submit} = await openDialogWithOwnKey(user)
+
+        await user.selectOptions(within(dialog).getByLabelText('Destination bucket'), 'archive')
+        expect(submit('Move')).toBeEnabled()
+        expect(key).not.toHaveAccessibleDescription()
+
+        await user.selectOptions(within(dialog).getByLabelText('Destination bucket'), bucket.id)
+        expect(submit('Move')).toBeDisabled()
+        await user.type(key, '.bak')
+        expect(submit('Move')).toBeEnabled()
+        await user.click(submit('Move'))
+        await waitFor(() => expect(deleteStorageObject).toHaveBeenCalledTimes(1))
+        expect(copyStorageObject).toHaveBeenCalledWith(expect.anything(), 'aws', bucket.id, 'a.txt', 'a.txt.bak', undefined)
+    })
+})

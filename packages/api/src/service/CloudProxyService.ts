@@ -70,7 +70,7 @@ import type {
     KeyQuery,
     PageQuery,
 } from '../cloud-spi/childCollections'
-import {ConflictError, NotFoundError, NotSupportedError, RefusalError} from '../cloud-spi/errors'
+import {ConflictError, NotFoundError, NotSupportedError, RefusalError, ValidationError} from '../cloud-spi/errors'
 import {CloudAdapterRegistry} from '../registry/CloudAdapterRegistry'
 import {SERVICE_CATALOG_ENTRIES, descriptionFor, displayNameFor, docsUrlFor, routeFor, type ServiceCatalogEntry} from '../cloud-spi/serviceCatalog'
 import {toHttpError} from '../cloud-spi/errors'
@@ -665,6 +665,10 @@ export class CloudProxyService {
     async copyObject(cloud: CloudProvider, service: CloudServiceType, srcResourceId: string, srcKey: string, destKey: string, destResourceId?: string): Promise<void> {
         const adapter = this.requireAdapter(cloud, service)
         if (!adapter.copyObject) throw new NotSupportedError(`Object copy is not supported for ${cloud}/${service}`)
+        // A caller that moves by copying and then deleting the source would delete the only copy.
+        if (srcKey === destKey && (destResourceId ?? srcResourceId) === srcResourceId) {
+            throw new ValidationError('The destination is the object itself. Choose another key or container.')
+        }
         const copyObject = adapter.copyObject.bind(adapter)
         // A copy writes only its destination; a move's source delete is its own deleteObject.
         await this.objectWrite(cloud, destResourceId ?? srcResourceId, () => copyObject(srcResourceId, srcKey, destKey, destResourceId))

@@ -196,6 +196,8 @@ export function StorageObjectBrowser({cloud, resource, capabilities = [], runtim
         mutationFn: async ({srcKey, destKey, destResourceId, mode, target}: {
             srcKey: string; destKey: string; destResourceId?: string; mode: 'move' | 'copy'; target: StorageTarget
         }) => {
+            // Copying an object onto itself and then deleting the source would delete the only copy.
+            if (!destResourceId && destKey === srcKey) throw new Error('The destination is the object itself.')
             await copyStorageObject(target, target.cloud, target.bucketId, srcKey, destKey, destResourceId)
             if (mode === 'move') await deleteStorageObject(target, target.cloud, target.bucketId, srcKey)
         },
@@ -683,9 +685,11 @@ function MoveOrCopyModal({
         },
     })
 
+    const sameAsSourceId = useId()
     const isCreatingNew = destResourceId === NEW_RESOURCE_SENTINEL
     const resources = resourcesQuery.data ?? []
     const resolvedDestId = isCreatingNew ? undefined : (destResourceId !== resource.id ? destResourceId : undefined)
+    const isSource = !isCreatingNew && !resolvedDestId && destKey === srcObject.key
 
     return (
         <ModalOverlay className="copy-modal-overlay" onClose={onClose} aria-label={`${mode === 'move' ? 'Move' : 'Copy'} ${srcObject.key}`}>
@@ -744,8 +748,14 @@ function MoveOrCopyModal({
 
                 <div className="form-row">
                     <label>Destination key</label>
-                    <input aria-label="Destination key" className="input" value={destKey} onChange={(e) => setDestKey(e.target.value)}/>
+                    <input aria-label="Destination key" className="input" value={destKey} onChange={(e) => setDestKey(e.target.value)}
+                        aria-invalid={isSource || undefined} aria-describedby={isSource ? sameAsSourceId : undefined}/>
                 </div>
+                {isSource && (
+                    <p id={sameAsSourceId} style={{fontSize: 12, color: 'var(--status-error)', margin: '0 0 4px'}}>
+                        This is the object itself. Choose another key or {resourceLabel}.
+                    </p>
+                )}
 
                 {error && <p style={{fontSize: 12, color: 'var(--status-error)', margin: '0 0 4px'}}>{error}</p>}
 
@@ -753,7 +763,7 @@ function MoveOrCopyModal({
                     <button className="button" onClick={onClose} disabled={isPending}>Cancel</button>
                     <button
                         className="button primary"
-                        disabled={!destKey.trim() || isCreatingNew || !canCopy || isPending}
+                        disabled={!destKey.trim() || isCreatingNew || isSource || !canCopy || isPending}
                         onClick={() => onConfirm(destKey, resolvedDestId, mode)}
                     >
                         {isPending ? <Loader2 size={13}/> : <Copy size={13}/>}
