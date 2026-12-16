@@ -332,3 +332,20 @@ export function gcpNetworkingSchema(): ServiceSchema {
         },
     }
 }
+
+export function ociNetworkingSchema(): ServiceSchema {
+    return {
+        cloud: 'oci', service: 'networking', displayName: 'Virtual Cloud Networks', resourceName: 'VCNs and subnets',
+        fields: [
+            {name: 'kind', label: 'Resource type', type: 'select', required: true, defaultValue: 'vcns', options: [{value: 'vcns', label: 'VCN', submitLabel: 'Create VCN'}, {value: 'subnets', label: 'Subnet', submitLabel: 'Create subnet'}]},
+            {name: 'name', label: 'Name', type: 'text', required: true},
+            {name: 'vcnId', label: 'VCN', type: 'select', optionsFrom: 'vcn', required: false, requiredWhen: {field: 'kind', equals: 'subnets'}, visibleWhen: {field: 'kind', equals: 'subnets'}},
+            {name: 'cidrBlock', label: 'CIDR block', type: 'text', required: true, description: 'The subnet range must be inside its VCN range.'},
+            {name: 'dnsLabel', label: 'DNS label', type: 'text', required: false},
+        ],
+        actions: ['list', 'create', 'inspect', 'delete'],
+        capabilities: {resourceActions: ['list', 'create', 'inspect', 'delete'].map(name => ({name: name as 'list' | 'create' | 'inspect' | 'delete', label: `${name[0].toUpperCase()}${name.slice(1)} resource`, enabled: true, status: 'available' as const, runtimeRequired: true}))},
+        filters: [{name: 'search', label: 'Search', type: 'text', required: false}, {name: 'kind', label: 'Resource type', type: 'select', required: false, options: [{value: 'vcns', label: 'VCNs'}, {value: 'subnets', label: 'Subnets'}]}],
+        columns: [{name: 'name', label: 'Name'}, {name: 'type', label: 'Type'}, {name: 'cidrBlock', label: 'CIDR', path: 'metadata.cidrBlock'}, {name: 'status', label: 'State'}, {name: 'vcnId', label: 'VCN', path: 'metadata.vcnId'}],
+    }
+}
