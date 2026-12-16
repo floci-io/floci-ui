@@ -152,19 +152,7 @@ export class AwsServerlessAdapter implements CloudServiceAdapter {
     const description = String(values.description ?? "").trim();
     const memorySize = positiveInteger(values.memorySize, "memorySize") ?? 128;
     const timeout = positiveInteger(values.timeout, "timeout") ?? 3;
-    const code =
-      String(values.code ?? "").trim() ||
-      `
-exports.handler = async (event) => {
-  return {
-    statusCode: 200,
-    body: JSON.stringify({
-      message: "Hello from Floci Cloud Explorer",
-      event
-    })
-  };
-};
-`.trim();
+    const code = String(values.code ?? "").trim() || starterCode(runtime, handler);
 
     if (!functionName) throw new ValidationError("functionName is required");
     if (!runtime) throw new ValidationError("runtime is required");
@@ -729,6 +717,38 @@ function positiveInteger(value: unknown, field: string): number | null {
   const parsed = Number(text);
   if (!/^\d+(\.0+)?$/.test(text) || !Number.isSafeInteger(parsed) || parsed < 1) throw invalid;
   return parsed;
+}
+
+/**
+ * The starter a function gets when no code is given: in the language of its
+ * runtime, and defining the function its handler names.
+ */
+function starterCode(runtime: string, handler: string): string {
+  const named = handler.split(".").pop() ?? "";
+  const entryPoint = /^[A-Za-z_][A-Za-z0-9_]*$/.test(named) ? named : "handler";
+  if (runtime.startsWith("python")) {
+    return `
+import json
+
+
+def ${entryPoint}(event, context):
+    return {
+        "statusCode": 200,
+        "body": json.dumps({"message": "Hello from Floci Cloud Explorer", "event": event}),
+    }
+`.trim();
+  }
+  return `
+exports.${entryPoint} = async (event) => {
+  return {
+    statusCode: 200,
+    body: JSON.stringify({
+      message: "Hello from Floci Cloud Explorer",
+      event
+    })
+  };
+};
+`.trim();
 }
 
 function decodePayload(payload: InvokeCommandOutput["Payload"]): string {
