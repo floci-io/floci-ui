@@ -143,8 +143,23 @@ describe('Service Bus review regressions', () => {
         ])
         expect(results.map(result => result.status)).toEqual(['fulfilled', 'rejected'])
         expect((results[1] as PromiseRejectedResult).reason).toBeInstanceOf(ConflictError)
+        expect((results[1] as PromiseRejectedResult).reason.message).toBe('test-namespace already exists')
         expect(writes).toHaveLength(1)
         expect((await adapter.get('rg/test-namespace'))?.region).toBe('eastus')
+    })
+
+    test('names the management plane that owns a conflicting namespace name', async () => {
+        const armNamespace = '/subscriptions/sub/resourceGroups/rg/providers/Microsoft.ServiceBus/namespaces/arm-broker'
+        const client: AzureRuntimeClient = {endpoint: 'http://runtime', accountName: 'account', async fetch(path) {
+            if (path === '/subscriptions') return Response.json({value: [{subscriptionId: 'sub'}]})
+            if (path.includes('/resourceGroups?')) return Response.json({value: [{name: 'rg'}, {name: 'other'}]})
+            if (path.startsWith('/subscriptions/sub/providers/Microsoft.ServiceBus/namespaces?')) return Response.json({value: [{id: armNamespace, name: 'arm-broker'}]})
+            if (path === '/account-servicebus/namespaces/arm-broker' || path === '/account-servicebus/namespaces/legacy-broker') return Response.json({name: path.split('/').at(-1)})
+            return null
+        }}
+        const adapter = new AzureServiceBusAdapter(client)
+        await expect(adapter.create({values: {namespaceName: 'arm-broker', resourceGroup: 'other'}})).rejects.toThrow('arm-broker already exists as an ARM namespace')
+        await expect(adapter.create({values: {namespaceName: 'legacy-broker', resourceGroup: 'other'}})).rejects.toThrow('legacy-broker already exists in the legacy API')
     })
 
     test('releases failed creation locks so a retry can succeed', async () => {

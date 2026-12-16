@@ -147,8 +147,11 @@ export class AzureServiceBusAdapter implements CloudServiceAdapter {
         const path = await this.path(id)
         const lockKey = JSON.stringify([this.client.endpoint, this.client.accountName, path.toLowerCase()])
         return withCreateLock(lockKey, async () => {
-            if (kind === 'namespace' && await this.legacy.get(name)) throw new ConflictError(`${name} already exists in the legacy API`)
             if (await this.json(path, {}, true)) throw new ConflictError(`${name} already exists`)
+            if (kind === 'namespace' && await this.legacy.get(name)) {
+                const armManaged = (await this.armNamespaceNames(await this.subscription())).has(name.toLowerCase())
+                throw new ConflictError(armManaged ? `${name} already exists as an ARM namespace` : `${name} already exists in the legacy API`)
+            }
             const record = await this.json<ArmResource>(path, {method: 'PUT', body: JSON.stringify(body)})
             if (!record) throw new RuntimeError('Azure create returned no resource')
             return this.resource(record)
