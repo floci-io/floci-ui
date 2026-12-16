@@ -1,3 +1,4 @@
+import {optionsFromRows} from "@/lib/resourceOptions";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronUp, Info, Loader2, Plus, RefreshCw, Trash2, X } from "lucide-react";
@@ -17,7 +18,7 @@ import { ResourceInspector } from "@/components/ResourceInspector";
 import { ResourceTable } from "@/components/ResourceTable";
 import { StorageObjectBrowser } from "@/components/StorageObjectBrowser";
 import {deleteWarning} from '@/lib/deleteWarning';
-import { displayNameOf, namesUnavailableOf, optionLabelOf } from "@/lib/displayName";
+import { displayNameOf, namesUnavailableOf } from "@/lib/displayName";
 import { getPath } from "@/lib/resourcePath";
 import { deleteWaves } from "@/lib/deleteOrder";
 import {
@@ -35,7 +36,7 @@ import type {
   CloudStatus,
 } from "@/types/cloud";
 import type { CloudResource, StorageObject } from "@/types/resource";
-import type { FieldSchema, ServiceSchema } from "@/types/schema";
+import type { ServiceSchema } from "@/types/schema";
 import { dataExplorerPath } from "@/lib/dataExplorer";
 import { useAccountId } from "@/lib/accountStore";
 import { useRegion } from "@/lib/regionStore";
@@ -1518,28 +1519,6 @@ function namesAnotherResource(schema: ServiceSchema | undefined): boolean {
  */
 function schemaPublishesPairings(schema: ServiceSchema | undefined): boolean {
   return Boolean(schema?.pairings && schema.pairings.length > 0);
-}
-
-/**
- * The options of a field that names another resource of the same service.
- *
- * <p>The rows of the list are the resources the account holds now, so a field that
- * names one of them offers them rather than a list baked into the schema. A field
- * that may name only some of them says which state the service published, so the
- * choices are the ones the service allows.
- */
-function optionsFromRows(field: FieldSchema, rows: CloudResource[] | undefined): FieldSchema {
-  if (!field.optionsFrom) return field;
-  const options = (rows ?? [])
-    .filter((row) => row.type === field.optionsFrom)
-    .filter(
-      (row) =>
-        !field.optionsState ||
-        (Object.prototype.hasOwnProperty.call(row.metadata ?? {}, field.optionsState) &&
-          row.metadata[field.optionsState] === true),
-    )
-    .map((row) => ({ label: optionLabelOf(row), value: row.id }));
-  return { ...field, options };
 }
 
 /**
