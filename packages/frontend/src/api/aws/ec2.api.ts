@@ -194,9 +194,17 @@ export type Ec2NatGateway = {
 
 export type Ec2Route = {
   destinationCidrBlock?: string;
+  destinationIpv6CidrBlock?: string;
   gatewayId?: string;
   natGatewayId?: string;
   vpcPeeringConnectionId?: string;
+  transitGatewayId?: string;
+  egressOnlyInternetGatewayId?: string;
+  instanceId?: string;
+  networkInterfaceId?: string;
+  carrierGatewayId?: string;
+  localGatewayId?: string;
+  coreNetworkArn?: string;
   state?: string;
   origin?: string;
 };
@@ -231,8 +239,10 @@ export type CreateNatGatewayInput = {
   allocationId?: string;
 };
 
+/** A route's destination is one of the two blocks: EC2 takes an IPv6 destination in its own field. */
 export type CreateRouteInput = {
-  destinationCidrBlock: string;
+  destinationCidrBlock?: string;
+  destinationIpv6CidrBlock?: string;
   gatewayId?: string;
   natGatewayId?: string;
   vpcPeeringConnectionId?: string;

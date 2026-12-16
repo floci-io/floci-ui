@@ -164,6 +164,16 @@ describe("ResourceTable a resource that refuses delete", () => {
   });
 });
 
+describe('resource update restrictions', () => {
+  it('offers editing for sinks while keeping log rows read-only', () => {
+    const editingSchema: ServiceSchema = {...schema, actions: ['list', 'update'], updateFields: [{name: 'disabled', label: 'State', type: 'text', required: true}], capabilities: {resourceActions: [{name: 'update', label: 'Update sink', enabled: true, status: 'available', excludedTypes: ['log-group']}]}};
+    render(<ResourceTable schema={editingSchema} resources={[{...resource('sink'), type: 'log-sink'}, {...resource('log'), type: 'log-group'}, {...resource('blocked'), type: 'log-sink', unavailableActions: {update: 'Read only'}}]} onSelect={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    expect(screen.getByRole('button', {name: 'Edit sink'})).toBeInTheDocument();
+    expect(screen.queryByRole('button', {name: 'Edit log'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', {name: 'Edit blocked'})).not.toBeInTheDocument();
+  });
+});
+
 it('warns about cascading database deletion before the destructive action', async () => {
   const onDelete = vi.fn();
   const database = {...resource('catalog'), metadata: {deleteWarning: 'Deleting this database also deletes all tables in it.'}};

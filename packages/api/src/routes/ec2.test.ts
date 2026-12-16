@@ -1,5 +1,6 @@
 import {describe, expect, test} from 'bun:test'
 import {EC2ServiceException} from '@aws-sdk/client-ec2'
+import type {EC2Client} from '@aws-sdk/client-ec2'
 import {createEc2Router} from './ec2'
 import type {
     CreateAmiInput,
@@ -22,6 +23,7 @@ import type {
     IpPermissionInput,
     RunInstanceInput,
 } from '../services/ec2'
+import {createEc2Service} from '../services/ec2'
 
 const baseInstance: Ec2Instance = {
     instanceId: 'i-test1',
@@ -333,6 +335,45 @@ describe('POST /route-tables/:rtbId/routes', () => {
         })
         expect(res.status).toBe(200)
         expect((await res.json() as {ok: boolean}).ok).toBe(true)
+    })
+
+    test('passes an IPv6 destination to the service in its own field', async () => {
+        const calls: Array<{rtbId: string; input: CreateRouteInput}> = []
+        const router = createEc2Router({
+            ...fakeService,
+            createRoute: async (rtbId: string, input: CreateRouteInput) => { calls.push({rtbId, input}) },
+        })
+        const res = await router.request('/route-tables/rtb-0a1b2c3d4e5f6a7b/routes', {
+            method: 'POST',
+            headers: {'content-type': 'application/json'},
+            body: JSON.stringify({destinationIpv6CidrBlock: '::/0', gatewayId: 'igw-0a1b2c3d4e5f6a7b'}),
+        })
+        expect(res.status).toBe(200)
+        expect(calls).toEqual([{
+            rtbId: 'rtb-0a1b2c3d4e5f6a7b',
+            input: {destinationIpv6CidrBlock: '::/0', gatewayId: 'igw-0a1b2c3d4e5f6a7b'},
+        }])
+    })
+
+    test.each([
+        ['neither destination', {gatewayId: 'igw-0a1b2c3d4e5f6a7b'}],
+        ['both destinations', {destinationCidrBlock: '0.0.0.0/0', destinationIpv6CidrBlock: '::/0', gatewayId: 'igw-0a1b2c3d4e5f6a7b'}],
+    ])('is 400 for %s and sends nothing to EC2', async (_case, body) => {
+        const sent: unknown[] = []
+        const client = {send: async (cmd: unknown) => { sent.push(cmd); return {} }} as unknown as EC2Client
+        const router = createEc2Router({...fakeService, createRoute: createEc2Service(client).createRoute})
+        const res = await router.request('/route-tables/rtb-0a1b2c3d4e5f6a7b/routes', {
+            method: 'POST',
+            headers: {'content-type': 'application/json'},
+            body: JSON.stringify(body),
+        })
+        expect(res.status).toBe(400)
+        expect(await res.json()).toEqual({
+            error: 'Exactly one of destinationCidrBlock or destinationIpv6CidrBlock is required',
+            code: 'invalid_request',
+            message: 'Exactly one of destinationCidrBlock or destinationIpv6CidrBlock is required',
+        })
+        expect(sent).toEqual([])
     })
 })
 

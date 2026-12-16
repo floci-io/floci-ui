@@ -34,7 +34,6 @@ describe('shared request interceptors', () => {
         ['cloud proxy', apiEndpointKeys.clouds.list, undefined],
         ['legacy EC2', apiEndpointKeys.aws.ec2.instances.list, undefined],
         ['legacy EKS', apiEndpointKeys.aws.eks.clusters.list, undefined],
-        ['legacy Secrets Manager', apiEndpointKeys.aws.secretsmanager.secrets.list, undefined],
     ]
 
     for (const [family, key, pathParams] of families) {

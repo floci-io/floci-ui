@@ -4,7 +4,6 @@ import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 import { createEksRouter } from "./routes/eks";
 import { createEc2Router } from "./routes/ec2";
-import { createSecretsManagerRouter } from "./routes/secretsmanager";
 import { scopedAwsRoutes } from "./routes/scoped";
 import { createEc2Service } from "./services/ec2";
 import { createEksService } from "./services/eks";
@@ -35,7 +34,7 @@ export function createApiApp(
 ) {
   const app = new Hono<{ Bindings: ApiBindings }>();
 
-  // Secrets Manager and KMS routes handle sensitive values with server-side
+  // The secret value and KMS routes handle sensitive values with server-side
   // AWS credentials, so an unrestricted `cors()` would let any web page in the
   // browser drive them cross-origin. Restrict CORS to trusted origins for those
   // routes and keep the permissive default elsewhere. In production the frontend
@@ -92,7 +91,7 @@ export function createApiApp(
   // reads what this records.
   app.use("/api/*", activityRecorder(activityLog));
 
-  // EKS, EC2 and Secrets Manager predate /api/clouds and are AWS only, so a console
+  // EKS and EC2 predate /api/clouds and are AWS only, so a console
   // scoped to another cloud does not serve them either.
   if (scope !== null && scope !== "aws") {
     app.use("*", async (c, next) => {
@@ -109,10 +108,6 @@ export function createApiApp(
   app.route(
     "/api/ec2",
     scopedAwsRoutes("/api/ec2", (clients) => createEc2Router(createEc2Service(clients.ec2, clients.elbv2))),
-  );
-  app.route(
-    "/api/secretsmanager",
-    scopedAwsRoutes("/api/secretsmanager", (clients) => createSecretsManagerRouter(clients.secretsManager)),
   );
   app.route("/api/clouds", cloudRoutes);
   // Console Contract v2: what an emulator that starts this console polls.
@@ -167,12 +162,12 @@ function browserOrigin(c: Context): string {
 }
 
 function isAwsOnlyRoute(path: string): boolean {
-  return /^\/api\/(?:eks|ec2|secretsmanager)(?:\/|$)/.test(path);
+  return /^\/api\/(?:eks|ec2)(?:\/|$)/.test(path);
 }
 
 function isSensitiveCredentialRoute(path: string): boolean {
   return (
-    path.startsWith("/api/secretsmanager") ||
+    /^\/api\/clouds\/[^/]+\/services\/secrets\/resources\/[^/]+\/value$/.test(path) ||
     path === MCP_PATH ||
     /^\/api\/clouds\/[^/]+\/services\/kms\/resources\/[^/]+\/(?:encrypt|decrypt|sign|verify|rotate|cancel-deletion)$/.test(path) ||
     // An export hands the key's material to the browser, so it is served the

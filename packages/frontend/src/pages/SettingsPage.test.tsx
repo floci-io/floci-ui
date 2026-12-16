@@ -44,7 +44,7 @@ beforeEach(() => {
     clouds.data = ALL_CLOUDS
     catalog.pending = {}
     catalog.services = {
-        aws: [{service: 'secrets', availability: 'available', route: '/secretsmanager'}],
+        aws: [{service: 'secrets', availability: 'available', route: '/aws-only-page'}],
         azure: [
             {service: 'storage', availability: 'available', route: 'storage'},
             {service: 'messaging', availability: 'available', route: 'messaging'},
@@ -71,7 +71,7 @@ function renderSettings(
                     <Route path="/settings" element={<SettingsPage/>}/>
                     <Route path="/console/:cloud" element={<SelectedDestination/>}/>
                     <Route path="/cloud-explorer/:cloud/:service" element={<SelectedDestination/>}/>
-                    <Route path="/secretsmanager" element={<SelectedDestination/>}/>
+                    <Route path="/aws-only-page" element={<SelectedDestination/>}/>
                 </Routes>
             </MemoryRouter>
         </QueryClientProvider>,
@@ -161,7 +161,7 @@ describe('SettingsPage', () => {
         await user.click(screen.getByRole('button', {name: 'Switch cloud, currently Azure'}))
         await user.click(screen.getByRole('option', {name: 'AWS'}))
 
-        expect(await screen.findByText('Selected /secretsmanager')).toBeInTheDocument()
+        expect(await screen.findByText('Selected /aws-only-page')).toBeInTheDocument()
     })
 
     it('follows only the latest choice when an earlier catalog arrives late', async () => {
