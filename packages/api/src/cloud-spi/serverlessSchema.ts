@@ -125,9 +125,9 @@ export function awsServerlessSchema(): ServiceSchema {
     {
         name: 'code',
         label: 'Inline code',
-        type: 'text',
+        type: 'textarea',
         required: false,
-        description: 'Optional inline starter code. ZIP upload will come in a later PR.',
+        description: 'Optional inline starter code.',
         span: true,
     },
 ],

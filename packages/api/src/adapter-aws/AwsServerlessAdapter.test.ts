@@ -154,6 +154,107 @@ describe('AwsServerlessAdapter', () => {
         expect(command.input.Code?.ZipFile).toBeInstanceOf(Uint8Array)
     })
 
+    test('applies the memory and timeout defaults when the form leaves them blank', async () => {
+        const base = {functionName: 'hello', runtime: 'nodejs20.x', handler: 'index.handler', role: 'arn:role'}
+        const blanks: Array<Record<string, unknown>> = [
+            {},
+            {memorySize: '', timeout: ''},
+            {memorySize: '   ', timeout: '   '},
+            {memorySize: null, timeout: undefined},
+        ]
+
+        for (const blank of blanks) {
+            const {client, sent} = stubLambda(() => ({FunctionName: 'hello'}))
+            await new AwsServerlessAdapter(client).create({values: {...base, ...blank}})
+
+            const command = sent[0] as CreateFunctionCommand
+            expect(command.input.MemorySize).toBe(128)
+            expect(command.input.Timeout).toBe(3)
+        }
+    })
+
+    test('sends the memory and timeout the form gives', async () => {
+        const {client, sent} = stubLambda(() => ({FunctionName: 'hello'}))
+        await new AwsServerlessAdapter(client).create({
+            values: {
+                functionName: 'hello',
+                runtime: 'nodejs20.x',
+                handler: 'index.handler',
+                role: 'arn:role',
+                memorySize: ' 512 ',
+                timeout: 30,
+            },
+        })
+
+        const command = sent[0] as CreateFunctionCommand
+        expect(command.input.MemorySize).toBe(512)
+        expect(command.input.Timeout).toBe(30)
+    })
+
+    test('takes a whole number spelled with a zero fraction', async () => {
+        const {client, sent} = stubLambda(() => ({FunctionName: 'hello'}))
+        await new AwsServerlessAdapter(client).create({
+            values: {
+                functionName: 'hello',
+                runtime: 'nodejs20.x',
+                handler: 'index.handler',
+                role: 'arn:role',
+                memorySize: '128.0',
+                timeout: '3.00',
+            },
+        })
+
+        const command = sent[0] as CreateFunctionCommand
+        expect(command.input.MemorySize).toBe(128)
+        expect(command.input.Timeout).toBe(3)
+    })
+
+    test('rejects a memory size or timeout that is not a positive whole number', async () => {
+        const {client, sent} = stubLambda(() => ({}))
+        const adapter = new AwsServerlessAdapter(client)
+        const base = {functionName: 'hello', runtime: 'nodejs20.x', handler: 'index.handler', role: 'arn:role'}
+
+        const bad = [
+            'abc', '0', '-1', '1.5', '128.5', '0.0', '1e3', '.0', '128.', 0, 1.5, -1,
+            // Past the safe integer range a digit string rounds, and a long one is Infinity.
+            '9007199254740993', '9'.repeat(400), 2 ** 53, Infinity, NaN,
+            // Only a string or a number is a value: a list must not read as blank or as its one item.
+            [], [30], ['128'], {}, true, false,
+        ]
+        for (const value of bad) {
+            await expect(adapter.create({values: {...base, memorySize: value}})).rejects.toThrow(
+                new ValidationError('memorySize must be a positive whole number.'),
+            )
+            await expect(adapter.create({values: {...base, timeout: value}})).rejects.toThrow(
+                new ValidationError('timeout must be a positive whole number.'),
+            )
+        }
+        expect(sent).toHaveLength(0)
+    })
+
+    test('uploads multi-line inline code with its newlines', async () => {
+        const code = [
+            'exports.handler = async (event) => {',
+            '  const name = event.name ?? "world";',
+            '  return {statusCode: 200, body: `hello ${name}`};',
+            '};',
+        ].join('\n')
+        const {client, sent} = stubLambda(() => ({FunctionName: 'hello'}))
+        await new AwsServerlessAdapter(client).create({
+            values: {
+                functionName: 'hello',
+                runtime: 'nodejs20.x',
+                handler: 'index.handler',
+                role: 'arn:role',
+                code: `\n${code}\n`,
+            },
+        })
+
+        // The archive is stored uncompressed, so the source is readable in it.
+        const zip = (sent[0] as CreateFunctionCommand).input.Code?.ZipFile as Uint8Array
+        expect(new TextDecoder().decode(zip)).toContain(code)
+    })
+
     test('deletes a function by name', async () => {
         const {client, sent} = stubLambda(() => ({}))
         await new AwsServerlessAdapter(client).delete('hello')

@@ -31,7 +31,6 @@ const BROWSER_USER_AGENT = /mozilla|chrome|firefox|safari|electron|webkit/i
 const LEGACY_SERVICES: Record<string, string> = {
     ec2: 'compute',
     eks: 'k8s',
-    secretsmanager: 'secrets',
 }
 
 /** POST actions that mean something other than "created a resource". */
@@ -224,6 +223,8 @@ function isReadPost(method: string, rest: string[]): boolean {
 
 function operationFor(method: string, action: string | null, hasResourceId: boolean): string {
     if (method === 'DELETE') return action === 'inbox' ? 'Clear' : 'Delete'
+    // A secret value write stores a new version rather than editing the secret.
+    if (method === 'PUT' && action === 'value') return 'New version'
     if (method === 'PUT' || method === 'PATCH') return 'Update'
     // POST from here on.
     if (!action) return hasResourceId ? 'Update' : 'Create'

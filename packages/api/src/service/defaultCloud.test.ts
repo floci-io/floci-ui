@@ -84,7 +84,7 @@ describe('the AWS-only routes', () => {
 
     it('are not served by a console scoped to another cloud', async () => {
         const app = createApiApp(cloudRoutes, 'azure')
-        for (const path of ['/api/secretsmanager/secrets', '/api/ec2/instances', '/api/eks/clusters', '/api/eks']) {
+        for (const path of ['/api/ec2/instances', '/api/eks/clusters', '/api/eks']) {
             const res = await app.fetch(new Request(`http://localhost${path}`))
             expect(res.status).toBe(404)
             expect(await res.json()).toMatchObject({code: 'resource_not_found'})

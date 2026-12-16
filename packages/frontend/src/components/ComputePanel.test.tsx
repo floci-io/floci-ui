@@ -3,11 +3,12 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { ComputePanel } from "./ComputePanel";
-import { deregisterEc2Ami, describeEc2Instance, stopEc2Instance, updateEc2InstanceTags } from "@/api/aws/ec2.api";
+import { createEc2Ami, deregisterEc2Ami, describeEc2Instance, stopEc2Instance, updateEc2InstanceTags } from "@/api/aws/ec2.api";
 import { setAccountId } from "@/lib/accountStore";
 
 vi.mock("@/api/aws/ec2.api", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/api/aws/ec2.api")>(),
+  createEc2Ami: vi.fn(),
   deregisterEc2Ami: vi.fn(),
   describeEc2Instance: vi.fn(),
   stopEc2Instance: vi.fn(),
@@ -151,6 +152,32 @@ test("a successful action refreshes the explorer of the account it ran in", asyn
     { accountId: "111111111111", region: null, resourceId: "i-dev", removed: false },
   ));
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("an AMI created from an instance refreshes the explorer of the account it ran in", async () => {
+  setAccountId("111111111111");
+  vi.mocked(describeEc2Instance).mockImplementation(async (id) => runningInstance(id));
+  let finishCreate!: () => void;
+  vi.mocked(createEc2Ami).mockImplementation(() => new Promise((resolve) => {
+    finishCreate = () => resolve({ imageId: "ami-new" });
+  }));
+  const onChanged = vi.fn();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const user = userEvent.setup();
+  render(<QueryClientProvider client={client}>
+    <ComputePanel cloud="aws" runtimeReachable resource={instanceResource("i-dev")} onChanged={onChanged} />
+  </QueryClientProvider>);
+
+  await user.click(await screen.findByRole("button", { name: "Create AMI" }));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Create AMI" }));
+  await waitFor(() => expect(createEc2Ami).toHaveBeenCalledTimes(1));
+  expect(onChanged).not.toHaveBeenCalled();
+  act(() => { setAccountId("000000000000"); });
+  await act(async () => finishCreate());
+
+  await waitFor(() => expect(onChanged).toHaveBeenCalledWith(
+    { accountId: "111111111111", region: null, resourceId: "i-dev", removed: false },
+  ));
 });
 
 test("closing the deregister dialog mid-request does not allow a second request", async () => {
