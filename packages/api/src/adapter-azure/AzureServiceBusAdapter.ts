@@ -149,8 +149,9 @@ export class AzureServiceBusAdapter implements CloudServiceAdapter {
         return withCreateLock(lockKey, async () => {
             if (await this.json(path, {}, true)) throw new ConflictError(`${name} already exists`)
             if (kind === 'namespace' && await this.legacy.get(name)) {
-                const armManaged = (await this.armNamespaceNames(await this.subscription())).has(name.toLowerCase())
-                throw new ConflictError(armManaged ? `${name} already exists as an ARM namespace` : `${name} already exists in the legacy API`)
+                const armManaged = await this.armNamespaceNames(await this.subscription()).then(names => names.has(name.toLowerCase()), () => undefined)
+                throw new ConflictError(armManaged === undefined ? `${name} already exists`
+                    : armManaged ? `${name} already exists as an ARM namespace` : `${name} already exists in the legacy API`)
             }
             const record = await this.json<ArmResource>(path, {method: 'PUT', body: JSON.stringify(body)})
             if (!record) throw new RuntimeError('Azure create returned no resource')
@@ -199,8 +200,8 @@ export class AzureServiceBusAdapter implements CloudServiceAdapter {
     }
 
     private async armNamespaceNames(selected: string, namespaces?: ArmResource[]): Promise<Set<string>> {
-        const subscriptions = await this.json<{value?: {subscriptionId?: string}[]}>('/subscriptions')
-        const ids = new Set([selected, ...(subscriptions?.value ?? []).flatMap(item => item.subscriptionId ? [encodeURIComponent(item.subscriptionId)] : [])])
+        const subscriptions = await this.listPath('/subscriptions') as unknown as {subscriptionId?: string}[]
+        const ids = new Set([selected, ...subscriptions.flatMap(item => item.subscriptionId ? [encodeURIComponent(item.subscriptionId)] : [])])
         const limited = discoveryLimiter()
         const groups = await Promise.all([...ids].map(id => id === selected && namespaces
             ? namespaces

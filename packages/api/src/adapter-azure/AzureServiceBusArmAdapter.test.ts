@@ -136,6 +136,10 @@ test('does not expose ARM brokers from another subscription as legacy resources'
 describe('Service Bus review regressions', () => {
     test('serializes creates across adapter instances without replacing existing settings', async () => {
         const {adapter, client, writes} = setup()
+        const original = client.fetch.bind(client)
+        client.fetch = async (path, init, options) => path === '/account-servicebus/namespaces/test-namespace' && writes.length
+            ? Response.json({name: 'test-namespace'})
+            : original(path, init, options)
         const second = new AzureServiceBusAdapter(client)
         const results = await Promise.allSettled([
             adapter.create({values: {namespaceName: 'test-namespace', resourceGroup: 'rg', location: 'eastus'}}),
@@ -160,6 +164,33 @@ describe('Service Bus review regressions', () => {
         const adapter = new AzureServiceBusAdapter(client)
         await expect(adapter.create({values: {namespaceName: 'arm-broker', resourceGroup: 'other'}})).rejects.toThrow('arm-broker already exists as an ARM namespace')
         await expect(adapter.create({values: {namespaceName: 'legacy-broker', resourceGroup: 'other'}})).rejects.toThrow('legacy-broker already exists in the legacy API')
+    })
+
+    test('finds the owning ARM namespace in a subscription on a later page', async () => {
+        const client: AzureRuntimeClient = {endpoint: 'http://runtime', accountName: 'account', async fetch(path) {
+            if (path === '/subscriptions') return Response.json({value: [{subscriptionId: 'sub'}], nextLink: 'http://runtime/subscriptions?page=2'})
+            if (path === '/subscriptions?page=2') return Response.json({value: [{subscriptionId: 'later'}]})
+            if (path.includes('/resourceGroups?')) return Response.json({value: [{name: 'rg'}]})
+            if (path.startsWith('/subscriptions/later/providers/Microsoft.ServiceBus/namespaces?')) return Response.json({value: [{id: '/subscriptions/later/resourceGroups/rg/providers/Microsoft.ServiceBus/namespaces/far-broker', name: 'far-broker'}]})
+            if (path.startsWith('/subscriptions/sub/providers/Microsoft.ServiceBus/namespaces?')) return Response.json({value: []})
+            if (path === '/account-servicebus/namespaces/far-broker') return Response.json({name: 'far-broker'})
+            return null
+        }}
+        await expect(new AzureServiceBusAdapter(client).create({values: {namespaceName: 'far-broker', resourceGroup: 'rg'}})).rejects.toThrow('far-broker already exists as an ARM namespace')
+    })
+
+    test('keeps a known name clash a conflict when ownership cannot be read', async () => {
+        const client: AzureRuntimeClient = {endpoint: 'http://runtime', accountName: 'account', async fetch(path) {
+            if (path === '/subscriptions') return Response.json({value: [{subscriptionId: 'sub'}, {subscriptionId: 'broken'}]})
+            if (path.includes('/resourceGroups?')) return Response.json({value: [{name: 'rg'}]})
+            if (path.startsWith('/subscriptions/broken/')) throw new RuntimeError('namespace listing failed')
+            if (path.startsWith('/subscriptions/sub/providers/Microsoft.ServiceBus/namespaces?')) return Response.json({value: []})
+            if (path === '/account-servicebus/namespaces/clash-broker') return Response.json({name: 'clash-broker'})
+            return null
+        }}
+        const failure = await new AzureServiceBusAdapter(client).create({values: {namespaceName: 'clash-broker', resourceGroup: 'rg'}}).catch(error => error)
+        expect(failure).toBeInstanceOf(ConflictError)
+        expect(failure.message).toBe('clash-broker already exists')
     })
 
     test('releases failed creation locks so a retry can succeed', async () => {
