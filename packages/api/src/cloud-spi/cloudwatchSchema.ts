@@ -1,4 +1,4 @@
-import type {ServiceSchema} from './types'
+import type {FieldSchema, ServiceSchema} from './types'
 
 export const CLOUDWATCH_STATISTICS = ['Average', 'Sum', 'Minimum', 'Maximum', 'SampleCount'] as const
 
@@ -115,13 +115,18 @@ export const GCP_MONITORING_VALUE_TYPES = ['DOUBLE', 'INT64', 'BOOL', 'STRING', 
  * and are not offered; writing time series is not either, so the console reads
  * the recent points of a metric and manages custom descriptors.
  */
+const monitoringKinds = [{value: 'metricDescriptors', label: 'Metric descriptor', submitLabel: 'Create metric descriptor'}, {value: 'alertPolicies', label: 'Alert policy', submitLabel: 'Create alert policy'}, {value: 'notificationChannels', label: 'Notification channel', submitLabel: 'Create notification channel'}, {value: 'uptimeCheckConfigs', label: 'Uptime check', submitLabel: 'Create uptime check'}]
+
 export function gcpMonitoringSchema(): ServiceSchema {
     return {
         cloud: 'gcp',
         service: 'cloudwatch',
         displayName: 'Cloud Monitoring',
-        resourceName: 'metric descriptors',
+        resourceName: 'monitoring resources',
         fields: [
+            {name: 'kind', label: 'Resource type', type: 'select', required: true, defaultValue: 'metricDescriptors', options: monitoringKinds},
+            ...([
+
             {
                 name: 'name',
                 label: 'Metric type',
@@ -150,11 +155,14 @@ export function gcpMonitoringSchema(): ServiceSchema {
             {name: 'unit', label: 'Unit', type: 'text', required: false, description: 'For example 1, s, By or ms.'},
             {name: 'displayName', label: 'Display name', type: 'text', required: false},
             {name: 'description', label: 'Description', type: 'textarea', required: false},
+            ] as FieldSchema[]).map(field => ({...field, required: false, requiredWhen: field.required ? {field: 'kind', equals: 'metricDescriptors'} : undefined, visibleWhen: {field: 'kind', equals: 'metricDescriptors'}})),
+            {name: 'configuration', label: 'Configuration (JSON)', type: 'textarea', required: false, requiredWhen: {field: 'kind', notEquals: 'metricDescriptors'}, visibleWhen: {field: 'kind', notEquals: 'metricDescriptors'}, description: 'Provider resource JSON. Policies need displayName and conditions; channels need type and labels; uptime checks need a target, HTTP or TCP check, and timeout.'},
         ],
         actions: ['list', 'create', 'delete', 'inspect'],
-        filters: [{name: 'search', label: 'Metric type', type: 'text', required: false}],
+        filters: [{name: 'search', label: 'Search', type: 'text', required: false}, {name: 'kind', label: 'Resource type', type: 'select', required: false, defaultValue: 'metricDescriptors', options: monitoringKinds}],
         columns: [
-            {name: 'name', label: 'Metric type'},
+            {name: 'name', label: 'Name'},
+            {name: 'type', label: 'Resource type'},
             {name: 'metricKind', label: 'Kind', path: 'metadata.metricKind', format: 'badge', emptyText: '-'},
             {name: 'valueType', label: 'Value type', path: 'metadata.valueType', format: 'badge', emptyText: '-'},
             {name: 'unit', label: 'Unit', path: 'metadata.unit', emptyText: '-'},
@@ -162,10 +170,10 @@ export function gcpMonitoringSchema(): ServiceSchema {
         ],
         capabilities: {
             resourceActions: [
-                {name: 'list', label: 'List metric descriptors', enabled: true, status: 'available', runtimeRequired: true},
-                {name: 'create', label: 'Create metric descriptor', enabled: true, status: 'available', runtimeRequired: true},
-                {name: 'inspect', label: 'Inspect metric descriptor', enabled: true, status: 'available', runtimeRequired: true},
-                {name: 'delete', label: 'Delete metric descriptor', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'list', label: 'List monitoring resources', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'create', label: 'Create resource', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'inspect', label: 'Inspect resource', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'delete', label: 'Delete resource', enabled: true, status: 'available', runtimeRequired: true},
             ],
         },
     }
