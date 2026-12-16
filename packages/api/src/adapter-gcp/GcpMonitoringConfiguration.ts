@@ -20,13 +20,13 @@ export class GcpMonitoringConfiguration {
         }
         return `/v3/${parts.map(encodeURIComponent).join('/')}`
     }
-    async list(kind: MonitoringCollection): Promise<CloudResource[]> {
+    async list(kind: MonitoringCollection, unsupportedAsEmpty = false): Promise<CloudResource[]> {
         const resources: CloudResource[] = []
         let token: string | undefined
         for (let page = 0; page < 100; page++) {
             const params = new URLSearchParams({pageSize: '100'})
             if (token) params.set('pageToken', token)
-            const result = await this.collectionRequest<{[key: string]: unknown}>(kind, {}, `?${params}`)
+            const result = await this.collectionRequest<{[key: string]: unknown}>(kind, {}, `?${params}`, unsupportedAsEmpty && page === 0)
             const records = result?.[kind] as Configuration[] | undefined
             resources.push(...(records ?? []).map(record => this.resource(record, kind)))
             token = typeof result?.nextPageToken === 'string' ? result.nextPageToken : undefined
@@ -34,11 +34,12 @@ export class GcpMonitoringConfiguration {
         }
         throw new RuntimeError('Monitoring configuration pagination did not finish')
     }
-    private async collectionRequest<T>(kind: MonitoringCollection, init: RequestInit = {}, query = ''): Promise<T | null> {
+    private async collectionRequest<T>(kind: MonitoringCollection, init: RequestInit = {}, query = '', unsupportedAsEmpty = false): Promise<T | null> {
         try {
             return await this.client.json<T>(`/v3/projects/${encodeURIComponent(this.client.project)}/${kind}${query}`, init)
         } catch (error) {
             if (error instanceof NotFoundError || error instanceof NotImplementedByRuntimeError) {
+                if (unsupportedAsEmpty) return null
                 throw new NotImplementedByRuntimeError(`Cloud Monitoring ${kind} requires Floci-GCP 0.14.0 or newer. Metric descriptors remain available.`, {cause: error})
             }
             throw error
