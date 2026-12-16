@@ -1,7 +1,7 @@
 import {describe, expect, test} from 'bun:test'
 import type {AzureRuntimeClient, AzureRuntimeFetchOptions} from '../azure'
 import {ConflictError, toHttpError, ValidationError} from '../cloud-spi/errors'
-import {AzureServiceBusAdapter} from './AzureServiceBusAdapter'
+import {LegacyServiceBusAdapter as AzureServiceBusAdapter} from './LegacyServiceBusAdapter'
 
 interface RecordedCall {
     path: string

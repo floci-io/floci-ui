@@ -2,6 +2,14 @@ import type {CloudResource} from '@/types/resource'
 import type {FieldSchema} from '@/types/schema'
 import {optionLabelOf} from './displayName'
 
+/**
+ * The options of a field that names another resource of the same service.
+ *
+ * <p>The rows of the list are the resources the account holds now, so a field that
+ * names one of them offers them rather than a list baked into the schema. A field
+ * that may name only some of them says which state the service published, so the
+ * choices are the ones the service allows.
+ */
 export function optionsFromRows(field: FieldSchema, rows: CloudResource[] | undefined): FieldSchema {
   if (!field.optionsFrom) return field;
   const candidates = (rows ?? [])

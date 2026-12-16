@@ -1522,15 +1522,6 @@ function schemaPublishesPairings(schema: ServiceSchema | undefined): boolean {
 }
 
 /**
- * The options of a field that names another resource of the same service.
- *
- * <p>The rows of the list are the resources the account holds now, so a field that
- * names one of them offers them rather than a list baked into the schema. A field
- * that may name only some of them says which state the service published, so the
- * choices are the ones the service allows.
- */
-
-/**
  * The message of an error, for the console to show.
  */
 function errorMessage(error: unknown): string {
