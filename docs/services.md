@@ -7,6 +7,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Group | Service | AWS | Azure | GCP | OCI |
 |---|---|:-:|:-:|:-:|:-:|
 | Compute | Compute | ✅ | ✅ | ✅ | ✅ |
+| Compute | Auto Scaling | ✅ | – | – | – |
 | Compute | k8s Engine (AWS: EKS, Azure: AKS, GCP: GKE, OCI: OKE) | 👁 | 👁 | ✅ | ✅ |
 | Compute | Serverless (OCI: Functions) | ✅ | ✅ | ✅ | ✅ |
 | Compute | Containers (AWS: ECS, Azure: Container Apps, GCP: Cloud Run) | ✅ | ✅ | ✅ | – |
@@ -86,6 +87,8 @@ Azure AI Search services: list, create, inspect and delete were verified against
 
 
 AWS API Gateway v2 via Floci core 2.6.0: HTTP and WebSocket APIs list and inspect correctly with the regenerated frozen lockfiles. The corrected schema also merges cleanly with current main. A separate integration against main passed 3425 API and 681 frontend tests, type-check, build and lint. No history was rewritten.
+
+AWS EC2 Auto Scaling groups: `list`, `create`, `inspect` (with scaling activities and policies), and `delete` are verified with SDK-mocked adapter tests and against `floci/floci:latest-compat` via Docker Compose (`POST` create, `GET` list and inspect, `DELETE`, and `404` on a missing group). Capacity updates, tag editing, and launch configuration management are not offered in this slice.
 
 Known runtime gaps (the adapter is ready, the emulator is not):
 
