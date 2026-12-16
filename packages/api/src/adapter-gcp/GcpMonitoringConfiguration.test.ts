@@ -33,9 +33,17 @@ describe('Monitoring configurations', () => {
             expect(await adapter.list({filters: {kind}})).toEqual([])
         })
     }
-    test('default list preserves metric descriptors without querying configuration collections', async () => {
-        const {adapter, calls} = setup(path => Response.json(path.includes('metricDescriptors') ? {metricDescriptors: [{type: 'custom.googleapis.com/test'}]} : path.includes('alertPolicies') ? {alertPolicies: [{name: 'projects/project/alertPolicies/1', displayName: 'policy'}]} : {}))
-        expect((await adapter.list()).map(row => row.type)).toEqual(['metric-descriptor'])
+    test('default list holds metric descriptors and every configuration kind', async () => {
+        const {adapter} = setup(path => Response.json(path.includes('metricDescriptors') ? {metricDescriptors: [{type: 'custom.googleapis.com/test'}]}
+            : path.includes('alertPolicies') ? {alertPolicies: [{name: 'projects/project/alertPolicies/1', displayName: 'policy'}]}
+            : path.includes('notificationChannels') ? {notificationChannels: [{name: 'projects/project/notificationChannels/1', displayName: 'channel', type: 'email'}]}
+            : {uptimeCheckConfigs: [{name: 'projects/project/uptimeCheckConfigs/1', displayName: 'uptime'}]}))
+        expect((await adapter.list()).map(row => row.type)).toEqual(['metric-descriptor', 'alert-policy', 'notification-channel', 'uptime-check'])
+        expect((await adapter.list({search: 'policy'})).map(row => row.type)).toEqual(['alert-policy'])
+    })
+    test('an explicit metric filter does not query configuration collections', async () => {
+        const {adapter, calls} = setup(() => Response.json({metricDescriptors: [{type: 'custom.googleapis.com/test'}]}))
+        expect((await adapter.list({filters: {kind: 'metricDescriptors'}}))).toHaveLength(1)
         expect(calls).toHaveLength(1)
     })
     test('pages configurations and rejects endless cursors', async () => {
@@ -100,9 +108,9 @@ describe('Monitoring review regressions', () => {
         expect((await adapter.list()).map(row => row.id)).toEqual(['custom.googleapis.com/legacy'])
         const service = new CloudProxyService(new CloudAdapterRegistry([adapter]))
         expect((await service.serviceStatus('gcp', 'cloudwatch')).runtime).toBe('reachable')
-        expect(calls).toHaveLength(2)
-        expect(calls[1].path).toBe('/v3/projects/project/metricDescriptors?pageSize=1')
-        expect(adapter.schema().filters?.find(field => field.name === 'kind')?.defaultValue).toBe('metricDescriptors')
+        expect(calls).toHaveLength(5)
+        expect(calls.at(-1)?.path).toBe('/v3/projects/project/metricDescriptors?pageSize=1')
+        expect(adapter.schema().filters?.find(field => field.name === 'kind')?.defaultValue).toBeUndefined()
     })
 
     for (const kind of ['alertPolicies', 'notificationChannels', 'uptimeCheckConfigs']) {

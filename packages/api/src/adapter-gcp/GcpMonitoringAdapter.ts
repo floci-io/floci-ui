@@ -103,7 +103,9 @@ export class GcpMonitoringAdapter implements CloudServiceAdapter {
             if (!token) break
         }
         const resources = filterBySearch(descriptors.map(toResource), query.search)
-        return resources
+        if (kind === 'metricDescriptors') return resources
+        const configurations = await Promise.all(MONITORING_COLLECTIONS.map(collection => this.configurations.list(collection, true)))
+        return [...resources, ...filterConfigurationSearch(configurations.flat(), query.search)]
     }
 
     async health(): Promise<void> {
