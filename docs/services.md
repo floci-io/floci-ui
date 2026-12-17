@@ -43,7 +43,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Provisioning | Organizations | ✅ | – | – | 👁 |
 | Provisioning | Governance Rules | – | – | – | 👁 |
 | Security | Identity | ✅ | ✅ | ✅ | ✅ |
-| Security | User Sign-in (AWS: Cognito, GCP: Identity Platform) | ✅ | – | 👁 | – |
+| Security | User Sign-in (AWS: Cognito, GCP: Identity Platform) | ✅ | – | ✅ | – |
 | Security | Secrets (AWS: Secrets Manager, Azure: Key Vault, GCP: Secret Manager, OCI: Vault Secrets) | ✅ | ✅ | ✅ | ✅ |
 | Security | Key Management (AWS: KMS, Azure: Key Vault Keys, GCP: Cloud KMS, OCI: Vault) | ✅ | ✅ | 👁 | ✅ |
 | Security | Certificates (AWS: ACM, Azure: Key Vault Certificates) | ✅ | ✅ | – | – |
@@ -86,6 +86,8 @@ Azure AI Search services: list, create, inspect and delete were verified against
 
 
 AWS API Gateway v2 via Floci core 2.6.0: HTTP and WebSocket APIs list and inspect correctly with the regenerated frozen lockfiles. The corrected schema also merges cleanly with current main. A separate integration against main passed 3425 API and 681 frontend tests, type-check, build and lint. No history was rewritten.
+
+GCP Identity Platform via Floci-GCP on 2026-12-16: users are added with an email and a password (display name and email verification optional), and the password is never returned. A taken email answers the runtime's `EMAIL_EXISTS` validation error. Verified with adapter tests, live against the runtime, and in the browser.
 
 Known runtime gaps (the adapter is ready, the emulator is not):
 
