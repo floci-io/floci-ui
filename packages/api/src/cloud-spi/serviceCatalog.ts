@@ -447,6 +447,15 @@ export const SERVICE_CATALOG = {
         group: 'Integration',
         order: 20,
     },
+    tasks: {
+        displayName: 'Task Queues',
+        displayNameByCloud: {gcp: 'Cloud Tasks'},
+        description: 'Queue HTTP tasks and control their dispatch.',
+        docsSlugByCloud: {gcp: 'cloud-tasks'},
+        iconKey: 'messaging',
+        group: 'Integration',
+        order: 21,
+    },
     logs: {
         displayName: 'Logs',
         displayNameByCloud: {aws: 'CloudWatch Logs', gcp: 'Cloud Logging'},
