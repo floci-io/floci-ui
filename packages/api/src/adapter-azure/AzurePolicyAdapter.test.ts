@@ -95,6 +95,7 @@ describe('AzurePolicyAdapter', () => {
         const body = (value: unknown[], nextLink?: string) => new Response(JSON.stringify({value, ...(nextLink ? {nextLink} : {})}))
         globalThis.fetch = (async (input: string) => {
             const url = String(input)
+            if (url.endsWith('/subscriptions')) return body([{subscriptionId: SUB}])
             if (url.includes('/policyAssignments')) return body([])
             return url.includes('page=2')
                 ? body([definition('second')])
@@ -104,9 +105,11 @@ describe('AzurePolicyAdapter', () => {
         expect((await adapter().list()).map((resource) => resource.name)).toEqual(['allowed-locations', 'second'])
 
         globalThis.fetch = (async (input: string) =>
-            String(input).includes('/policyAssignments')
-                ? body([])
-                : body([definition()], String(input))) as unknown as typeof fetch
+            String(input).endsWith('/subscriptions')
+                ? body([{subscriptionId: SUB}])
+                : String(input).includes('/policyAssignments')
+                    ? body([])
+                    : body([definition()], String(input))) as unknown as typeof fetch
         await expect(adapter().list()).rejects.toThrow('pagination loop')
     })
 
