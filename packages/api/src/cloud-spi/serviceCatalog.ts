@@ -213,7 +213,7 @@ export const SERVICE_CATALOG = {
         displayName: 'Load Balancing',
         displayNameByCloud: {aws: 'ELB'},
         description: 'Distribute incoming traffic across application targets.',
-        docsSlugByCloud: {aws: 'elb'},
+        docsSlugByCloud: {aws: 'elb', oci: 'load-balancer'},
         iconKey: 'loadbalancing',
         group: 'Networking',
         order: 20,
