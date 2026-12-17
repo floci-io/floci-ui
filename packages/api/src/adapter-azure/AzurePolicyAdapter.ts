@@ -53,6 +53,7 @@ function withCreateLock<T>(key: string, action: () => Promise<T>): Promise<T> {
 
 interface ArmList<T> {
     value?: T[]
+    nextLink?: string | null
 }
 
 interface ArmPolicy {
@@ -154,8 +155,21 @@ export class AzurePolicyAdapter implements CloudServiceAdapter {
         await this.client.fetch(`${armId}?api-version=${API_VERSION}`, {method: 'DELETE'}, {emptyOnNotFound: true})
     }
 
+    /** Follows nextLink, as the other Azure adapters do, and refuses a loop. */
     private async armList(path: string): Promise<ArmPolicy[]> {
-        return (await this.json<ArmList<ArmPolicy>>(path))?.value ?? []
+        const policies: ArmPolicy[] = []
+        const seen = new Set<string>()
+        let next: string | null = path
+        while (next) {
+            if (seen.has(next) || seen.size >= 100) throw new RuntimeError('Azure runtime returned a pagination loop')
+            seen.add(next)
+            const page: ArmList<ArmPolicy> | null = await this.json<ArmList<ArmPolicy>>(next)
+            policies.push(...(page?.value ?? []))
+            if (!page?.nextLink) break
+            const url: URL = new URL(page.nextLink, this.client.endpoint)
+            next = url.pathname + url.search
+        }
+        return policies
     }
 
     /** The runtime ignores the subscription id, but a real one keeps the emitted ids honest. */

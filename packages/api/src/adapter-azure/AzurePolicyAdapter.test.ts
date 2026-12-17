@@ -91,6 +91,25 @@ describe('AzurePolicyAdapter', () => {
         expect(resources[1].metadata.parameterValues).toEqual(['allowed: eastus'])
     })
 
+    test('follows nextLink so later policies are listed, and refuses a loop', async () => {
+        const body = (value: unknown[], nextLink?: string) => new Response(JSON.stringify({value, ...(nextLink ? {nextLink} : {})}))
+        globalThis.fetch = (async (input: string) => {
+            const url = String(input)
+            if (url.includes('/policyAssignments')) return body([])
+            return url.includes('page=2')
+                ? body([definition('second')])
+                : body([definition()], `${ENDPOINT}/subscriptions/${SUB}/${AUTH}/policyDefinitions?api-version=2025-03-01&page=2`)
+        }) as unknown as typeof fetch
+
+        expect((await adapter().list()).map((resource) => resource.name)).toEqual(['allowed-locations', 'second'])
+
+        globalThis.fetch = (async (input: string) =>
+            String(input).includes('/policyAssignments')
+                ? body([])
+                : body([definition()], String(input))) as unknown as typeof fetch
+        await expect(adapter().list()).rejects.toThrow('pagination loop')
+    })
+
     test('is empty when the runtime has none', async () => {
         runtimeStub()
         expect(await adapter().list()).toEqual([])
