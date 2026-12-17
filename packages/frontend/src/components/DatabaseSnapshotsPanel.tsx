@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Camera, Loader2, Plus, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -24,6 +24,9 @@ export interface DatabaseSnapshotsPanelProps {
   restoreCapability?: CapabilitySchema<DatabaseActionName>;
   runtimeReachable: boolean;
 }
+
+// An instance id holds 63 characters at most; "-restored" takes 9 of them.
+const MAX_SOURCE_LENGTH = 54;
 
 export function DatabaseSnapshotsPanel({
   cloud,
@@ -90,13 +93,23 @@ export function DatabaseSnapshotsPanel({
     },
   });
 
+  const busy = deleteMut.isPending || restoreMut.isPending;
+
+  // Snapshot names repeat across accounts and regions, so an open confirmation or form must not follow a switch.
+  const scopeKey = scope.join("|");
+  useEffect(() => {
+    setConfirmDelete(null);
+    setRestoreTarget(null);
+    setRestoredInstance(null);
+  }, [scopeKey]);
+
   const openRestore = (snapshot: DatabaseSnapshot) => {
     setConfirmDelete(null);
     deleteMut.reset();
     restoreMut.reset();
     setRestoredInstance(null);
     setRestoreTarget(snapshot.name);
-    setRestoreInstanceId(snapshot.instanceIdentifier ? `${snapshot.instanceIdentifier}-restored` : "");
+    setRestoreInstanceId(snapshot.instanceIdentifier ? `${snapshot.instanceIdentifier.slice(0, MAX_SOURCE_LENGTH)}-restored` : "");
     setRestoreInstanceClass("");
   };
 
@@ -333,7 +346,7 @@ export function DatabaseSnapshotsPanel({
                       <button
                         className="button"
                         type="button"
-                        disabled={!canRestore || restoreMut.isPending}
+                        disabled={!canRestore || busy}
                         title={restoreCapability?.reason}
                         onClick={() => openRestore(snapshot)}
                       >
@@ -343,7 +356,7 @@ export function DatabaseSnapshotsPanel({
                       <button
                         className="button"
                         type="button"
-                        disabled={!canDelete || deleteMut.isPending}
+                        disabled={!canDelete || busy}
                         title={deleteCapability?.reason}
                         onClick={() => openDeleteConfirm(snapshot)}
                       >

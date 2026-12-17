@@ -207,7 +207,7 @@ export function createCloudRoutes(
         if (!isCloudProvider(cloud)) throw new NotFoundError('Unknown cloud')
 
         return withRuntime(c, async () => {
-            const input = await c.req.json<RestoreDatabaseSnapshotInput>()
+            const input = await jsonBody<RestoreDatabaseSnapshotInput>(c)
             const instance = await svc(c).restoreDatabaseSnapshot(cloud, c.req.param('snapshotId'), input)
             return c.json(instance, 201)
         })

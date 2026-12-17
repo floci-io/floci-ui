@@ -215,6 +215,23 @@ describe('database snapshot routes', () => {
         expect(delegated).toEqual(['orders-db-snapshot-1', input])
     })
 
+    test('rejects a restore body that is not a JSON object with a validation error', async () => {
+        const app = appWithRoutes([mockAdapter('aws', {
+            service: 'database',
+            schema: awsDatabaseSchema,
+            restoreDatabaseSnapshot: async () => { throw new Error('must not be reached') },
+        })])
+
+        for (const body of ['null', '[]', '{not json']) {
+            const res = await app.request('/api/clouds/aws/services/database/snapshots/orders-db-snapshot-1/restore', {
+                method: 'POST',
+                headers: {'content-type': 'application/json'},
+                body,
+            })
+            expect(res.status).toBe(400)
+        }
+    })
+
     test('returns 501 when the database adapter lacks delete or restore', async () => {
         const app = appWithRoutes([mockAdapter('aws', {
             service: 'database',
