@@ -77,6 +77,23 @@ describe('OCI DNS', () => {
         ])
     })
 
+    test('a repeated record page token is an error, not a complete list', async () => {
+        const {adapter} = setup((path) => {
+            if (path.includes('/records')) return Response.json({items: [nsRecord]}, {headers: {'opc-next-page': 'p2'}})
+            return Response.json(globalZone)
+        })
+
+        await expect(adapter.get(globalZone.id)).rejects.toThrow('repeated the record page')
+    })
+
+    test('accepts the underscore labels the runtime accepts', async () => {
+        const {adapter, calls} = setup(() => Response.json(globalZone, {status: 200}))
+
+        await adapter.create({values: {name: '_dmarc.example.com'}})
+
+        expect(JSON.parse(String(calls.at(-1)?.init.body)).name).toBe('_dmarc.example.com')
+    })
+
     test('a missing zone is null and a non zone id is refused', async () => {
         const {adapter} = setup(() => Response.json({code: 'NotAuthorizedOrNotFound', message: 'not found'}, {status: 404}))
         expect(await adapter.get(globalZone.id)).toBeNull()
@@ -101,7 +118,7 @@ describe('OCI DNS', () => {
 
     test('rejects an invalid name before a request', async () => {
         const {adapter, calls} = setup(() => Response.json({}))
-        for (const name of [undefined, '', 'bad name.example', '-shop.example', 'a'.repeat(254)]) {
+        for (const name of [undefined, '', 'bad name.example', '-shop.example', 'shop-.example', 'example..com', `${'a'.repeat(64)}.com`, 'a'.repeat(254)]) {
             await expect(adapter.create({values: {name}})).rejects.toBeInstanceOf(ValidationError)
         }
         expect(calls).toHaveLength(0)

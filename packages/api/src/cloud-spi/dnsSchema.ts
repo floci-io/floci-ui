@@ -12,6 +12,9 @@ const dnsFilters: FieldSchema[] = [{name: 'search', label: 'Search', type: 'text
 
 /** A domain name, optionally with the trailing root dot Route 53 itself returns. */
 export const ROUTE53_ZONE_NAME_PATTERN = '^[A-Za-z0-9]([A-Za-z0-9.\\-]*[A-Za-z0-9])?\\.?$'
+/** An OCI zone name: dot separated labels of up to 63 letters, digits, underscores or inner hyphens, with an optional trailing dot. */
+export const OCI_DNS_ZONE_NAME_PATTERN =
+    '^(?:[A-Za-z0-9_](?:[A-Za-z0-9_\\-]{0,61}[A-Za-z0-9_])?\\.)*[A-Za-z0-9_](?:[A-Za-z0-9_\\-]{0,61}[A-Za-z0-9_])?\\.?$'
 export const ROUTE53_ZONE_NAME_MAX_LENGTH = 253
 export const ROUTE53_COMMENT_MAX_LENGTH = 256
 export const ROUTE53_VPC_ID_PATTERN = '^vpc-[A-Za-z0-9]+$'
@@ -115,7 +118,7 @@ export function ociDnsSchema(): ServiceSchema {
                 span: true,
                 description: 'e.g. example.com. Created as a global primary zone, with its SOA and NS records.',
                 validation: {
-                    pattern: ROUTE53_ZONE_NAME_PATTERN,
+                    pattern: OCI_DNS_ZONE_NAME_PATTERN,
                     maxLength: ROUTE53_ZONE_NAME_MAX_LENGTH,
                     message: 'Use a domain name such as example.com.',
                 },

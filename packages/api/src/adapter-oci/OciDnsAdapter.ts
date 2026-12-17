@@ -1,6 +1,6 @@
 import {OciServiceAvailability} from './OciServiceAvailability'
 import {RuntimeError, ValidationError} from '../cloud-spi/errors'
-import {ROUTE53_ZONE_NAME_MAX_LENGTH, ROUTE53_ZONE_NAME_PATTERN, ociDnsSchema} from '../cloud-spi/dnsSchema'
+import {OCI_DNS_ZONE_NAME_PATTERN, ROUTE53_ZONE_NAME_MAX_LENGTH, ociDnsSchema} from '../cloud-spi/dnsSchema'
 import type {CloudResource, CloudServiceAdapter, CreateResourceInput, ResourceQuery, ServiceSchema} from '../cloud-spi/types'
 import {oci, type OciRuntimeClient} from '../oci'
 
@@ -19,7 +19,7 @@ import {oci, type OciRuntimeClient} from '../oci'
  */
 
 const API = '/20180115'
-const ZONE_NAME = new RegExp(ROUTE53_ZONE_NAME_PATTERN)
+const ZONE_NAME = new RegExp(OCI_DNS_ZONE_NAME_PATTERN)
 /** Bound on record pages, so a runtime that never stops paging cannot hang a request. */
 const MAX_PAGES = 100
 
@@ -115,7 +115,8 @@ export class OciDnsAdapter implements CloudServiceAdapter {
             records.push(...(body.items ?? []))
             if (page) seen.add(page)
             page = res.headers.get('opc-next-page')
-            if (!page || seen.has(page)) return records
+            if (!page) return records
+            if (seen.has(page)) throw new RuntimeError(`OCI DNS repeated the record page ${page}; refusing a partial list`)
         }
         if (page) throw new RuntimeError(`OCI DNS kept returning record pages after ${MAX_PAGES}; refusing a partial list`)
         return records
