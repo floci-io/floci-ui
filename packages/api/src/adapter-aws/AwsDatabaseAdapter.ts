@@ -9,6 +9,7 @@ import type {
     CreateResourceInput,
     DatabaseSnapshot,
     ResourceQuery,
+    RestoreDatabaseSnapshotInput,
     ServiceSchema,
     UpdateResourceInput,
 } from '../cloud-spi/types'
@@ -16,7 +17,7 @@ import {rdsService, type RdsInstance, type RdsSnapshot} from '../services/rds'
 
 type RdsServiceShape = Pick<
     typeof rdsService,
-    'listInstances' | 'describeInstance' | 'createInstance' | 'modifyInstance' | 'deleteInstance' | 'listSnapshots' | 'createSnapshot' | 'listOrderableInstanceClasses'
+    'listInstances' | 'describeInstance' | 'createInstance' | 'modifyInstance' | 'deleteInstance' | 'listSnapshots' | 'createSnapshot' | 'deleteSnapshot' | 'restoreFromSnapshot' | 'listOrderableInstanceClasses'
 >
 
 export class AwsDatabaseAdapter implements CloudServiceAdapter {
@@ -128,6 +129,19 @@ export class AwsDatabaseAdapter implements CloudServiceAdapter {
         const snapshotIdentifier = databaseSnapshotIdentifier(input.snapshotIdentifier)
         return snapshotToDatabaseSnapshot(
             await this.rdsService_.createSnapshot(sourceIdentifier, snapshotIdentifier),
+        )
+    }
+
+    async deleteDatabaseSnapshot(snapshotIdentifier: string): Promise<void> {
+        await this.rdsService_.deleteSnapshot(databaseSnapshotIdentifier(snapshotIdentifier))
+    }
+
+    async restoreDatabaseSnapshot(snapshotIdentifier: string, input: RestoreDatabaseSnapshotInput): Promise<CloudResource> {
+        const sourceSnapshot = databaseSnapshotIdentifier(snapshotIdentifier)
+        const targetIdentifier = instanceIdentifier(input.instanceIdentifier)
+        const instanceClass = stringValue(input.instanceClass) || undefined
+        return this.toResource(
+            await this.rdsService_.restoreFromSnapshot(sourceSnapshot, targetIdentifier, instanceClass),
         )
     }
 

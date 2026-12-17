@@ -164,6 +164,78 @@ describe('database snapshot routes', () => {
         expect(delegatedInput).toEqual(input)
     })
 
+    test('deletes a snapshot by the identifier in the path', async () => {
+        let deleted: string | undefined
+        const app = appWithRoutes([mockAdapter('aws', {
+            service: 'database',
+            schema: awsDatabaseSchema,
+            deleteDatabaseSnapshot: async (snapshotIdentifier) => {
+                deleted = snapshotIdentifier
+            },
+        })])
+
+        const res = await app.request('/api/clouds/aws/services/database/snapshots/orders-db-snapshot-1', {
+            method: 'DELETE',
+        })
+
+        expect(res.status).toBe(200)
+        expect(deleted).toBe('orders-db-snapshot-1')
+    })
+
+    test('restores an instance from the snapshot in the path', async () => {
+        let delegated: unknown[] = []
+        const app = appWithRoutes([mockAdapter('aws', {
+            service: 'database',
+            schema: awsDatabaseSchema,
+            restoreDatabaseSnapshot: async (snapshotIdentifier, input) => {
+                delegated = [snapshotIdentifier, input]
+                return {
+                    id: 'orders-restored',
+                    name: 'orders-restored',
+                    cloud: 'aws',
+                    service: 'database',
+                    type: 'db-instance',
+                    region: null,
+                    createdAt: null,
+                    status: 'creating',
+                    metadata: {},
+                }
+            },
+        })])
+        const input = {instanceIdentifier: 'orders-restored', instanceClass: 'db.t3.small'}
+
+        const res = await app.request('/api/clouds/aws/services/database/snapshots/orders-db-snapshot-1/restore', {
+            method: 'POST',
+            headers: {'content-type': 'application/json'},
+            body: JSON.stringify(input),
+        })
+
+        expect(res.status).toBe(201)
+        expect((await res.json()).id).toBe('orders-restored')
+        expect(delegated).toEqual(['orders-db-snapshot-1', input])
+    })
+
+    test('returns 501 when the database adapter lacks delete or restore', async () => {
+        const app = appWithRoutes([mockAdapter('aws', {
+            service: 'database',
+            schema: awsDatabaseSchema,
+        })])
+
+        const deleteRes = await app.request('/api/clouds/aws/services/database/snapshots/orders-db-snapshot-1', {
+            method: 'DELETE',
+        })
+        const restoreRes = await app.request('/api/clouds/aws/services/database/snapshots/orders-db-snapshot-1/restore', {
+            method: 'POST',
+            headers: {'content-type': 'application/json'},
+            body: JSON.stringify({instanceIdentifier: 'orders-restored'}),
+        })
+
+        expect(deleteRes.status).toBe(501)
+        expect((await deleteRes.json()).code).toBe('operation_not_supported')
+        expect(restoreRes.status).toBe(501)
+        expect((await restoreRes.json()).code).toBe('operation_not_supported')
+    })
+
     test('returns 501 when the database adapter lacks either snapshot method', async () => {
         const app = appWithRoutes([mockAdapter('aws', {
             service: 'database',

@@ -763,6 +763,14 @@ export function DynamicResourceView({
     databaseCapabilities,
     "createSnapshot",
   );
+  const deleteSnapshotCapability = capabilityFor(
+    databaseCapabilities,
+    "deleteSnapshot",
+  );
+  const restoreSnapshotCapability = capabilityFor(
+    databaseCapabilities,
+    "restoreSnapshot",
+  );
   const canUseRuntime = runtimeReachable && adapterAvailable;
   const canCreateResource =
     canUseRuntime && capabilityEnabled(createCapability);
@@ -837,6 +845,8 @@ export function DynamicResourceView({
               instances={resources}
               listCapability={listSnapshotCapability}
               createCapability={createSnapshotCapability}
+              deleteCapability={deleteSnapshotCapability}
+              restoreCapability={restoreSnapshotCapability}
               runtimeReachable={canUseRuntime}
             />
           ) : (

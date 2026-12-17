@@ -3,11 +3,13 @@ import {
     CreateDBInstanceCommand,
     CreateDBSnapshotCommand,
     DeleteDBInstanceCommand,
+    DeleteDBSnapshotCommand,
     DescribeDBInstancesCommand,
     DescribeDBSnapshotsCommand,
     DescribeOrderableDBInstanceOptionsCommand,
     ListTagsForResourceCommand,
     ModifyDBInstanceCommand,
+    RestoreDBInstanceFromDBSnapshotCommand,
     type RDSClient,
 } from '@aws-sdk/client-rds'
 import {ConflictError, ValidationError} from '../cloud-spi/errors'
@@ -19,11 +21,13 @@ type RdsCommand =
     | CreateDBInstanceCommand
     | CreateDBSnapshotCommand
     | DeleteDBInstanceCommand
+    | DeleteDBSnapshotCommand
     | DescribeDBInstancesCommand
     | DescribeDBSnapshotsCommand
     | DescribeOrderableDBInstanceOptionsCommand
     | ListTagsForResourceCommand
     | ModifyDBInstanceCommand
+    | RestoreDBInstanceFromDBSnapshotCommand
 
 type Responder = (command: RdsCommand) => unknown | Promise<unknown>
 
@@ -392,6 +396,105 @@ describe('AwsDatabaseAdapter', () => {
 
         for (const input of invalidInputs) {
             await expect(adapter.createDatabaseSnapshot(input)).rejects.toBeInstanceOf(ValidationError)
+        }
+        expect(commands).toHaveLength(0)
+    })
+
+    test('deletes a database snapshot by its identifier', async () => {
+        const {adapter, commands} = adapterWith(async (command) => {
+            expect(command).toBeInstanceOf(DeleteDBSnapshotCommand)
+            return {DBSnapshot: {DBSnapshotIdentifier: 'orders-db-snapshot-1', Status: 'deleted'}}
+        })
+
+        await adapter.deleteDatabaseSnapshot(' orders-db-snapshot-1 ')
+
+        expect((commands[0] as DeleteDBSnapshotCommand).input).toEqual({
+            DBSnapshotIdentifier: 'orders-db-snapshot-1',
+        })
+    })
+
+    test('rejects an invalid snapshot identifier on delete before calling RDS', async () => {
+        const {adapter, commands} = adapterWith(async () => ({}))
+
+        for (const identifier of ['', '1-orders', 'orders--snapshot', 'orders-snapshot-']) {
+            await expect(adapter.deleteDatabaseSnapshot(identifier)).rejects.toBeInstanceOf(ValidationError)
+        }
+        expect(commands).toHaveLength(0)
+    })
+
+    test('propagates provider errors from snapshot deletion', async () => {
+        const providerError = Object.assign(new Error('DBSnapshot orders-db-snapshot-1 not found.'), {
+            name: 'DBSnapshotNotFound',
+            $metadata: {httpStatusCode: 404},
+        })
+        const {adapter} = adapterWith(async () => {
+            throw providerError
+        })
+
+        await expect(adapter.deleteDatabaseSnapshot('orders-db-snapshot-1')).rejects.toBe(providerError)
+    })
+
+    test('restores a new instance from a snapshot with its identifier and class', async () => {
+        const {adapter, commands} = adapterWith(async (command) => {
+            if (command instanceof ListTagsForResourceCommand) return {TagList: []}
+            expect(command).toBeInstanceOf(RestoreDBInstanceFromDBSnapshotCommand)
+            const input = (command as RestoreDBInstanceFromDBSnapshotCommand).input
+            return {
+                DBInstance: {
+                    DBInstanceIdentifier: input.DBInstanceIdentifier,
+                    DBInstanceArn: `arn:aws:rds:us-east-1:000000000000:db:${input.DBInstanceIdentifier}`,
+                    DBInstanceClass: input.DBInstanceClass,
+                    Engine: 'postgres',
+                    DBInstanceStatus: 'creating',
+                },
+            }
+        })
+
+        const restored = await adapter.restoreDatabaseSnapshot(' orders-db-snapshot-1 ', {
+            instanceIdentifier: ' orders-restored ',
+            instanceClass: ' db.t3.small ',
+        })
+
+        expect((commands[0] as RestoreDBInstanceFromDBSnapshotCommand).input).toEqual({
+            DBSnapshotIdentifier: 'orders-db-snapshot-1',
+            DBInstanceIdentifier: 'orders-restored',
+            DBInstanceClass: 'db.t3.small',
+        })
+        expect(restored).toMatchObject({
+            id: 'orders-restored',
+            name: 'orders-restored',
+            service: 'database',
+            status: 'creating',
+            engine: 'postgres',
+            instanceClass: 'db.t3.small',
+        })
+    })
+
+    test('leaves the instance class to the snapshot when none is given', async () => {
+        const {adapter, commands} = adapterWith(async (command) => {
+            if (command instanceof ListTagsForResourceCommand) return {TagList: []}
+            return {DBInstance: {DBInstanceIdentifier: 'orders-restored'}}
+        })
+
+        await adapter.restoreDatabaseSnapshot('orders-db-snapshot-1', {instanceIdentifier: 'orders-restored', instanceClass: '  '})
+
+        expect((commands[0] as RestoreDBInstanceFromDBSnapshotCommand).input).toEqual({
+            DBSnapshotIdentifier: 'orders-db-snapshot-1',
+            DBInstanceIdentifier: 'orders-restored',
+        })
+    })
+
+    test('rejects invalid restore input before calling RDS', async () => {
+        const {adapter, commands} = adapterWith(async () => ({}))
+        const invalid: Array<[string, {instanceIdentifier: string}]> = [
+            ['', {instanceIdentifier: 'orders-restored'}],
+            ['orders-db-snapshot-1', {instanceIdentifier: ''}],
+            ['orders-db-snapshot-1', {instanceIdentifier: 'Orders_Restored'}],
+            ['orders--snapshot', {instanceIdentifier: 'orders-restored'}],
+        ]
+
+        for (const [snapshot, input] of invalid) {
+            await expect(adapter.restoreDatabaseSnapshot(snapshot, input)).rejects.toBeInstanceOf(ValidationError)
         }
         expect(commands).toHaveLength(0)
     })

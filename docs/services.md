@@ -87,9 +87,10 @@ Azure AI Search services: list, create, inspect and delete were verified against
 
 AWS API Gateway v2 via Floci core 2.6.0: HTTP and WebSocket APIs list and inspect correctly with the regenerated frozen lockfiles. The corrected schema also merges cleanly with current main. A separate integration against main passed 3425 API and 681 frontend tests, type-check, build and lint. No history was rewritten.
 
+AWS RDS snapshots via Floci core `latest-compat` on 2026-12-16: list, create, delete and restore into a new instance (with an optional instance class) were verified with adapter and route tests, through the API against the AWS CLI, and in the browser with populated and empty views.
+
 Known runtime gaps (the adapter is ready, the emulator is not):
 
-- RDS `CreateDBSnapshot`: Floci answers 501; listing works.
 - AKS clusters never leave `Failed` locally, so AKS stays read-only.
 
 Adding a service is a catalog row, a schema and an adapter, with no frontend change. See [AGENTS.md](../AGENTS.md).

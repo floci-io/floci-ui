@@ -1,13 +1,18 @@
 import { useState } from "react";
-import { Camera, Loader2, Plus, RefreshCw } from "lucide-react";
+import { Camera, Loader2, Plus, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createDatabaseSnapshot, listDatabaseSnapshots } from "@/api/cloudProxyClient";
+import {
+  createDatabaseSnapshot,
+  deleteDatabaseSnapshot,
+  listDatabaseSnapshots,
+  restoreDatabaseSnapshot,
+} from "@/api/cloudProxyClient";
 import { HttpError } from "@/api/HttpClient";
-import { useCloudQueryScope } from "@/api/queries/cloudQueries";
+import { isExplorerListKey, useCloudQueryScope } from "@/api/queries/cloudQueries";
 import { EmptyState } from "@/components/EmptyState";
 import { capabilityEnabled } from "@/lib/capabilities";
 import type { CloudProvider } from "@/types/cloud";
-import type { CloudResource } from "@/types/resource";
+import type { CloudResource, DatabaseSnapshot } from "@/types/resource";
 import type { CapabilitySchema, DatabaseActionName } from "@/types/schema";
 
 export interface DatabaseSnapshotsPanelProps {
@@ -15,6 +20,8 @@ export interface DatabaseSnapshotsPanelProps {
   instances: CloudResource[];
   listCapability?: CapabilitySchema<DatabaseActionName>;
   createCapability?: CapabilitySchema<DatabaseActionName>;
+  deleteCapability?: CapabilitySchema<DatabaseActionName>;
+  restoreCapability?: CapabilitySchema<DatabaseActionName>;
   runtimeReachable: boolean;
 }
 
@@ -23,6 +30,8 @@ export function DatabaseSnapshotsPanel({
   instances,
   listCapability,
   createCapability,
+  deleteCapability,
+  restoreCapability,
   runtimeReachable,
 }: DatabaseSnapshotsPanelProps) {
   const qc = useQueryClient();
@@ -30,9 +39,16 @@ export function DatabaseSnapshotsPanel({
   const [sourceInstance, setSourceInstance] = useState("");
   const [snapshotId, setSnapshotId] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [restoreTarget, setRestoreTarget] = useState<string | null>(null);
+  const [restoreInstanceId, setRestoreInstanceId] = useState("");
+  const [restoreInstanceClass, setRestoreInstanceClass] = useState("");
+  const [restoredInstance, setRestoredInstance] = useState<string | null>(null);
 
   const canList = runtimeReachable && capabilityEnabled(listCapability);
   const canCreate = runtimeReachable && capabilityEnabled(createCapability);
+  const canDelete = runtimeReachable && capabilityEnabled(deleteCapability);
+  const canRestore = runtimeReachable && capabilityEnabled(restoreCapability);
 
   const snapshotsQuery = useQuery({
     queryKey: ["database-snapshots", cloud, ...scope],
@@ -50,6 +66,57 @@ export function DatabaseSnapshotsPanel({
       void qc.invalidateQueries({ queryKey: ["database-snapshots", cloud] });
     },
   });
+
+  const deleteMut = useMutation({
+    mutationFn: (snapshotIdentifier: string) => deleteDatabaseSnapshot(cloud, snapshotIdentifier),
+    onSuccess: () => {
+      setConfirmDelete(null);
+      void qc.invalidateQueries({ queryKey: ["database-snapshots", cloud] });
+    },
+  });
+
+  const restoreMut = useMutation({
+    mutationFn: (input: { snapshotIdentifier: string; instanceIdentifier: string; instanceClass?: string }) =>
+      restoreDatabaseSnapshot(cloud, input.snapshotIdentifier, {
+        instanceIdentifier: input.instanceIdentifier,
+        ...(input.instanceClass ? { instanceClass: input.instanceClass } : {}),
+      }),
+    onSuccess: (instance) => {
+      setRestoreTarget(null);
+      setRestoredInstance(instance.name || instance.id);
+      void qc.invalidateQueries({
+        predicate: (query) => isExplorerListKey(query.queryKey, cloud, "database"),
+      });
+    },
+  });
+
+  const openRestore = (snapshot: DatabaseSnapshot) => {
+    setConfirmDelete(null);
+    deleteMut.reset();
+    restoreMut.reset();
+    setRestoredInstance(null);
+    setRestoreTarget(snapshot.name);
+    setRestoreInstanceId(snapshot.instanceIdentifier ? `${snapshot.instanceIdentifier}-restored` : "");
+    setRestoreInstanceClass("");
+  };
+
+  const openDeleteConfirm = (snapshot: DatabaseSnapshot) => {
+    setRestoreTarget(null);
+    restoreMut.reset();
+    deleteMut.reset();
+    setConfirmDelete(snapshot.name);
+  };
+
+  const handleRestoreSubmit = (e: React.FormEvent, snapshotIdentifier: string) => {
+    e.preventDefault();
+    const instanceIdentifier = restoreInstanceId.trim();
+    if (!instanceIdentifier || !canRestore || restoreMut.isPending) return;
+    restoreMut.mutate({
+      snapshotIdentifier,
+      instanceIdentifier,
+      instanceClass: restoreInstanceClass.trim() || undefined,
+    });
+  };
 
   const handleSourceChange = (newInstance: string) => {
     setSourceInstance(newInstance);
@@ -188,6 +255,12 @@ export function DatabaseSnapshotsPanel({
         </div>
       )}
 
+      {restoredInstance && (
+        <p role="status" className="muted compact-text" style={{ padding: "0 16px" }}>
+          Restoring {restoredInstance}. It is listed under Instances while it starts.
+        </p>
+      )}
+
       {!canList ? (
         <p className="muted compact-text" style={{ padding: "16px" }}>
           {listCapability?.reason ?? "Snapshot listing is not available."}
@@ -212,23 +285,144 @@ export function DatabaseSnapshotsPanel({
       ) : (
         <div className="snapshot-list" style={{ padding: "0 12px 12px" }}>
           {snapshotsQuery.data?.map((snapshot) => (
-            <div className="snapshot-row" key={snapshot.id || snapshot.name}>
-              <div>
-                <strong>{snapshot.name}</strong>
-                <span>
-                  {snapshot.instanceIdentifier
-                    ? `Instance: ${snapshot.instanceIdentifier}`
-                    : "Unknown instance"}
-                  {snapshot.createdAt
-                    ? ` · ${snapshot.createdAt}`
-                    : " · No creation timestamp"}
-                  {snapshot.engine ? ` · ${snapshot.engine}` : ""}
-                  {snapshot.version ? ` (${snapshot.version})` : ""}
-                </span>
+            <div key={snapshot.id || snapshot.name}>
+              <div className="snapshot-row">
+                <div>
+                  <strong>{snapshot.name}</strong>
+                  <span>
+                    {snapshot.instanceIdentifier
+                      ? `Instance: ${snapshot.instanceIdentifier}`
+                      : "Unknown instance"}
+                    {snapshot.createdAt
+                      ? ` · ${snapshot.createdAt}`
+                      : " · No creation timestamp"}
+                    {snapshot.engine ? ` · ${snapshot.engine}` : ""}
+                    {snapshot.version ? ` (${snapshot.version})` : ""}
+                  </span>
+                </div>
+                <div className="resource-table-tools">
+                  <span className="badge neutral">
+                    {snapshot.status ?? "unknown"}
+                  </span>
+                  {confirmDelete === snapshot.name ? (
+                    <>
+                      <span className="muted">Delete {snapshot.name}? This cannot be undone.</span>
+                      <button
+                        className="button danger"
+                        type="button"
+                        disabled={!canDelete || deleteMut.isPending}
+                        onClick={() => deleteMut.mutate(snapshot.name)}
+                      >
+                        <Trash2 size={14} />
+                        {deleteMut.isPending ? "Deleting..." : "Delete"}
+                      </button>
+                      <button
+                        className="button"
+                        type="button"
+                        disabled={deleteMut.isPending}
+                        onClick={() => {
+                          setConfirmDelete(null);
+                          deleteMut.reset();
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        className="button"
+                        type="button"
+                        disabled={!canRestore || restoreMut.isPending}
+                        title={restoreCapability?.reason}
+                        onClick={() => openRestore(snapshot)}
+                      >
+                        <RotateCcw size={14} />
+                        Restore
+                      </button>
+                      <button
+                        className="button"
+                        type="button"
+                        disabled={!canDelete || deleteMut.isPending}
+                        title={deleteCapability?.reason}
+                        onClick={() => openDeleteConfirm(snapshot)}
+                      >
+                        <Trash2 size={14} />
+                        Delete
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
-              <span className="badge neutral">
-                {snapshot.status ?? "unknown"}
-              </span>
+
+              {confirmDelete === snapshot.name && deleteMut.isError && (
+                <div role="alert" className="error-text compact-text" style={{ margin: "0 0 8px" }}>
+                  {deleteMut.error instanceof Error ? deleteMut.error.message : "Snapshot deletion failed."}
+                </div>
+              )}
+
+              {restoreTarget === snapshot.name && (
+                <div className="resource-create-inline" style={{ margin: "4px 0 12px" }}>
+                  <form onSubmit={(e) => handleRestoreSubmit(e, snapshot.name)} className="dynamic-form">
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="restore-instance-id-input">
+                        New DB Instance Identifier *
+                      </label>
+                      <input
+                        id="restore-instance-id-input"
+                        className="input"
+                        type="text"
+                        required
+                        value={restoreInstanceId}
+                        onChange={(e) => setRestoreInstanceId(e.target.value)}
+                        placeholder="e.g. orders-db-restored"
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="restore-instance-class-input">
+                        DB Instance Class
+                      </label>
+                      <input
+                        id="restore-instance-class-input"
+                        className="input"
+                        type="text"
+                        value={restoreInstanceClass}
+                        onChange={(e) => setRestoreInstanceClass(e.target.value)}
+                        placeholder="Same as the snapshot"
+                      />
+                    </div>
+
+                    {restoreMut.isError && (
+                      <div role="alert" className="error-text compact-text" style={{ marginTop: 8 }}>
+                        {restoreMut.error instanceof Error ? restoreMut.error.message : "Snapshot restore failed."}
+                      </div>
+                    )}
+
+                    <div className="form-actions" style={{ marginTop: 12 }}>
+                      <button
+                        className="button primary"
+                        type="submit"
+                        disabled={!canRestore || !restoreInstanceId.trim() || restoreMut.isPending}
+                        title={restoreCapability?.reason}
+                      >
+                        {restoreMut.isPending ? "Restoring…" : "Restore DB instance"}
+                      </button>
+                      <button
+                        className="button"
+                        type="button"
+                        disabled={restoreMut.isPending}
+                        onClick={() => {
+                          setRestoreTarget(null);
+                          restoreMut.reset();
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
             </div>
           ))}
         </div>

@@ -2,10 +2,12 @@ import {
   CreateDBInstanceCommand,
   CreateDBSnapshotCommand,
   DeleteDBInstanceCommand,
+  DeleteDBSnapshotCommand,
   DescribeDBInstancesCommand,
   DescribeDBSnapshotsCommand,
   DescribeOrderableDBInstanceOptionsCommand,
   ModifyDBInstanceCommand,
+  RestoreDBInstanceFromDBSnapshotCommand,
   type CreateDBInstanceCommandInput,
   type DBInstance,
   type DBSnapshot,
@@ -220,6 +222,27 @@ export function createRdsService(client: RDSClient = awsClients.rds) {
         }),
       );
       return toRdsSnapshot(res.DBSnapshot ?? {});
+    },
+
+    async deleteSnapshot(snapshotIdentifier: string): Promise<void> {
+      await client.send(
+        new DeleteDBSnapshotCommand({ DBSnapshotIdentifier: snapshotIdentifier }),
+      );
+    },
+
+    async restoreFromSnapshot(
+      snapshotIdentifier: string,
+      instanceIdentifier: string,
+      instanceClass?: string,
+    ): Promise<RdsInstance> {
+      const res = await client.send(
+        new RestoreDBInstanceFromDBSnapshotCommand({
+          DBSnapshotIdentifier: snapshotIdentifier,
+          DBInstanceIdentifier: instanceIdentifier,
+          ...(instanceClass ? { DBInstanceClass: instanceClass } : {}),
+        }),
+      );
+      return toRdsInstance(res.DBInstance ?? {});
     },
 
     async listOrderableInstanceClasses(engine: string): Promise<string[]> {
