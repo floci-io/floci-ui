@@ -231,9 +231,9 @@ export const SERVICE_CATALOG = {
     dns: {
         globalIn: ['aws'],
         displayName: 'DNS',
-        displayNameByCloud: {aws: 'Route 53'},
+        displayNameByCloud: {aws: 'Route 53', gcp: 'Cloud DNS'},
         description: 'Manage DNS zones and the records they hold.',
-        docsSlugByCloud: {aws: 'route53'},
+        docsSlugByCloud: {aws: 'route53', gcp: 'cloud-dns'},
         iconKey: 'networking',
         group: 'Networking',
         order: 40,
