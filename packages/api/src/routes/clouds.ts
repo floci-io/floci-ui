@@ -1,4 +1,5 @@
 import {Hono} from 'hono'
+import {databaseInsightsRequest} from '../cloud-spi/databaseInsights'
 import type {Context} from 'hono'
 import {HTTPException} from 'hono/http-exception'
 import type {
@@ -168,6 +169,16 @@ export function createCloudRoutes(
         }
 
         return c.json(schema)
+    })
+
+    app.post('/:cloud/services/database/resources/:id/insights', async (c) => {
+        const cloud = c.req.param('cloud')
+        if (!isCloudProvider(cloud)) throw new NotFoundError('Unknown cloud')
+        const parsed = databaseInsightsRequest.safeParse(await c.req.json<unknown>().catch(() => null))
+        if (!parsed.success) throw new ValidationError('Invalid Database Insights request.')
+        return withRuntime(c, async () => c.json(
+            await svc(c).databaseInsights(cloud, c.req.param('id'), parsed.data, c.req.raw.signal),
+        ))
     })
 
     app.get('/:cloud/services/database/snapshots', async (c) => {

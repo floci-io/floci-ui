@@ -1,3 +1,4 @@
+import type {DatabaseInsightsRequest} from './databaseInsights'
 // Derived from SERVICE_CATALOG so a new catalog row is a new service type.
 // This type-only cycle with serviceCatalog.ts is erased at compile time.
 import type {CloudServiceType, ServiceGroup} from './serviceCatalog'
@@ -862,6 +863,7 @@ export interface CloudServiceAdapter {
     putObject?(resourceId: string, key: string, body: Uint8Array, contentType: string): Promise<void>
     getObject?(resourceId: string, key: string): Promise<StorageObjectDownload>
     deleteObject?(resourceId: string, key: string): Promise<void>
+    databaseInsights?(id: string, input: DatabaseInsightsRequest, signal?: AbortSignal): Promise<unknown>
     listDatabaseSnapshots?(instanceIdentifier?: string): Promise<DatabaseSnapshot[]>
     createDatabaseSnapshot?(input: CreateDatabaseSnapshotInput): Promise<DatabaseSnapshot>
     listDatabaseOrderableInstanceClasses?(engine?: string): Promise<string[]>
