@@ -41,7 +41,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Provisioning | Configuration (AWS: AppConfig, Azure: App Configuration) | ✅ | ✅ | – | – |
 | Provisioning | CI/CD (AWS: CodeBuild) | ✅ | – | – | – |
 | Provisioning | Organizations | ✅ | – | – | 👁 |
-| Provisioning | Governance Rules | – | – | – | 👁 |
+| Provisioning | Governance Rules (Azure: Policy) | – | ✅ | – | 👁 |
 | Security | Identity | ✅ | ✅ | ✅ | ✅ |
 | Security | User Sign-in (AWS: Cognito, GCP: Identity Platform) | ✅ | – | 👁 | – |
 | Security | Secrets (AWS: Secrets Manager, Azure: Key Vault, GCP: Secret Manager, OCI: Vault Secrets) | ✅ | ✅ | ✅ | ✅ |
@@ -63,6 +63,8 @@ AWS EventBridge Scheduler list, inspect, create, and delete are verified with SD
 AWS EventBridge V2 event buses and SQS subscribers: list, inspect, create, and delete are verified with SDK-mocked adapter tests. Live Floci runtime integration has not been exercised.
 
 Azure Resource Groups list, inspect, create, and delete are verified with adapter tests and against Floci-AZ `latest` and `nightly`. Create refuses a name that is taken, in any case, instead of updating that group. Deleting a group removes the resources inside it only when the runtime is configured to cascade, as Azure does.
+
+Azure Policy lists, inspects, creates and deletes custom policy definitions and their assignments at subscription or resource group scope, verified with adapter tests and against Floci-AZ `latest` only. Floci-AZ seeds no built-in definitions, so none are listed. Create refuses a name that is taken instead of updating it, and a definition an assignment still uses cannot be deleted. Policy set definitions, exemptions, compliance states and management group scope are not wired.
 
 Azure Queue Storage messages: send (Put Message), receive (Get Messages), delete (with the id and pop receipt) and clear (Clear Messages) are verified with adapter tests and against Floci-AZ. A receive hides the messages for one second only, so a message read in the console is back on the queue almost at once, and its pop receipt still deletes it.
 
