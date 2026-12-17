@@ -27,11 +27,50 @@ export function awsEksSchema(): ServiceSchema {
         service: 'k8s',
         displayName: 'AWS EKS',
         resourceName: 'clusters',
-        fields: [],
-        actions: ['list', 'inspect'],
+        fields: [
+            {
+                name: 'clusterName',
+                label: 'Cluster name',
+                type: 'text',
+                required: true,
+                description: '1-100 letters, numbers, hyphens or underscores, starting with a letter or number.',
+                validation: {
+                    pattern: '^[0-9A-Za-z][A-Za-z0-9_\\-]{0,99}$',
+                    maxLength: 100,
+                    message: 'Use 1-100 letters, numbers, hyphens or underscores, starting with a letter or number.',
+                },
+            },
+            {
+                name: 'version',
+                label: 'Kubernetes version',
+                type: 'text',
+                required: false,
+                description: 'A minor version such as 1.30. Leave empty for the runtime default.',
+                validation: {pattern: '^[0-9]+\\.[0-9]+$', message: 'Use a minor version such as 1.30.'},
+            },
+            {
+                name: 'roleArn',
+                label: 'Cluster role ARN',
+                type: 'text',
+                required: true,
+                span: true,
+                description: 'The IAM role EKS uses for the control plane, such as arn:aws:iam::000000000000:role/eks-cluster.',
+            },
+            {
+                name: 'subnetIds',
+                label: 'Subnet IDs',
+                type: 'text',
+                required: true,
+                span: true,
+                description: 'One or more subnet IDs in the same VPC, separated by commas.',
+            },
+        ],
+        actions: ['list', 'create', 'inspect', 'delete'],
         capabilities: {
             resourceActions: [
                 {name: 'list', label: 'List clusters', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'create', label: 'Create cluster', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'delete', label: 'Delete cluster', enabled: true, status: 'available', runtimeRequired: true},
                 {name: 'inspect', label: 'Inspect cluster', enabled: true, status: 'available', runtimeRequired: false},
             ],
             kubernetesActions: [

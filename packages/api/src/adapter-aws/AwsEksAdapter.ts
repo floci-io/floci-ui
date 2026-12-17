@@ -1,4 +1,3 @@
-import {NotSupportedError} from '../cloud-spi/errors'
 import {awsEksSchema} from '../cloud-spi/eksSchema'
 import type {
     CloudResource,
@@ -19,6 +18,8 @@ type EksServiceShape = Pick<
     typeof eksService,
     | 'listClusters'
     | 'describeCluster'
+    | 'createCluster'
+    | 'deleteCluster'
     | 'listNodegroups'
     | 'createNodegroup'
     | 'deleteNodegroup'
@@ -51,12 +52,17 @@ export class AwsEksAdapter implements CloudServiceAdapter {
         }
     }
 
-    async create(_input: CreateResourceInput): Promise<CloudResource> {
-        throw new NotSupportedError('EKS cluster creation is not supported from the dynamic Cloud Explorer.')
+    async create(input: CreateResourceInput): Promise<CloudResource> {
+        const values = input.values
+        const name = clusterNameOf(values.clusterName ?? values.name)
+        const roleArn = roleArnOf(values.roleArn)
+        const subnetIds = subnetIdsOf(values.subnetIds)
+        const version = versionOf(values.version)
+        return toResource(await this.eks.createCluster({name, roleArn, subnetIds, ...(version ? {version} : {})}))
     }
 
-    async delete(_id: string): Promise<void> {
-        throw new NotSupportedError('EKS cluster deletion is not supported from the dynamic Cloud Explorer.')
+    async delete(id: string): Promise<void> {
+        await this.eks.deleteCluster(clusterNameOf(id))
     }
 
     async listKubernetesNodegroups(clusterId: string): Promise<KubernetesNodegroup[]> {
@@ -114,6 +120,50 @@ function toResource(cluster: EksCluster): CloudResource {
             tags: Object.entries(cluster.tags).map(([key, value]) => ({key, value})),
         },
     }
+}
+
+const CLUSTER_NAME_PATTERN = /^[0-9A-Za-z][A-Za-z0-9\-_]{0,99}$/
+const ROLE_ARN_PATTERN = /^arn:aws[a-z-]*:iam::\d{12}:role\/\S+$/
+const SUBNET_ID_PATTERN = /^subnet-[0-9a-f]+$/
+const VERSION_PATTERN = /^\d+\.\d+$/
+
+function text(value: unknown): string {
+    return typeof value === 'string' ? value.trim() : ''
+}
+
+function clusterNameOf(value: unknown): string {
+    const name = text(value)
+    if (!CLUSTER_NAME_PATTERN.test(name)) {
+        throw new ValidationError('clusterName must be 1-100 letters, numbers, hyphens or underscores, starting with a letter or number')
+    }
+    return name
+}
+
+function roleArnOf(value: unknown): string {
+    const arn = text(value)
+    if (!ROLE_ARN_PATTERN.test(arn)) {
+        throw new ValidationError('roleArn must be an IAM role ARN, such as arn:aws:iam::000000000000:role/eks-cluster')
+    }
+    return arn
+}
+
+function subnetIdsOf(value: unknown): string[] {
+    const list = Array.isArray(value) ? value.map(text) : text(value).split(',').map((item) => item.trim())
+    const subnets = [...new Set(list.filter(Boolean))]
+    if (subnets.length === 0) throw new ValidationError('At least one subnet ID is required')
+    const invalid = subnets.find((subnet) => !SUBNET_ID_PATTERN.test(subnet))
+    if (invalid) throw new ValidationError(`${invalid} is not a subnet ID`)
+    return subnets
+}
+
+function versionOf(value: unknown): string | undefined {
+    if (value !== undefined && value !== null && typeof value !== 'string') {
+        throw new ValidationError('version must be a string such as 1.30')
+    }
+    const version = text(value)
+    if (!version) return undefined
+    if (!VERSION_PATTERN.test(version)) throw new ValidationError('version must be a Kubernetes minor version, such as 1.30')
+    return version
 }
 
 function filterBySearch(resources: CloudResource[], search?: string): CloudResource[] {
