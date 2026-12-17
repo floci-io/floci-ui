@@ -102,8 +102,9 @@ export function awsDnsSchema(): ServiceSchema {
 
 /** A Cloud DNS managed zone name: lowercase letters, digits and hyphens, starting with a letter. */
 export const GCP_DNS_ZONE_NAME_PATTERN = '^[a-z](?:[a-z0-9\\-]{0,61}[a-z0-9])?$'
-/** A DNS name, with or without the trailing dot Cloud DNS requires (the adapter adds it). */
-export const GCP_DNS_NAME_PATTERN = '^[A-Za-z0-9]([A-Za-z0-9.\\-]*[A-Za-z0-9])?\\.?$'
+/** A DNS name of labels up to 63 letters, digits or inner hyphens, with or without the trailing dot Cloud DNS requires (the adapter adds it). */
+export const GCP_DNS_NAME_PATTERN =
+    '^(?:[A-Za-z0-9](?:[A-Za-z0-9\\-]{0,61}[A-Za-z0-9])?\\.)*[A-Za-z0-9](?:[A-Za-z0-9\\-]{0,61}[A-Za-z0-9])?\\.?$'
 
 export function gcpDnsSchema(): ServiceSchema {
     return {

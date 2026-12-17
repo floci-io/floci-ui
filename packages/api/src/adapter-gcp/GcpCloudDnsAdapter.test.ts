@@ -138,6 +138,9 @@ describe('GcpCloudDnsAdapter', () => {
             {name: 'shop-', dnsName: 'shop.example.'},
             {name: 'shop'},
             {name: 'shop', dnsName: 'bad name.'},
+            {name: 'shop', dnsName: 'a..b.com.'},
+            {name: 'shop', dnsName: 'foo.-example.'},
+            {name: 'shop', dnsName: `${'a'.repeat(64)}.com.`},
             {name: 'shop', dnsName: 'shop.example.', visibility: 'internal'},
         ]
 
@@ -166,6 +169,11 @@ describe('GcpCloudDnsAdapter', () => {
 
         record((sent) => (sent.url.endsWith('/_floci/health') ? json({services: {clouddns: 'running'}}) : json({})))
         expect(await adapter().resolveDescriptorOverride()).toEqual({})
+    })
+
+    test('is coming soon when the health report lists Cloud DNS but it is not running', async () => {
+        record((sent) => (sent.url.endsWith('/_floci/health') ? json({services: {clouddns: 'available'}}) : json({})))
+        expect(await adapter().resolveDescriptorOverride()).toMatchObject({availability: 'coming_soon'})
     })
 
     test('the schema advertises what the adapter performs', () => {

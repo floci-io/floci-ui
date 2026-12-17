@@ -161,7 +161,7 @@ export class GcpCloudDnsAdapter implements CloudServiceAdapter {
                 if (!res) throw new Error(`No response from ${path}`)
                 return res
             }, LEGACY_HEALTH.gcp)
-            if (health?.services && typeof health.services === 'object') value = 'clouddns' in health.services
+            if (health?.services && typeof health.services === 'object') value = (health.services as Record<string, unknown>).clouddns === 'running'
         } catch {
             // Reachability belongs to the shared runtime probe.
             value = true
