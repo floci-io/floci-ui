@@ -97,31 +97,35 @@ export class AzureAksAdapter implements CloudServiceAdapter {
         const location = optionalText(values.location) || azureLocation()
 
         const subscription = await this.subscription()
-        const groups = await this.json<ArmList<{name?: string}>>(
-            `/subscriptions/${subscription}/resourceGroups?api-version=2021-04-01`,
-        )
-        if (!groups?.value?.some((group) => group.name?.toLowerCase() === resourceGroup.toLowerCase())) {
-            throw new ValidationError(`Resource group ${resourceGroup} does not exist; create it first`)
-        }
-
         const path = this.clusterPath(subscription, resourceGroup, name)
-        if (await this.json<AksCluster>(path, {}, {emptyOnNotFound: true})) {
-            throw new ConflictError(`AKS cluster ${name} already exists in ${resourceGroup}`)
-        }
 
-        const created = await this.json<AksCluster>(path, {
-            method: 'PUT',
-            headers: {'content-type': 'application/json'},
-            body: JSON.stringify({
-                location,
-                properties: {
-                    dnsPrefix: `${name}-dns`,
-                    agentPoolProfiles: [{name: 'nodepool1', count, vmSize, osType: 'Linux', mode: 'System'}],
-                },
-            }),
+        // Two creates of one name could both see 404 and both PUT, and a PUT on a taken name updates it.
+        return withCreateLock(path.toLowerCase(), async () => {
+            const group = await this.json(
+                `/subscriptions/${subscription}/resourceGroups/${encodeURIComponent(resourceGroup)}?api-version=2021-04-01`,
+                {},
+                {emptyOnNotFound: true},
+            )
+            if (!group) throw new ValidationError(`Resource group ${resourceGroup} does not exist; create it first`)
+
+            if (await this.json<AksCluster>(path, {}, {emptyOnNotFound: true})) {
+                throw new ConflictError(`AKS cluster ${name} already exists in ${resourceGroup}`)
+            }
+
+            const created = await this.json<AksCluster>(path, {
+                method: 'PUT',
+                headers: {'content-type': 'application/json'},
+                body: JSON.stringify({
+                    location,
+                    properties: {
+                        dnsPrefix: dnsPrefixOf(name),
+                        agentPoolProfiles: [{name: 'nodepool1', count, vmSize, osType: 'Linux', mode: 'System'}],
+                    },
+                }),
+            })
+            if (!created) throw new RuntimeError('Floci-AZ returned no cluster for the create request')
+            return toResource(created)
         })
-        if (!created) throw new RuntimeError('Floci-AZ returned no cluster for the create request')
-        return toResource(created)
     }
 
     async delete(id: string): Promise<void> {
@@ -205,6 +209,24 @@ function toResource(cluster: AksCluster): CloudResource {
             tags: cluster.tags,
         },
     }
+}
+
+const createLocks = new Map<string, Promise<unknown>>()
+
+function withCreateLock<T>(key: string, action: () => Promise<T>): Promise<T> {
+    const previous = createLocks.get(key) ?? Promise.resolve()
+    const run = previous.catch(() => undefined).then(action)
+    const tracked = run.catch(() => undefined)
+    createLocks.set(key, tracked)
+    void tracked.then(() => {
+        if (createLocks.get(key) === tracked) createLocks.delete(key)
+    })
+    return run
+}
+
+/** AKS accepts 1 to 54 letters, digits and hyphens, so underscores become hyphens and the name is cut to leave room for the suffix. */
+function dnsPrefixOf(name: string): string {
+    return `${name.replace(/_/g, '-').slice(0, 50)}-dns`
 }
 
 const CLUSTER_NAME_PATTERN = /^[A-Za-z0-9](?:[-_A-Za-z0-9]{0,61}[A-Za-z0-9])?$/

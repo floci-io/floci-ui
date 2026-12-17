@@ -83,7 +83,7 @@ export function azureAksSchema(): ServiceSchema {
                 required: false,
                 defaultValue: '1',
                 description: 'Nodes in the system pool, 1 to 1000.',
-                validation: {pattern: '^[1-9][0-9]{0,3}$', message: 'Use a whole number from 1 to 1000.'},
+                validation: {pattern: '^(?:[1-9][0-9]{0,2}|1000)$', message: 'Use a whole number from 1 to 1000.'},
             },
             {
                 name: 'vmSize',

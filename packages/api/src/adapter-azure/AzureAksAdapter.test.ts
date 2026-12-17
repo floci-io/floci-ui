@@ -15,7 +15,7 @@ function adapter(): AzureAksAdapter {
     return new AzureAksAdapter(new AzureRestRuntimeClient(ENDPOINT, 'devstoreaccount1'))
 }
 
-function stubFetch(handler: (url: string, init?: RequestInit) => Response) {
+function stubFetch(handler: (url: string, init?: RequestInit) => Response | Promise<Response>) {
     const calls: Array<{url: string; init?: RequestInit}> = []
     globalThis.fetch = (async (url: string, init?: RequestInit) => {
         calls.push({url: String(url), init})
@@ -141,7 +141,7 @@ describe('AzureAksAdapter', () => {
     test('creates a cluster in an existing resource group with one system pool', async () => {
         const calls = stubFetch((url, init) => {
             if (url.endsWith('/subscriptions')) return json({value: [{subscriptionId: SUB}]})
-            if (url.includes('/resourceGroups?')) return json({value: [{name: 'rg-app'}]})
+            if (url.includes('/resourceGroups/rg-app?')) return json({name: 'rg-app'})
             if (init?.method === 'PUT') return json(cluster('dev', 'rg-app', 'Creating'), 201)
             return json({error: {code: 'ResourceNotFound'}}, 404)
         })
@@ -167,7 +167,7 @@ describe('AzureAksAdapter', () => {
     test('defaults to one Standard_DS2_v2 node', async () => {
         const calls = stubFetch((url, init) => {
             if (url.endsWith('/subscriptions')) return json({value: [{subscriptionId: SUB}]})
-            if (url.includes('/resourceGroups?')) return json({value: [{name: 'RG-App'}]})
+            if (url.includes('/resourceGroups/rg-app?')) return json({name: 'RG-App'})
             if (init?.method === 'PUT') return json(cluster('dev'), 201)
             return json({error: {code: 'ResourceNotFound'}}, 404)
         })
@@ -182,7 +182,7 @@ describe('AzureAksAdapter', () => {
     test('refuses a resource group that does not exist, without a PUT', async () => {
         const calls = stubFetch((url) => {
             if (url.endsWith('/subscriptions')) return json({value: [{subscriptionId: SUB}]})
-            return json({value: [{name: 'other'}]})
+            return json({error: {code: 'ResourceGroupNotFound'}}, 404)
         })
 
         await expect(adapter().create({values: {clusterName: 'dev', resourceGroup: 'rg-app'}})).rejects.toBeInstanceOf(ValidationError)
@@ -192,12 +192,53 @@ describe('AzureAksAdapter', () => {
     test('refuses to overwrite an existing cluster', async () => {
         const calls = stubFetch((url) => {
             if (url.endsWith('/subscriptions')) return json({value: [{subscriptionId: SUB}]})
-            if (url.includes('/resourceGroups?')) return json({value: [{name: 'rg-app'}]})
+            if (url.includes('/resourceGroups/rg-app?')) return json({name: 'rg-app'})
             return json(cluster('dev'))
         })
 
         await expect(adapter().create({values: {clusterName: 'dev', resourceGroup: 'rg-app'}})).rejects.toBeInstanceOf(ConflictError)
         expect(calls.some((call) => call.init?.method === 'PUT')).toBe(false)
+    })
+
+    test('derives a DNS prefix AKS accepts from an underscore or a long name', async () => {
+        const calls = stubFetch((url, init) => {
+            if (url.endsWith('/subscriptions')) return json({value: [{subscriptionId: SUB}]})
+            if (url.includes('/resourceGroups/rg-app?')) return json({name: 'rg-app'})
+            if (init?.method === 'PUT') return json(cluster('dev'), 201)
+            return json({error: {code: 'ResourceNotFound'}}, 404)
+        })
+
+        await adapter().create({values: {clusterName: 'dev_one', resourceGroup: 'rg-app'}})
+        await adapter().create({values: {clusterName: 'a'.repeat(63), resourceGroup: 'rg-app'}})
+
+        const prefixes = calls
+            .filter((call) => call.init?.method === 'PUT')
+            .map((call) => JSON.parse(String(call.init?.body)).properties.dnsPrefix as string)
+        expect(prefixes[0]).toBe('dev-one-dns')
+        expect(prefixes[1]).toMatch(/^a{50}-dns$/)
+        expect(prefixes[1].length).toBeLessThanOrEqual(54)
+    })
+
+    test('serialises two creates of the same cluster so the second sees the first', async () => {
+        let exists = false
+        const calls = stubFetch(async (url, init) => {
+            if (url.endsWith('/subscriptions')) return json({value: [{subscriptionId: SUB}]})
+            if (url.includes('/resourceGroups/rg-app?')) return json({name: 'rg-app'})
+            if (init?.method === 'PUT') {
+                await new Promise((resolve) => setTimeout(resolve, 10))
+                exists = true
+                return json(cluster('dev'), 201)
+            }
+            return exists ? json(cluster('dev')) : json({error: {code: 'ResourceNotFound'}}, 404)
+        })
+
+        const results = await Promise.allSettled([
+            adapter().create({values: {clusterName: 'dev', resourceGroup: 'rg-app'}}),
+            adapter().create({values: {clusterName: 'dev', resourceGroup: 'rg-app'}}),
+        ])
+
+        expect(results.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected'])
+        expect(calls.filter((call) => call.init?.method === 'PUT')).toHaveLength(1)
     })
 
     test('rejects invalid create input before calling the runtime', async () => {
