@@ -157,6 +157,9 @@ function subnetIdsOf(value: unknown): string[] {
 }
 
 function versionOf(value: unknown): string | undefined {
+    if (value !== undefined && value !== null && typeof value !== 'string') {
+        throw new ValidationError('version must be a string such as 1.30')
+    }
     const version = text(value)
     if (!version) return undefined
     if (!VERSION_PATTERN.test(version)) throw new ValidationError('version must be a Kubernetes minor version, such as 1.30')

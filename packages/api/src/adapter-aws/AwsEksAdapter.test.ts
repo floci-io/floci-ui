@@ -126,6 +126,13 @@ describe('AwsEksAdapter', () => {
         expect(sent[0]).toEqual({name: 'web', roleArn: ROLE, subnetIds: ['subnet-0a1']})
     })
 
+    test('rejects a version that is not a string instead of dropping it', async () => {
+        const adapter = new AwsEksAdapter(fakeEksService())
+
+        await expect(adapter.create({values: {clusterName: 'web', version: 1.3, roleArn: ROLE, subnetIds: ['subnet-0a1']}}))
+            .rejects.toThrow('version must be a string')
+    })
+
     test('rejects invalid cluster input before calling the runtime', async () => {
         let calls = 0
         const adapter = new AwsEksAdapter({
