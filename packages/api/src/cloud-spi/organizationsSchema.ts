@@ -185,7 +185,8 @@ export function awsOrganizationsSchema(): ServiceSchema {
  * Azure's rule for a management group name, as the runtime states it: ASCII letters,
  * digits, hyphens, underscores, parentheses and periods, 90 characters at most.
  */
-export const AZURE_MANAGEMENT_GROUP_NAME_PATTERN = '^[A-Za-z0-9_.\\(\\)\\-]{1,90}$'
+// "." and ".." are path steps once they reach the URL, so they cannot name a group.
+export const AZURE_MANAGEMENT_GROUP_NAME_PATTERN = '^(?!\\.{1,2}$)[A-Za-z0-9_.\\(\\)\\-]{1,90}$'
 export const AZURE_MANAGEMENT_GROUP_NAME_MESSAGE =
     '1 to 90 ASCII letters, digits, hyphens, underscores, parentheses and periods.'
 

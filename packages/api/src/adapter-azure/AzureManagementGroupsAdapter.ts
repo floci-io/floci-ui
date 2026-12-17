@@ -70,6 +70,8 @@ interface ArmManagementGroup {
 
 interface ArmList<T> {
     value?: T[]
+    '@nextLink'?: string | null
+    nextLink?: string | null
 }
 
 export class AzureManagementGroupsAdapter implements CloudServiceAdapter {
@@ -83,13 +85,30 @@ export class AzureManagementGroupsAdapter implements CloudServiceAdapter {
     }
 
     async list(query: ResourceQuery = {}): Promise<CloudResource[]> {
-        const body = await this.json<ArmList<ArmManagementGroup>>(`${BASE}?api-version=${API_VERSION}`)
-        const resources = (body?.value ?? []).map(toResource)
+        const resources = (await this.listAll()).map(toResource)
         const search = query.search?.trim().toLowerCase()
         return search
             ? resources.filter((resource) =>
                 [resource.name, String(resource.metadata.displayName ?? '')].some((text) => text.toLowerCase().includes(search)))
             : resources
+    }
+
+    /** Follows the list's next link, as the other Azure adapters do, and refuses a loop. */
+    private async listAll(): Promise<ArmManagementGroup[]> {
+        const groups: ArmManagementGroup[] = []
+        const seen = new Set<string>()
+        let next: string | null = `${BASE}?api-version=${API_VERSION}`
+        while (next) {
+            if (seen.has(next) || seen.size >= 100) throw new RuntimeError('Azure runtime returned a pagination loop')
+            seen.add(next)
+            const page: ArmList<ArmManagementGroup> | null = await this.json<ArmList<ArmManagementGroup>>(next)
+            groups.push(...(page?.value ?? []))
+            const link: string | null | undefined = page?.['@nextLink'] ?? page?.nextLink
+            if (!link) break
+            const url: URL = new URL(link, this.client.endpoint)
+            next = url.pathname + url.search
+        }
+        return groups
     }
 
     async get(id: string): Promise<CloudResource | null> {
@@ -164,6 +183,8 @@ function toResource(group: ArmManagementGroup): CloudResource {
         region: null,
         // ARM returns no creation time, only the last update, and inventing one would be fake data.
         createdAt: null,
+        // The tenant root group is named for the tenant, and the runtime refuses to delete it.
+        ...(name && name === group.properties?.tenantId ? {unavailableActions: {delete: 'The tenant root group cannot be deleted.'}} : {}),
         metadata: {
             provider: 'azure',
             resourceId: group.id,

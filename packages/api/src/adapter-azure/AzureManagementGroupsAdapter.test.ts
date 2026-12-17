@@ -53,8 +53,9 @@ function runtimeStub(initial: ReturnType<typeof group>[] = [group(ROOT, 'Tenant 
         const index = groups.findIndex((item) => item.name === name)
         if (method === 'PUT') {
             const body = JSON.parse(String(init?.body)) as Call['body']
+            const parentName = body?.properties?.details?.parent?.id?.split('/').pop() ?? ROOT
             groups.push(group(name, body?.properties?.displayName, {
-                details: {parent: {name: ROOT, displayName: 'Tenant Root Group', id: `${BASE}/${ROOT}`}},
+                details: {parent: {name: parentName, displayName: parentName, id: `${BASE}/${parentName}`}},
             }))
             return json(groups[groups.length - 1])
         }
@@ -113,6 +114,40 @@ describe('AzureManagementGroupsAdapter list and get', () => {
     })
 })
 
+describe('AzureManagementGroupsAdapter list paging and the root', () => {
+    test('follows the next link so later groups are listed', async () => {
+        const urls: string[] = []
+        globalThis.fetch = (async (input: string) => {
+            const url = String(input)
+            urls.push(url)
+            return url.includes('page=2')
+                ? json({value: [group('later')]})
+                : json({value: [group(ROOT, 'Tenant Root Group')], '@nextLink': `${ENDPOINT}${BASE}?api-version=2023-04-01&page=2`})
+        }) as unknown as typeof fetch
+
+        const names = (await adapter().list()).map((item) => item.name)
+
+        expect(names).toEqual([ROOT, 'later'])
+        expect(urls).toHaveLength(2)
+    })
+
+    test('stops on a next link that points back at a page already read', async () => {
+        globalThis.fetch = (async () =>
+            json({value: [group('a')], '@nextLink': `${ENDPOINT}${BASE}?api-version=2023-04-01`})) as unknown as typeof fetch
+
+        await expect(adapter().list()).rejects.toThrow('pagination loop')
+    })
+
+    test('the tenant root group has no delete, and another group does', async () => {
+        runtimeStub([group(ROOT, 'Tenant Root Group'), group('corp')])
+
+        const items = await adapter().list()
+
+        expect(items.find((item) => item.name === ROOT)?.unavailableActions?.delete).toBeTruthy()
+        expect(items.find((item) => item.name === 'corp')?.unavailableActions).toBeUndefined()
+    })
+})
+
 describe('AzureManagementGroupsAdapter create and delete', () => {
     test('creates a group under a parent and reads it back', async () => {
         const calls = runtimeStub()
@@ -123,6 +158,7 @@ describe('AzureManagementGroupsAdapter create and delete', () => {
         expect(put?.body?.properties?.displayName).toBe('Corp')
         expect(put?.body?.properties?.details?.parent?.id).toBe(`${BASE}/platform`)
         expect(created.id).toBe('corp')
+        expect(created.metadata.parentId).toBe('platform')
     })
 
     test('omits the parent when none is given, so the runtime places it under the root', async () => {
@@ -145,6 +181,8 @@ describe('AzureManagementGroupsAdapter create and delete', () => {
         const calls = runtimeStub()
 
         await expect(adapter().create({values: {name: 'bad name'}})).rejects.toBeInstanceOf(ValidationError)
+        await expect(adapter().create({values: {name: '.'}})).rejects.toBeInstanceOf(ValidationError)
+        await expect(adapter().create({values: {name: '..'}})).rejects.toBeInstanceOf(ValidationError)
         await expect(adapter().create({values: {}})).rejects.toBeInstanceOf(ValidationError)
         expect(calls).toHaveLength(0)
     })
