@@ -44,6 +44,7 @@ interface Task {
     dispatchCount?: number
     responseCount?: number
     httpRequest?: {url?: string; httpMethod?: string}
+    appEngineHttpRequest?: {relativeUri?: string; httpMethod?: string}
 }
 
 interface Page {
@@ -179,13 +180,19 @@ function toResource(queue: Queue): CloudResource {
 function toTask(task: Task): Record<string, unknown> {
     return {
         id: shortName(task.name ?? ''),
-        method: task.httpRequest?.httpMethod ?? null,
-        url: safeUrl(task.httpRequest?.url),
+        method: task.httpRequest?.httpMethod ?? task.appEngineHttpRequest?.httpMethod ?? null,
+        url: task.httpRequest ? safeUrl(task.httpRequest.url) : safePath(task.appEngineHttpRequest?.relativeUri),
         scheduleTime: task.scheduleTime ?? null,
         createTime: task.createTime ?? null,
         dispatchCount: task.dispatchCount ?? 0,
         responseCount: task.responseCount ?? 0,
     }
+}
+
+/** An App Engine task has a path on its own service, and its query can carry a token: only the path is shown. */
+function safePath(relativeUri: string | undefined): string | null {
+    const path = relativeUri?.split(/[?#]/)[0]
+    return path || null
 }
 
 /** A task URL can carry a user, a password or a signed query: none of them is shown. */

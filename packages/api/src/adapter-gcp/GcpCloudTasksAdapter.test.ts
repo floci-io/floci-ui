@@ -150,4 +150,16 @@ describe('GcpCloudTasksAdapter', () => {
         const schema = adapter().schema()
         expect(schema.capabilities?.resourceActions?.map((action) => action.name)).toEqual([...schema.actions, 'purgeQueue'])
     })
+    test('shows the method and path of an App Engine task without its query', async () => {
+        record((sent) =>
+            sent.url.endsWith('/tasks')
+                ? json({tasks: [{name: `${queue.name}/tasks/ae1`, appEngineHttpRequest: {httpMethod: 'POST', relativeUri: '/work?token=abc#x', headers: {Authorization: 'x'}}}]})
+                : json(queue),
+        )
+
+        const resource = await adapter().get('emails')
+
+        expect(resource?.metadata.tasks).toMatchObject([{id: 'ae1', method: 'POST', url: '/work'}])
+        expect(JSON.stringify(resource)).not.toContain('token')
+    })
 })

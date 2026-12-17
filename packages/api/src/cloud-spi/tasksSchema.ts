@@ -23,7 +23,7 @@ export function gcpCloudTasksSchema(): ServiceSchema {
                 type: 'text',
                 required: false,
                 description: 'Up to 500. Leave empty for the runtime default.',
-                validation: {pattern: '^[0-9]+(\\.[0-9]+)?$', message: 'Use a positive number up to 500.'},
+                validation: {pattern: '^(?:(?:[1-9][0-9]?|[1-4][0-9]{2})(?:\\.[0-9]+)?|500|0\\.[0-9]*[1-9][0-9]*)$', message: 'Use a positive number up to 500.'},
             },
             {
                 name: 'maxConcurrentDispatches',
@@ -31,7 +31,7 @@ export function gcpCloudTasksSchema(): ServiceSchema {
                 type: 'text',
                 required: false,
                 description: 'Up to 5000. Leave empty for the runtime default.',
-                validation: {pattern: '^[1-9][0-9]*$', message: 'Use a whole number up to 5000.'},
+                validation: {pattern: '^(?:[1-9][0-9]{0,2}|[1-4][0-9]{3}|5000)$', message: 'Use a whole number up to 5000.'},
             },
         ],
         updateFields: [
