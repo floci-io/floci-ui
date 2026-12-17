@@ -94,12 +94,7 @@ export class OciNotificationsAdapter implements CloudServiceAdapter {
         }
         const subscription = await this.client.json<OciSubscription>(`${API}/subscriptions/${encodeURIComponent(id)}`, {}, {emptyOnNotFound: true})
         if (!subscription) return null
-        let names = new Map<string, string>()
-        if (subscription.topicId) {
-            const topic = await this.client.json<OciTopic>(`${API}/topics/${encodeURIComponent(subscription.topicId)}`, {}, {emptyOnNotFound: true})
-            names = topicNames(topic ? [topic] : [])
-        }
-        return this.subscriptionResource(subscription, names)
+        return this.subscriptionResource(subscription, await this.topicNameFor(subscription.topicId))
     }
 
     async create(input: CreateResourceInput): Promise<CloudResource> {
@@ -134,8 +129,18 @@ export class OciNotificationsAdapter implements CloudServiceAdapter {
             endpoint,
         })
         if (!subscription?.id) throw new RuntimeError('OCI Notifications returned no subscription id')
-        const topic = await this.client.json<OciTopic>(`${API}/topics/${encodeURIComponent(topicId)}`, {}, {emptyOnNotFound: true})
-        return this.subscriptionResource(subscription, topicNames(topic ? [topic] : []))
+        return this.subscriptionResource(subscription, await this.topicNameFor(topicId))
+    }
+
+    /** The topic name only decorates a subscription, so a failed lookup must not fail a call that already succeeded. */
+    private async topicNameFor(topicId: string | undefined): Promise<Map<string, string>> {
+        if (!topicId) return new Map()
+        try {
+            const topic = await this.client.json<OciTopic>(`${API}/topics/${encodeURIComponent(topicId)}`, {}, {emptyOnNotFound: true})
+            return topicNames(topic ? [topic] : [])
+        } catch {
+            return new Map()
+        }
     }
 
     async delete(id: string): Promise<void> {
@@ -193,6 +198,8 @@ export class OciNotificationsAdapter implements CloudServiceAdapter {
             metadata: {
                 compartmentId: subscription.compartmentId,
                 topicId: subscription.topicId ?? null,
+                // The delete order puts a child before its parent.
+                parentId: subscription.topicId ?? null,
                 topicName,
                 protocol: subscription.protocol ?? null,
                 endpoint: subscription.endpoint ?? null,

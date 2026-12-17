@@ -131,6 +131,26 @@ describe('OCI Notifications', () => {
         expect(JSON.parse(String(calls[2].init.body)).protocol).toBe('ORACLE_FUNCTIONS')
     })
 
+    test('a created subscription is returned when the topic lookup fails', async () => {
+        const {adapter} = setup((path) => path.startsWith('/20181201/topics')
+            ? new Response('boom', {status: 500})
+            : Response.json(subscription))
+
+        const created = await adapter.create({values: {kind: 'subscription', topicId: topic.topicId, endpoint: 'https://example.com/hook'}})
+        const inspected = await adapter.get(subscription.id)
+
+        expect(created).toMatchObject({id: subscription.id, metadata: {topicName: null, topicId: topic.topicId}})
+        expect(inspected).toMatchObject({id: subscription.id, metadata: {topicName: null}})
+    })
+
+    test('a subscription names its topic as parent so a bulk delete removes it first', async () => {
+        const {adapter} = setup((path) => Response.json(path.startsWith('/20181201/topics') ? [topic] : [subscription]))
+
+        const items = await adapter.list()
+
+        expect(items.find((item) => item.type === 'subscription')?.metadata.parentId).toBe(topic.topicId)
+    })
+
     test('the runtime endpoint check reaches the caller', async () => {
         const {adapter} = setup(() => Response.json({code: 'InvalidParameter', message: 'endpoint must be an email address, got nope'}, {status: 400}))
         await expect(
