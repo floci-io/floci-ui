@@ -273,3 +273,31 @@ describe("the create form's button", () => {
     expect(screen.queryByRole("button", {name: "Create an alias"})).toBeNull();
   });
 });
+
+describe("a password field", () => {
+  const password: FieldSchema = {
+    name: "password",
+    label: "Password",
+    type: "password",
+    required: true,
+    validation: {minLength: 6, message: "Use a password of at least 6 characters."},
+  };
+
+  it("counts the characters as typed, spaces included", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(
+      <DynamicFormRenderer
+        schema={{...schema, fields: [password]}}
+        isSubmitting={false}
+        submitLabel="Create resource"
+        onSubmit={onSubmit}
+      />,
+    );
+
+    await user.type(screen.getByLabelText(/Password/), "abcde ");
+    await user.click(screen.getByRole("button", {name: "Create resource"}));
+
+    expect(onSubmit).toHaveBeenCalledWith({password: "abcde "});
+  });
+});
