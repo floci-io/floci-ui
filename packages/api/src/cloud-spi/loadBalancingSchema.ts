@@ -127,7 +127,7 @@ export function ociLoadBalancingSchema(): ServiceSchema {
                 defaultValue: '100',
                 visibleWhen: {field: 'shapeName', equals: 'flexible'},
                 description: '10 to 8000. The minimum is 10 Mbps.',
-                validation: {pattern: '^[1-9][0-9]{1,3}$', message: 'Use a whole number from 10 to 8000.'},
+                validation: {pattern: '^(?:[1-9][0-9]{1,2}|[1-7][0-9]{3}|8000)$', message: 'Use a whole number from 10 to 8000.'},
             },
             {
                 name: 'visibility',
