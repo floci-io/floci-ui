@@ -1,6 +1,6 @@
-import {azure, type AzureRuntimeClient} from '../azure'
-import {NotSupportedError, RuntimeError, ValidationError} from '../cloud-spi/errors'
-import {azureAksSchema} from '../cloud-spi/eksSchema'
+import {azure, azureLocation, type AzureRuntimeClient} from '../azure'
+import {ConflictError, RuntimeError, ValidationError} from '../cloud-spi/errors'
+import {AKS_DEFAULT_VM_SIZE, azureAksSchema} from '../cloud-spi/eksSchema'
 import type {
     CloudResource,
     CloudServiceAdapter,
@@ -11,22 +11,18 @@ import type {
 
 /**
  * Talks to the Floci-AZ runtime's ARM surface for
- * Microsoft.ContainerService/managedClusters — verified against `floci/floci-az`
- * 0.9.0:
+ * Microsoft.ContainerService/managedClusters, verified against `floci/floci-az`
+ * latest on 2026-12-16:
  *
- *   list GET /subscriptions/{s}/providers/Microsoft.ContainerService/managedClusters
- *   get  GET /subscriptions/{s}/resourceGroups/{rg}/providers/Microsoft.ContainerService/managedClusters/{n}
+ *   list   GET    /subscriptions/{s}/providers/Microsoft.ContainerService/managedClusters
+ *   get    GET    /subscriptions/{s}/resourceGroups/{rg}/providers/Microsoft.ContainerService/managedClusters/{n}
+ *   create PUT    same path, 201 with provisioningState Creating (k3s) or Succeeded (mocked)
+ *   delete DELETE same path, 202 long-running operation, then 404
  *
- * Read-only, and for a reason specific to this runtime rather than to the
- * category: GCP's GKE adapter does support create and delete, so "k8s is
- * read-only everywhere" is not true. What is true here is that a cluster created
- * against floci-az settles at `provisioningState: Failed` and stays there, and
- * `docker ps` shows nothing starts — unlike GKE on floci-gcp, which really
- * launches k3s. Advertising create would advertise something that cannot
- * succeed.
- *
- * `DELETE` does work on the runtime (202, and the cluster disappears), but a
- * delete-only surface in a category that cannot create is worse than none.
+ * With the Docker socket mounted a cluster is a k3s container and reaches
+ * Succeeded in seconds. Without it, and not mocked
+ * (FLOCI_AZ_SERVICES_AKS_MOCKED), a cluster settles at Failed: the console shows
+ * that state as the runtime reports it.
  */
 const API_VERSION = '2023-10-01'
 
@@ -92,12 +88,50 @@ export class AzureAksAdapter implements CloudServiceAdapter {
         return cluster ? toResource(cluster) : null
     }
 
-    async create(_input: CreateResourceInput): Promise<CloudResource> {
-        throw new NotSupportedError('AKS cluster creation is not supported from the dynamic Cloud Explorer.')
+    async create(input: CreateResourceInput): Promise<CloudResource> {
+        const values = input.values
+        const name = clusterNameOf(values.clusterName ?? values.name)
+        const resourceGroup = requiredText(values.resourceGroup, 'resourceGroup')
+        const count = nodeCountOf(values.nodeCount)
+        const vmSize = vmSizeOf(values.vmSize)
+        const location = optionalText(values.location) || azureLocation()
+
+        const subscription = await this.subscription()
+        const groups = await this.json<ArmList<{name?: string}>>(
+            `/subscriptions/${subscription}/resourceGroups?api-version=2021-04-01`,
+        )
+        if (!groups?.value?.some((group) => group.name?.toLowerCase() === resourceGroup.toLowerCase())) {
+            throw new ValidationError(`Resource group ${resourceGroup} does not exist; create it first`)
+        }
+
+        const path = this.clusterPath(subscription, resourceGroup, name)
+        if (await this.json<AksCluster>(path, {}, {emptyOnNotFound: true})) {
+            throw new ConflictError(`AKS cluster ${name} already exists in ${resourceGroup}`)
+        }
+
+        const created = await this.json<AksCluster>(path, {
+            method: 'PUT',
+            headers: {'content-type': 'application/json'},
+            body: JSON.stringify({
+                location,
+                properties: {
+                    dnsPrefix: `${name}-dns`,
+                    agentPoolProfiles: [{name: 'nodepool1', count, vmSize, osType: 'Linux', mode: 'System'}],
+                },
+            }),
+        })
+        if (!created) throw new RuntimeError('Floci-AZ returned no cluster for the create request')
+        return toResource(created)
     }
 
-    async delete(_id: string): Promise<void> {
-        throw new NotSupportedError('AKS cluster deletion is not supported from the dynamic Cloud Explorer.')
+    async delete(id: string): Promise<void> {
+        const {resourceGroup, name} = parseId(id)
+        const subscription = await this.subscription()
+        await this.json(this.clusterPath(subscription, resourceGroup, name), {method: 'DELETE'})
+    }
+
+    private clusterPath(subscription: string, resourceGroup: string, name: string): string {
+        return `/subscriptions/${subscription}/resourceGroups/${encodeURIComponent(resourceGroup)}/providers/Microsoft.ContainerService/managedClusters/${encodeURIComponent(name)}?api-version=${API_VERSION}`
     }
 
     /** The runtime ignores the subscription id, but a real one keeps ids honest. */
@@ -171,6 +205,42 @@ function toResource(cluster: AksCluster): CloudResource {
             tags: cluster.tags,
         },
     }
+}
+
+const CLUSTER_NAME_PATTERN = /^[A-Za-z0-9](?:[-_A-Za-z0-9]{0,61}[A-Za-z0-9])?$/
+const VM_SIZE_PATTERN = /^[A-Za-z0-9_]+$/
+
+function optionalText(value: unknown): string {
+    return typeof value === 'string' ? value.trim() : ''
+}
+
+function requiredText(value: unknown, field: string): string {
+    const text = optionalText(value)
+    if (!text) throw new ValidationError(`${field} is required`)
+    return text
+}
+
+function clusterNameOf(value: unknown): string {
+    const name = optionalText(value)
+    if (!CLUSTER_NAME_PATTERN.test(name)) {
+        throw new ValidationError('clusterName must be 1-63 letters, numbers, hyphens or underscores, starting and ending with a letter or number')
+    }
+    return name
+}
+
+function nodeCountOf(value: unknown): number {
+    if (value === undefined || value === null || (typeof value === 'string' && !value.trim())) return 1
+    const text = typeof value === 'number' ? String(value) : optionalText(value)
+    if (!/^[1-9][0-9]{0,3}$/.test(text) || Number(text) > 1000) {
+        throw new ValidationError('nodeCount must be a whole number from 1 to 1000')
+    }
+    return Number(text)
+}
+
+function vmSizeOf(value: unknown): string {
+    const size = optionalText(value) || AKS_DEFAULT_VM_SIZE
+    if (!VM_SIZE_PATTERN.test(size)) throw new ValidationError('vmSize must be a VM size name such as Standard_DS2_v2')
+    return size
 }
 
 /** ARM cannot address a cluster without its resource group, so the id carries both. */

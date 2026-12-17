@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, test} from 'bun:test'
 import {AzureAksAdapter} from './AzureAksAdapter'
 import {AzureRestRuntimeClient} from '../azure'
-import {NotSupportedError, ValidationError} from '../cloud-spi/errors'
+import {ConflictError, ValidationError} from '../cloud-spi/errors'
 
 const originalFetch = globalThis.fetch
 const ENDPOINT = 'http://localhost:4577'
@@ -138,17 +138,104 @@ describe('AzureAksAdapter', () => {
         await expect(adapter().get('rg-app/nope')).resolves.toBeNull()
     })
 
-    test('refuses create and delete because this runtime cannot provision a cluster', async () => {
-        // Deliberately a runtime-specific reason, not a category-wide one: GCP's
-        // GKE adapter does support create and delete, so "k8s is read-only
-        // everywhere" is false. What holds here is narrower and verified — the
-        // shipped floci-az config runs AKS unmocked with no Docker socket to
-        // start k3s with, so a created cluster sits at provisioningState Failed
-        // forever. Advertising create would be advertising a dead end.
-        const a = adapter()
+    test('creates a cluster in an existing resource group with one system pool', async () => {
+        const calls = stubFetch((url, init) => {
+            if (url.endsWith('/subscriptions')) return json({value: [{subscriptionId: SUB}]})
+            if (url.includes('/resourceGroups?')) return json({value: [{name: 'rg-app'}]})
+            if (init?.method === 'PUT') return json(cluster('dev', 'rg-app', 'Creating'), 201)
+            return json({error: {code: 'ResourceNotFound'}}, 404)
+        })
 
-        await expect(a.create({values: {name: 'prod'}})).rejects.toThrow(NotSupportedError)
-        await expect(a.delete('rg-app/prod')).rejects.toThrow(NotSupportedError)
+        const created = await adapter().create({
+            values: {clusterName: ' dev ', resourceGroup: 'rg-app', nodeCount: '3', vmSize: 'Standard_D2s_v3', location: 'westus'},
+        })
+
+        const put = calls.find((call) => call.init?.method === 'PUT')
+        expect(put?.url).toBe(
+            `${ENDPOINT}/subscriptions/${SUB}/resourceGroups/rg-app/providers/Microsoft.ContainerService/managedClusters/dev?api-version=2023-10-01`,
+        )
+        expect(JSON.parse(String(put?.init?.body))).toEqual({
+            location: 'westus',
+            properties: {
+                dnsPrefix: 'dev-dns',
+                agentPoolProfiles: [{name: 'nodepool1', count: 3, vmSize: 'Standard_D2s_v3', osType: 'Linux', mode: 'System'}],
+            },
+        })
+        expect(created).toMatchObject({id: 'rg-app/dev', name: 'dev', status: 'Creating'})
+    })
+
+    test('defaults to one Standard_DS2_v2 node', async () => {
+        const calls = stubFetch((url, init) => {
+            if (url.endsWith('/subscriptions')) return json({value: [{subscriptionId: SUB}]})
+            if (url.includes('/resourceGroups?')) return json({value: [{name: 'RG-App'}]})
+            if (init?.method === 'PUT') return json(cluster('dev'), 201)
+            return json({error: {code: 'ResourceNotFound'}}, 404)
+        })
+
+        await adapter().create({values: {clusterName: 'dev', resourceGroup: 'rg-app', nodeCount: '', vmSize: ''}})
+
+        const body = JSON.parse(String(calls.find((call) => call.init?.method === 'PUT')?.init?.body))
+        expect(body.properties.agentPoolProfiles[0]).toMatchObject({count: 1, vmSize: 'Standard_DS2_v2'})
+        expect(typeof body.location).toBe('string')
+    })
+
+    test('refuses a resource group that does not exist, without a PUT', async () => {
+        const calls = stubFetch((url) => {
+            if (url.endsWith('/subscriptions')) return json({value: [{subscriptionId: SUB}]})
+            return json({value: [{name: 'other'}]})
+        })
+
+        await expect(adapter().create({values: {clusterName: 'dev', resourceGroup: 'rg-app'}})).rejects.toBeInstanceOf(ValidationError)
+        expect(calls.some((call) => call.init?.method === 'PUT')).toBe(false)
+    })
+
+    test('refuses to overwrite an existing cluster', async () => {
+        const calls = stubFetch((url) => {
+            if (url.endsWith('/subscriptions')) return json({value: [{subscriptionId: SUB}]})
+            if (url.includes('/resourceGroups?')) return json({value: [{name: 'rg-app'}]})
+            return json(cluster('dev'))
+        })
+
+        await expect(adapter().create({values: {clusterName: 'dev', resourceGroup: 'rg-app'}})).rejects.toBeInstanceOf(ConflictError)
+        expect(calls.some((call) => call.init?.method === 'PUT')).toBe(false)
+    })
+
+    test('rejects invalid create input before calling the runtime', async () => {
+        const calls = stubFetch(() => json({}))
+        const invalid = [
+            {resourceGroup: 'rg-app'},
+            {clusterName: '-dev', resourceGroup: 'rg-app'},
+            {clusterName: 'dev_', resourceGroup: 'rg-app'},
+            {clusterName: 'a'.repeat(64), resourceGroup: 'rg-app'},
+            {clusterName: 'dev'},
+            {clusterName: 'dev', resourceGroup: 'rg-app', nodeCount: '0'},
+            {clusterName: 'dev', resourceGroup: 'rg-app', nodeCount: '1001'},
+            {clusterName: 'dev', resourceGroup: 'rg-app', nodeCount: '2.5'},
+            {clusterName: 'dev', resourceGroup: 'rg-app', vmSize: 'Standard DS2'},
+        ]
+
+        for (const values of invalid) {
+            await expect(adapter().create({values})).rejects.toBeInstanceOf(ValidationError)
+        }
+        expect(calls).toHaveLength(0)
+    })
+
+    test('deletes a cluster addressed by resource group and name', async () => {
+        const calls = stubFetch((url) => {
+            if (url.endsWith('/subscriptions')) return json({value: [{subscriptionId: SUB}]})
+            return new Response(null, {status: 202})
+        })
+
+        await adapter().delete('rg-app/prod')
+
+        const del = calls.find((call) => call.init?.method === 'DELETE')
+        expect(del?.url).toBe(
+            `${ENDPOINT}/subscriptions/${SUB}/resourceGroups/rg-app/providers/Microsoft.ContainerService/managedClusters/prod?api-version=2023-10-01`,
+        )
+    })
+
+    test('refuses to delete an id without a resource group', async () => {
+        await expect(adapter().delete('prod')).rejects.toBeInstanceOf(ValidationError)
     })
 
     test('sends the accept header the other Azure adapters send', async () => {
@@ -170,7 +257,9 @@ describe('AzureAksAdapter', () => {
         await expect(adapter().get('rg-app/prod')).resolves.toBeNull()
     })
 
-    test('advertises only list and inspect', () => {
-        expect(adapter().schema().actions).toEqual(['list', 'inspect'])
+    test('advertises list, create, inspect and delete', () => {
+        const schema = adapter().schema()
+        expect(schema.actions).toEqual(['list', 'create', 'inspect', 'delete'])
+        expect(schema.capabilities?.resourceActions?.map((action) => action.name).sort()).toEqual([...schema.actions].sort())
     })
 })

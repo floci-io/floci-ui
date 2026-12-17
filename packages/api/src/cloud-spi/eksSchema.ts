@@ -48,16 +48,71 @@ export function awsEksSchema(): ServiceSchema {
     }
 }
 
+export const AKS_DEFAULT_VM_SIZE = 'Standard_DS2_v2'
+
 export function azureAksSchema(): ServiceSchema {
     return {
         cloud: 'azure',
         service: 'k8s',
         displayName: 'Azure AKS',
         resourceName: 'clusters',
-        fields: [],
-        actions: ['list', 'inspect'],
+        fields: [
+            {
+                name: 'clusterName',
+                label: 'Cluster name',
+                type: 'text',
+                required: true,
+                description: '1-63 letters, numbers, hyphens or underscores, starting and ending with a letter or number.',
+                validation: {
+                    pattern: '^[A-Za-z0-9](?:[A-Za-z0-9_\\-]{0,61}[A-Za-z0-9])?$',
+                    maxLength: 63,
+                    message: 'Use 1-63 letters, numbers, hyphens or underscores, starting and ending with a letter or number.',
+                },
+            },
+            {
+                name: 'resourceGroup',
+                label: 'Resource group',
+                type: 'text',
+                required: true,
+                description: 'Must already exist: create one in Resource Groups.',
+            },
+            {
+                name: 'nodeCount',
+                label: 'Node count',
+                type: 'text',
+                required: false,
+                defaultValue: '1',
+                description: 'Nodes in the system pool, 1 to 1000.',
+                validation: {pattern: '^[1-9][0-9]{0,3}$', message: 'Use a whole number from 1 to 1000.'},
+            },
+            {
+                name: 'vmSize',
+                label: 'Node VM size',
+                type: 'text',
+                required: false,
+                defaultValue: AKS_DEFAULT_VM_SIZE,
+                description: 'The VM size of the system pool nodes, such as Standard_DS2_v2.',
+                validation: {pattern: '^[A-Za-z0-9_]+$', message: 'Use a VM size name such as Standard_DS2_v2.'},
+            },
+            {
+                name: 'location',
+                label: 'Location',
+                type: 'text',
+                required: false,
+                description: 'Defaults to the runtime location.',
+            },
+        ],
+        actions: ['list', 'create', 'inspect', 'delete'],
         filters: eksFilters,
         columns: eksColumns,
+        capabilities: {
+            resourceActions: [
+                {name: 'list', label: 'List clusters', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'create', label: 'Create cluster', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'delete', label: 'Delete cluster', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'inspect', label: 'Inspect cluster', enabled: true, status: 'available', runtimeRequired: false},
+            ],
+        },
     }
 }
 
