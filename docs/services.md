@@ -35,6 +35,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Integration | Event Buses (AWS: EventBridge V2) | ✅ | – | – | – |
 | Integration | Email (AWS: SES Mailbox) | 👁 | – | – | – |
 | Integration | Scheduler (AWS: EventBridge Scheduler, GCP: Cloud Scheduler) | ✅ | – | ✅ | – |
+| Integration | Task Queues (GCP: Cloud Tasks) | – | – | ✅ | – |
 | Integration | Workflows (AWS: Step Functions) | ✅ | – | – | – |
 | Provisioning | Resource Groups | – | ✅ | – | – |
 | Provisioning | Infrastructure as Code (AWS: CloudFormation, Azure: ARM Deployments) | ✅ | 👁 | – | – |
@@ -90,6 +91,8 @@ Azure AI Search services: list, create, inspect and delete were verified against
 
 
 AWS API Gateway v2 via Floci core 2.6.0: HTTP and WebSocket APIs list and inspect correctly with the regenerated frozen lockfiles. The corrected schema also merges cleanly with current main. A separate integration against main passed 3425 API and 681 frontend tests, type-check, build and lint. No history was rewritten.
+
+GCP Cloud Tasks via Floci-GCP latest on 2026-12-16: queues list with their state and rate limits, are created, paused, resumed, purged and deleted, and inspecting one lists its pending tasks. A task shows its method, URL without credentials or query, and timings, never its headers or body. Creating and running tasks is not offered. Verified with adapter tests, live against the runtime, and in the browser.
 
 OCI Notifications via Floci-OCI latest on 2026-12-16: topics and their subscriptions list, create, inspect and delete as rows of one view, filtered by type. A subscription picks its topic and is HTTPS, function or email; HTTPS and email subscriptions stay `PENDING` until confirmed, as the runtime reports. Inspecting a topic lists its subscriptions and their state. Verified with adapter tests, live against the runtime, and in the browser with empty and populated views.
 
