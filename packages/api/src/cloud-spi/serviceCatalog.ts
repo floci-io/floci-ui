@@ -423,9 +423,13 @@ export const SERVICE_CATALOG = {
     },
     governance: {
         displayName: 'Governance Rules',
+        displayNameByCloud: {azure: 'Policy'},
         description: 'Browse the governance rules an organization applies to its members.',
-        descriptionByCloud: {oci: 'Browse the governance rules a parent tenancy applies to its child tenancies.'},
-        docsSlugByCloud: {oci: 'governance-rules'},
+        descriptionByCloud: {
+            oci: 'Browse the governance rules a parent tenancy applies to its child tenancies.',
+            azure: 'Manage custom policy definitions and the assignments that apply them to a subscription or resource group.',
+        },
+        docsSlugByCloud: {oci: 'governance-rules', azure: 'policy'},
         iconKey: 'iam',
         group: 'Provisioning',
         order: 50,

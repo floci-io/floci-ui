@@ -71,6 +71,7 @@ import {AzureKeyVaultCertificatesAdapter} from './adapter-azure/AzureKeyVaultCer
 import {AzureKeyVaultKeysAdapter} from './adapter-azure/AzureKeyVaultKeysAdapter'
 import {AzureManagedIdentityAdapter} from './adapter-azure/AzureManagedIdentityAdapter'
 import {AzureResourceGroupsAdapter} from './adapter-azure/AzureResourceGroupsAdapter'
+import {AzurePolicyAdapter} from './adapter-azure/AzurePolicyAdapter'
 import {AzureManagementGroupsAdapter} from './adapter-azure/AzureManagementGroupsAdapter'
 import {AwsServerlessAdapter} from './adapter-aws/AwsServerlessAdapter'
 import {AwsParameterStoreAdapter} from './adapter-aws/AwsParameterStoreAdapter'
@@ -226,6 +227,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new AzureDeploymentsAdapter(),
         new AzureManagedIdentityAdapter(),
         new AzureResourceGroupsAdapter(),
+        new AzurePolicyAdapter(),
         new AzureManagementGroupsAdapter(),
     ])
 }
