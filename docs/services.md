@@ -25,7 +25,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Networking | Networking | 👁 | ✅ | ✅ | ✅ |
 | Networking | Load Balancing (AWS: ELB) | ✅ | – | – | – |
 | Networking | CDN (AWS: CloudFront) | ✅ | – | – | – |
-| Networking | DNS (AWS: Route 53) | ✅ | – | – | – |
+| Networking | DNS (AWS: Route 53, GCP: Cloud DNS) | ✅ | – | ✅ | – |
 | Integration | Messaging (AWS: SQS, Azure: Service Bus, GCP: Pub/Sub, OCI: Queue) | ✅ | ✅ | ✅ | ✅ |
 | Integration | API Gateway (Azure: API Management) | ✅ | 👁 | – | – |
 | Integration | Notifications (AWS: SNS) | ✅ | – | – | – |
@@ -40,8 +40,8 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Provisioning | Infrastructure as Code (AWS: CloudFormation, Azure: ARM Deployments) | ✅ | 👁 | – | – |
 | Provisioning | Configuration (AWS: AppConfig, Azure: App Configuration) | ✅ | ✅ | – | – |
 | Provisioning | CI/CD (AWS: CodeBuild) | ✅ | – | – | – |
-| Provisioning | Organizations | ✅ | – | – | 👁 |
-| Provisioning | Governance Rules | – | – | – | 👁 |
+| Provisioning | Organizations (Azure: Management Groups) | ✅ | ✅ | – | 👁 |
+| Provisioning | Governance Rules (Azure: Policy) | – | ✅ | – | 👁 |
 | Security | Identity | ✅ | ✅ | ✅ | ✅ |
 | Security | User Sign-in (AWS: Cognito, GCP: Identity Platform) | ✅ | – | 👁 | – |
 | Security | Secrets (AWS: Secrets Manager, Azure: Key Vault, GCP: Secret Manager, OCI: Vault Secrets) | ✅ | ✅ | ✅ | ✅ |
@@ -63,6 +63,10 @@ AWS EventBridge Scheduler list, inspect, create, and delete are verified with SD
 AWS EventBridge V2 event buses and SQS subscribers: list, inspect, create, and delete are verified with SDK-mocked adapter tests. Live Floci runtime integration has not been exercised.
 
 Azure Resource Groups list, inspect, create, and delete are verified with adapter tests and against Floci-AZ `latest` and `nightly`. Create refuses a name that is taken, in any case, instead of updating that group. Deleting a group removes the resources inside it only when the runtime is configured to cascade, as Azure does.
+
+Azure Policy lists, inspects, creates and deletes custom policy definitions and their assignments at subscription or resource group scope, verified with adapter tests and against Floci-AZ `latest` only. Floci-AZ seeds no built-in definitions, so none are listed. Create refuses a name that is taken instead of updating it, and a definition an assignment still uses cannot be deleted. Policy set definitions, exemptions, compliance states and management group scope are not wired.
+
+Azure Management Groups list, inspect, create, and delete are verified with adapter tests and against Floci-AZ `latest`. The tenant root group is listed and cannot be deleted. Create refuses a name that is taken, because a PUT on an existing group updates it and moves it to the root. A group must be empty to be deleted, so a group holding child groups or subscriptions answers a conflict. Inspect shows the parent, the child groups and the subscriptions placed in the group. Placing subscriptions and moving groups are not offered.
 
 Azure Queue Storage messages: send (Put Message), receive (Get Messages), delete (with the id and pop receipt) and clear (Clear Messages) are verified with adapter tests and against Floci-AZ. A receive hides the messages for one second only, so a message read in the console is back on the queue almost at once, and its pop receipt still deletes it.
 
@@ -88,6 +92,8 @@ Azure AI Search services: list, create, inspect and delete were verified against
 AWS API Gateway v2 via Floci core 2.6.0: HTTP and WebSocket APIs list and inspect correctly with the regenerated frozen lockfiles. The corrected schema also merges cleanly with current main. A separate integration against main passed 3425 API and 681 frontend tests, type-check, build and lint. No history was rewritten.
 
 Azure AKS via Floci-AZ latest on 2026-12-16: clusters are created in an existing resource group with a node count and VM size, and deleted. With the Docker socket a cluster is a k3s container that reaches `Succeeded` in seconds; the compose stack runs AKS mocked (`FLOCI_AZ_SERVICES_AKS_MOCKED`), which reports `Succeeded` at once. Without either, a cluster settles at `Failed`, and the console shows that state. Verified with adapter tests, live against the runtime, and in the browser.
+
+GCP Cloud DNS via Floci-GCP latest on 2026-12-16: public and private managed zones list, create (the DNS name gets its trailing dot) and delete, and inspecting a zone lists its record sets with type, TTL and data. Floci-GCP stores the records and answers no DNS queries. A zone that still holds records beyond its apex NS and SOA cannot be deleted, as in Cloud DNS. floci-gcp 0.14.0 does not serve Cloud DNS, so the service shows as coming soon there. Verified with adapter tests, live against the runtime, and in the browser.
 
 Known runtime gaps (the adapter is ready, the emulator is not):
 
