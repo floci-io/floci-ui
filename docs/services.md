@@ -7,7 +7,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Group | Service | AWS | Azure | GCP | OCI |
 |---|---|:-:|:-:|:-:|:-:|
 | Compute | Compute | ✅ | ✅ | ✅ | ✅ |
-| Compute | k8s Engine (AWS: EKS, Azure: AKS, GCP: GKE, OCI: OKE) | 👁 | 👁 | ✅ | ✅ |
+| Compute | k8s Engine (AWS: EKS, Azure: AKS, GCP: GKE, OCI: OKE) | 👁 | ✅ | ✅ | ✅ |
 | Compute | Serverless (OCI: Functions) | ✅ | ✅ | ✅ | ✅ |
 | Compute | Containers (AWS: ECS, Azure: Container Apps, GCP: Cloud Run) | ✅ | ✅ | ✅ | – |
 | Compute | Container Registry (AWS: ECR) | ✅ | ✅ | – | – |
@@ -91,12 +91,13 @@ Azure AI Search services: list, create, inspect and delete were verified against
 
 AWS API Gateway v2 via Floci core 2.6.0: HTTP and WebSocket APIs list and inspect correctly with the regenerated frozen lockfiles. The corrected schema also merges cleanly with current main. A separate integration against main passed 3425 API and 681 frontend tests, type-check, build and lint. No history was rewritten.
 
+Azure AKS via Floci-AZ latest on 2026-12-16: clusters are created in an existing resource group with a node count and VM size, and deleted. With the Docker socket a cluster is a k3s container that reaches `Succeeded` in seconds; the compose stack runs AKS mocked (`FLOCI_AZ_SERVICES_AKS_MOCKED`), which reports `Succeeded` at once. Without either, a cluster settles at `Failed`, and the console shows that state. Verified with adapter tests, live against the runtime, and in the browser.
+
 GCP Cloud DNS via Floci-GCP latest on 2026-12-16: public and private managed zones list, create (the DNS name gets its trailing dot) and delete, and inspecting a zone lists its record sets with type, TTL and data. Floci-GCP stores the records and answers no DNS queries. A zone that still holds records beyond its apex NS and SOA cannot be deleted, as in Cloud DNS. floci-gcp 0.14.0 does not serve Cloud DNS, so the service shows as coming soon there. Verified with adapter tests, live against the runtime, and in the browser.
 
 Known runtime gaps (the adapter is ready, the emulator is not):
 
 - RDS `CreateDBSnapshot`: Floci answers 501; listing works.
-- AKS clusters never leave `Failed` locally, so AKS stays read-only.
 
 Adding a service is a catalog row, a schema and an adapter, with no frontend change. See [AGENTS.md](../AGENTS.md).
 

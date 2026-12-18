@@ -76,6 +76,11 @@ services:
     profiles: ["multicloud"]
     ports:
       - "4577:4577"
+    environment:
+      # An AKS cluster is a real k3s container only with the Docker socket mounted;
+      # without it a created cluster settles at Failed. Mock mode reports Succeeded
+      # at once, so create and delete work in the Cloud Explorer.
+      FLOCI_AZ_SERVICES_AKS_MOCKED: "true"
     networks:
       - floci_default
 
