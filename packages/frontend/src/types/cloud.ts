@@ -17,6 +17,7 @@ export type KnownCloudServiceType =
     | 'configuration'
     | 'email'
     | 'scheduler'
+    | 'tasks'
     | 'workflows'
 
 /**

@@ -60,6 +60,7 @@ const LaunchInstanceForm = lazyPanel(() => import("@/components/ComputePanel").t
 const NetworkingPanel = lazyPanel(() => import("@/components/NetworkingPanel").then((m) => m.NetworkingPanel));
 const ServerlessInvokePanel = lazyPanel(() => import("@/components/ServerlessInvokePanel").then((m) => m.ServerlessInvokePanel));
 const WorkflowExecutionsPanel = lazyPanel(() => import("@/components/WorkflowExecutionsPanel").then((m) => m.WorkflowExecutionsPanel));
+const TaskQueuePanel = lazyPanel(() => import("@/components/TaskQueuePanel").then((m) => m.TaskQueuePanel));
 const DatabaseSnapshotsPanel = lazyPanel(() => import("@/components/DatabaseSnapshotsPanel").then((m) => m.DatabaseSnapshotsPanel));
 const AppConfigPanel = lazyPanel(() => import("@/components/AppConfigPanel").then((m) => m.AppConfigPanel));
 const KmsCryptoPanel = lazyPanel(() => import("@/components/KmsCryptoPanel").then((m) => m.KmsCryptoPanel));
@@ -1332,6 +1333,19 @@ export function DynamicResourceView({
           runtimeReachable={canUseRuntime}
           canSet={capabilityFor(resourceCapabilities, "setValue") !== undefined}
           onChanged={() => {
+            void qc.invalidateQueries({queryKey: cloudQueryKeys.explorerResource(cloud, service, accountId, region, activeSelected.id)});
+          }}
+        />
+      )}
+      {service === "tasks" && activeSelected && (
+        <TaskQueuePanel
+          key={`${cloud}:${activeSelected.id}`}
+          cloud={cloud}
+          service={service}
+          resource={activeSelected}
+          capability={capabilityFor(resourceCapabilities, "purgeQueue")}
+          runtimeReachable={canUseRuntime}
+          onPurged={() => {
             void qc.invalidateQueries({queryKey: cloudQueryKeys.explorerResource(cloud, service, accountId, region, activeSelected.id)});
           }}
         />

@@ -85,3 +85,79 @@ export function awsLoadBalancingSchema(): ServiceSchema {
         columns: loadBalancerColumns,
     }
 }
+
+export const OCI_LB_SHAPES = ['flexible', '10Mbps-Micro', '10Mbps', '100Mbps', '400Mbps', '8000Mbps'] as const
+
+export function ociLoadBalancingSchema(): ServiceSchema {
+    return {
+        cloud: 'oci',
+        service: 'loadbalancing',
+        displayName: 'OCI Load Balancer',
+        resourceName: 'load balancers',
+        fields: [
+            {
+                name: 'name',
+                label: 'Load balancer name',
+                type: 'text',
+                required: true,
+                validation: {minLength: 1, maxLength: 255, message: 'Use a name of up to 255 characters.'},
+            },
+            {
+                name: 'subnetId',
+                label: 'Subnet OCID',
+                type: 'text',
+                required: true,
+                span: true,
+                description: 'A subnet from Virtual Cloud Networks, such as ocid1.subnet.oc1...',
+                validation: {pattern: '^ocid1\\.subnet\\.\\S+$', message: 'Use a subnet OCID.'},
+            },
+            {
+                name: 'shapeName',
+                label: 'Shape',
+                type: 'select',
+                required: false,
+                defaultValue: 'flexible',
+                options: OCI_LB_SHAPES.map((shape) => ({value: shape, label: shape})),
+            },
+            {
+                name: 'maximumBandwidthInMbps',
+                label: 'Maximum bandwidth (Mbps)',
+                type: 'text',
+                required: false,
+                defaultValue: '100',
+                visibleWhen: {field: 'shapeName', equals: 'flexible'},
+                description: '10 to 8000. The minimum is 10 Mbps.',
+                validation: {pattern: '^(?:[1-9][0-9]{1,2}|[1-7][0-9]{3}|8000)$', message: 'Use a whole number from 10 to 8000.'},
+            },
+            {
+                name: 'visibility',
+                label: 'Visibility',
+                type: 'select',
+                required: false,
+                defaultValue: 'public',
+                options: [
+                    {value: 'public', label: 'Public'},
+                    {value: 'private', label: 'Private'},
+                ],
+            },
+        ],
+        actions: ['list', 'create', 'inspect', 'delete'],
+        capabilities: {
+            resourceActions: [
+                {name: 'list', label: 'List load balancers', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'create', label: 'Create load balancer', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'inspect', label: 'Inspect load balancer', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'delete', label: 'Delete load balancer', enabled: true, status: 'available', runtimeRequired: true},
+            ],
+        },
+        filters: loadBalancerFilters,
+        columns: [
+            {name: 'name', label: 'Name'},
+            {name: 'status', label: 'State', format: 'badge'},
+            {name: 'shape', label: 'Shape', path: 'metadata.shapeName'},
+            {name: 'ipAddress', label: 'IP address', path: 'metadata.ipAddress', format: 'code', emptyText: '-'},
+            {name: 'visibility', label: 'Visibility', path: 'metadata.visibility'},
+            {name: 'createdAt', label: 'Created', format: 'datetime'},
+        ],
+    }
+}
