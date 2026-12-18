@@ -180,3 +180,75 @@ export function awsOrganizationsSchema(): ServiceSchema {
         columns: awsOrganizationsColumns,
     }
 }
+
+/**
+ * Azure's rule for a management group name, as the runtime states it: ASCII letters,
+ * digits, hyphens, underscores, parentheses and periods, 90 characters at most.
+ */
+// "." and ".." are path steps once they reach the URL, so they cannot name a group.
+export const AZURE_MANAGEMENT_GROUP_NAME_PATTERN = '^(?!\\.{1,2}$)[A-Za-z0-9_.\\(\\)\\-]{1,90}$'
+export const AZURE_MANAGEMENT_GROUP_NAME_MESSAGE =
+    '1 to 90 ASCII letters, digits, hyphens, underscores, parentheses and periods.'
+
+const azureManagementGroupsColumns: TableColumnSchema[] = [
+    {name: 'name', label: 'Name'},
+    {name: 'displayName', label: 'Display name', path: 'metadata.displayName', emptyText: '-'},
+    {name: 'tenantId', label: 'Tenant', path: 'metadata.tenantId', format: 'code'},
+]
+
+/**
+ * The management groups of the tenant, the tenant root group included. Placing
+ * subscriptions and moving a group are not offered: this slice is the hierarchy
+ * itself, and the inspector shows the parent, the children and the subscriptions.
+ */
+export function azureManagementGroupsSchema(): ServiceSchema {
+    return {
+        cloud: 'azure',
+        service: 'organizations',
+        displayName: 'Management Groups',
+        resourceName: 'management groups',
+        fields: [
+            {
+                name: 'name',
+                label: 'Name',
+                type: 'text',
+                required: true,
+                group: 'Required',
+                validation: {
+                    pattern: AZURE_MANAGEMENT_GROUP_NAME_PATTERN,
+                    minLength: 1,
+                    maxLength: 90,
+                    message: AZURE_MANAGEMENT_GROUP_NAME_MESSAGE,
+                },
+            },
+            {
+                name: 'displayName',
+                label: 'Display name',
+                type: 'text',
+                required: false,
+                group: 'Optional',
+                description: 'Defaults to the name.',
+            },
+            {
+                name: 'parent',
+                label: 'Parent',
+                type: 'text',
+                required: false,
+                group: 'Optional',
+                description: 'Name of the parent management group. Leave empty for the tenant root group.',
+            },
+        ],
+        actions: ['list', 'create', 'inspect', 'delete'],
+        capabilities: {
+            resourceActions: [
+                {name: 'list', label: 'List management groups', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'create', label: 'Create management group', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'inspect', label: 'Inspect management group', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'delete', label: 'Delete management group', enabled: true, status: 'available', runtimeRequired: true},
+            ],
+        },
+        filters: [{name: 'search', label: 'Search', type: 'text', required: false}],
+        columns: azureManagementGroupsColumns,
+        notice: 'The tenant root group cannot be deleted, and a group must be empty to be deleted.',
+    }
+}

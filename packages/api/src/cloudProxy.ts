@@ -32,6 +32,7 @@ import {GcpCloudFunctionsAdapter} from './adapter-gcp/GcpCloudFunctionsAdapter'
 import {GcpCloudSqlAdapter} from './adapter-gcp/GcpCloudSqlAdapter'
 import {GcpComputeAdapter} from './adapter-gcp/GcpComputeAdapter'
 import {GcpCloudTasksAdapter} from './adapter-gcp/GcpCloudTasksAdapter'
+import {GcpCloudDnsAdapter} from './adapter-gcp/GcpCloudDnsAdapter'
 import {GcpGkeAdapter} from './adapter-gcp/GcpGkeAdapter'
 import {GcpCloudRunAdapter} from './adapter-gcp/GcpCloudRunAdapter'
 import {GcpPubSubAdapter} from './adapter-gcp/GcpPubSubAdapter'
@@ -59,6 +60,9 @@ import {OciDatabaseAdapter} from './adapter-oci/OciDatabaseAdapter'
 import {OciWorkRequestsAdapter} from './adapter-oci/OciWorkRequestsAdapter'
 import {OciOrganizationsAdapter} from './adapter-oci/OciOrganizationsAdapter'
 import {OciGovernanceRulesAdapter} from './adapter-oci/OciGovernanceRulesAdapter'
+import {OciNotificationsAdapter} from './adapter-oci/OciNotificationsAdapter'
+import {OciLoadBalancerAdapter} from './adapter-oci/OciLoadBalancerAdapter'
+import {OciDnsAdapter} from './adapter-oci/OciDnsAdapter'
 import {AwsSqsAdapter} from './adapter-aws/AwsSqsAdapter'
 import {AwsSnsAdapter} from './adapter-aws/AwsSnsAdapter'
 import {AwsCloudWatchAdapter} from './adapter-aws/AwsCloudWatchAdapter'
@@ -71,6 +75,8 @@ import {AzureKeyVaultCertificatesAdapter} from './adapter-azure/AzureKeyVaultCer
 import {AzureKeyVaultKeysAdapter} from './adapter-azure/AzureKeyVaultKeysAdapter'
 import {AzureManagedIdentityAdapter} from './adapter-azure/AzureManagedIdentityAdapter'
 import {AzureResourceGroupsAdapter} from './adapter-azure/AzureResourceGroupsAdapter'
+import {AzurePolicyAdapter} from './adapter-azure/AzurePolicyAdapter'
+import {AzureManagementGroupsAdapter} from './adapter-azure/AzureManagementGroupsAdapter'
 import {AwsServerlessAdapter} from './adapter-aws/AwsServerlessAdapter'
 import {AwsParameterStoreAdapter} from './adapter-aws/AwsParameterStoreAdapter'
 import {AwsAcmAdapter} from './adapter-aws/AwsAcmAdapter'
@@ -185,6 +191,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new GcpGkeAdapter(),
         new GcpComputeAdapter(),
         new GcpCloudTasksAdapter(),
+        new GcpCloudDnsAdapter(),
         new GcpCloudRunAdapter(),
         new GcpPubSubAdapter(),
         new GcpSecretManagerAdapter(),
@@ -214,6 +221,9 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new OciWorkRequestsAdapter(),
         new OciOrganizationsAdapter(),
         new OciGovernanceRulesAdapter(),
+        new OciNotificationsAdapter(),
+        new OciLoadBalancerAdapter(),
+        new OciDnsAdapter(),
         new AwsSqsAdapter(clients.sqs, awsRegion),
         new AwsSnsAdapter(clients.sns),
         new AwsCloudWatchAdapter(clients.cloudwatch),
@@ -225,6 +235,8 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new AzureDeploymentsAdapter(),
         new AzureManagedIdentityAdapter(),
         new AzureResourceGroupsAdapter(),
+        new AzurePolicyAdapter(),
+        new AzureManagementGroupsAdapter(),
     ])
 }
 
