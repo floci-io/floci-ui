@@ -12,6 +12,9 @@ const dnsFilters: FieldSchema[] = [{name: 'search', label: 'Search', type: 'text
 
 /** A domain name, optionally with the trailing root dot Route 53 itself returns. */
 export const ROUTE53_ZONE_NAME_PATTERN = '^[A-Za-z0-9]([A-Za-z0-9.\\-]*[A-Za-z0-9])?\\.?$'
+/** An OCI zone name: dot separated labels of up to 63 letters, digits, underscores or inner hyphens, with an optional trailing dot. */
+export const OCI_DNS_ZONE_NAME_PATTERN =
+    '^(?:[A-Za-z0-9_](?:[A-Za-z0-9_\\-]{0,61}[A-Za-z0-9_])?\\.)*[A-Za-z0-9_](?:[A-Za-z0-9_\\-]{0,61}[A-Za-z0-9_])?\\.?$'
 export const ROUTE53_ZONE_NAME_MAX_LENGTH = 253
 export const ROUTE53_COMMENT_MAX_LENGTH = 256
 export const ROUTE53_VPC_ID_PATTERN = '^vpc-[A-Za-z0-9]+$'
@@ -165,6 +168,48 @@ export function gcpDnsSchema(): ServiceSchema {
             {name: 'dnsName', label: 'DNS name', path: 'metadata.dnsName', format: 'code'},
             {name: 'visibility', label: 'Visibility', path: 'metadata.visibility', format: 'badge'},
             {name: 'description', label: 'Description', path: 'metadata.description', emptyText: '-'},
+            {name: 'createdAt', label: 'Created', format: 'datetime'},
+        ],
+    }
+}
+
+export function ociDnsSchema(): ServiceSchema {
+    return {
+        cloud: 'oci',
+        service: 'dns',
+        displayName: 'OCI DNS zones',
+        resourceName: 'zones',
+        fields: [
+            {
+                name: 'name',
+                label: 'Zone name',
+                type: 'text',
+                required: true,
+                span: true,
+                description: 'e.g. example.com. Created as a global primary zone, with its SOA and NS records.',
+                validation: {
+                    pattern: OCI_DNS_ZONE_NAME_PATTERN,
+                    maxLength: ROUTE53_ZONE_NAME_MAX_LENGTH,
+                    message: 'Use a domain name such as example.com.',
+                },
+            },
+        ],
+        actions: ['list', 'create', 'inspect', 'delete'],
+        capabilities: {
+            resourceActions: [
+                {name: 'list', label: 'List zones', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'create', label: 'Create zone', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'inspect', label: 'Inspect', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'delete', label: 'Delete', enabled: true, status: 'available', runtimeRequired: true},
+            ],
+        },
+        filters: dnsFilters,
+        columns: [
+            {name: 'name', label: 'Zone name', format: 'code'},
+            {name: 'scope', label: 'Scope', path: 'metadata.scope', format: 'badge'},
+            {name: 'zoneType', label: 'Type', path: 'metadata.zoneType'},
+            {name: 'serial', label: 'Serial', path: 'metadata.serial'},
+            {name: 'status', label: 'State', format: 'badge'},
             {name: 'createdAt', label: 'Created', format: 'datetime'},
         ],
     }
