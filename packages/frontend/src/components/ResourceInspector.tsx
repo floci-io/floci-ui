@@ -15,6 +15,7 @@ import { resourceTags } from "@/lib/resourceTags";
 import { COPY_REFUSED_MESSAGE, useCopyToClipboard } from "@/lib/useCopyToClipboard";
 import { lazyPanel } from "@/lib/lazyPanel";
 
+const DatabaseInsightsPanel = lazyPanel(() => import("@/components/DatabaseInsightsPanel").then((m) => m.DatabaseInsightsPanel));
 const LogsExplorerPanel = lazyPanel(() => import("@/components/LogsExplorerPanel").then((m) => m.LogsExplorerPanel));
 const LogsQueryPanel = lazyPanel(() => import("@/components/LogsQueryPanel").then((m) => m.LogsQueryPanel));
 const GcpLogsPanel = lazyPanel(() => import("@/components/GcpLogsPanel").then((m) => m.GcpLogsPanel));
@@ -489,6 +490,9 @@ export function ResourceInspector({
       )}
       {canUpdateResource && resource.cloud === 'gcp' && resource.type === 'serviceAccount' && (
         <GcpServiceAccountStateSection key={resource.id} resource={resource} runtimeReachable={runtimeReachable ?? false} />
+      )}
+      {isAwsDatabase && (resource.engine === "postgres" || resource.engine === "aurora-postgresql") && (
+        <DatabaseInsightsPanel key={JSON.stringify([...scope, resource.id])} id={resource.id} reachable={Boolean(runtimeReachable)} />
       )}
       {isGcpLog && <GcpLogsPanel key={resource.id} logName={resource.id} runtimeReachable={runtimeReachable ?? false} />}
     </aside>

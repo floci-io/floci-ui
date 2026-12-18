@@ -1216,6 +1216,29 @@ export async function queryLogsAcrossGroups(
   return res.data;
 }
 
+export async function databaseInsights<T>(
+  id: string,
+  body: DatabaseInsightsRequest,
+  signal?: AbortSignal,
+): Promise<T> {
+  const res = await apiClient.call<T, DatabaseInsightsRequest>(
+    apiEndpointKeys.clouds.database.insights,
+    requestOptions("aws", "database", { body, signal }),
+    { cloud: "aws", id },
+  );
+  return res.data;
+}
+
+export type InsightsRange = { start: string; end: string };
+export type InsightsFilter = { sqlId?: string; wait?: string };
+type DatabaseInsightsRequest =
+  | ({ action: "overview"; filter?: InsightsFilter } & InsightsRange)
+  | ({ action: "dimensions"; group: "locks" | "plans"; filter?: InsightsFilter; nextToken?: string } & InsightsRange)
+  | { action: "detail"; group: "sql" | "locks" | "plans"; key: string }
+  | { action: "listReports"; nextToken?: string }
+  | ({ action: "createReport" } & InsightsRange)
+  | { action: "getReport"; reportId: string };
+
 export async function listDatabaseSnapshots(
   cloud: CloudProvider,
   instanceIdentifier?: string,

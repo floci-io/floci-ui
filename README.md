@@ -158,6 +158,14 @@ Ask the agent to call `floci_status` to check it. Cursor, Claude Desktop, Codex,
 - **Honest availability.** A service without an adapter, or one the runtime cannot serve yet, is a disabled row with the reason in its tooltip. See [supported services](docs/services.md).
 - **Rich workspaces where a flat form is not enough:** object browser, DynamoDB and SQL query editors, EC2 and VPC tools, Lambda invoke with logs, Logs Insights, SES mailbox and more. See [features](docs/features.md).
 
+### AWS RDS Database Insights
+
+Select a PostgreSQL or Aurora PostgreSQL instance in AWS RDS, then open **Database Insights**
+in the resource inspector. Choose a time range to see monitoring status, database load, top SQL,
+and wait events. Select a statement or wait event to filter the load chart. On a Floci runtime
+with advanced diagnostics, inspect lock trees and execution plans for that selection or create
+an analysis report for the time range.
+
 ## Documentation
 
 | | |
