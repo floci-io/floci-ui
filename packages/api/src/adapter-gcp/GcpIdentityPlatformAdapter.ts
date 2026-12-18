@@ -1,5 +1,5 @@
-import {NotFoundError, NotSupportedError, RuntimeError, ValidationError} from '../cloud-spi/errors'
-import {gcpIdentityPlatformSchema} from '../cloud-spi/cognitoSchema'
+import {NotFoundError, RuntimeError, ValidationError} from '../cloud-spi/errors'
+import {GCP_IDENTITY_EMAIL_PATTERN, gcpIdentityPlatformSchema} from '../cloud-spi/cognitoSchema'
 import {gcp, type GcpRuntimeClient} from '../gcp'
 import type {
     CloudResource,
@@ -14,6 +14,7 @@ import type {
  * Identity Platform (Firebase Auth) users through the Floci-GCP emulator, which
  * serves the Identity Toolkit v1 admin API. Verified against `floci/floci-gcp`:
  *
+ *   POST /identitytoolkit.googleapis.com/v1/projects/{p}/accounts            -> {localId}, 400 EMAIL_EXISTS for a taken email
  *   GET  /identitytoolkit.googleapis.com/v1/projects/{p}/accounts:batchGet   -> {users?, nextPageToken?}, no `users` when empty
  *   POST /identitytoolkit.googleapis.com/v1/projects/{p}/accounts:lookup     -> {users?}, no `users` for an unknown id
  *   POST /identitytoolkit.googleapis.com/v1/projects/{p}/accounts:update     -> {disableUser}
@@ -104,8 +105,37 @@ export class GcpIdentityPlatformAdapter implements CloudServiceAdapter {
         return user ? toResource(user) : null
     }
 
-    async create(_input: CreateResourceInput): Promise<CloudResource> {
-        throw new NotSupportedError('Identity Platform users are created by the applications that sign them up')
+    async create(input: CreateResourceInput): Promise<CloudResource> {
+        const values = input.values
+        const email = emailOf(values.email)
+        const password = passwordOf(values.password)
+        const displayName = typeof values.displayName === 'string' ? values.displayName.trim() : ''
+        const emailVerified = values.emailVerified === true || values.emailVerified === 'true'
+
+        let created: {localId?: string} | null
+        try {
+            created = await this.client.json<{localId?: string}>(this.accountsPath(), {
+                method: 'POST',
+                headers: ADMIN_HEADERS,
+                body: JSON.stringify({
+                    email,
+                    password,
+                    emailVerified,
+                    ...(displayName ? {displayName} : {}),
+                }),
+            })
+        } catch (error) {
+            if (error instanceof ValidationError && error.message.includes('EMAIL_EXISTS')) {
+                throw new ValidationError(`A user with the email ${email} already exists (EMAIL_EXISTS)`, {cause: error})
+            }
+            throw error
+        }
+        const userId = created?.localId
+        if (!userId) throw new RuntimeError('Identity Platform did not return the new user id')
+
+        const user = await this.get(userId)
+        if (!user) throw new RuntimeError('Identity Platform did not return the new user')
+        return user
     }
 
     async update(id: string, input: UpdateResourceInput): Promise<CloudResource> {
@@ -195,6 +225,23 @@ function epochSecondsToIso(value: string | undefined): string | null {
     if (!value) return null
     const seconds = Number(value)
     return Number.isFinite(seconds) ? new Date(seconds * 1000).toISOString() : null
+}
+
+const EMAIL_PATTERN = new RegExp(GCP_IDENTITY_EMAIL_PATTERN)
+
+function emailOf(value: unknown): string {
+    const email = typeof value === 'string' ? value.trim() : ''
+    if (!EMAIL_PATTERN.test(email) || email.length > 254) {
+        throw new ValidationError('email must be a valid email address')
+    }
+    return email
+}
+
+function passwordOf(value: unknown): string {
+    if (typeof value !== 'string' || value.length < 6 || value.length > 4096) {
+        throw new ValidationError('password must be at least 6 characters')
+    }
+    return value
 }
 
 function userIdOf(value: unknown): string {
