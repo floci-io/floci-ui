@@ -231,9 +231,9 @@ export const SERVICE_CATALOG = {
     dns: {
         globalIn: ['aws'],
         displayName: 'DNS',
-        displayNameByCloud: {aws: 'Route 53'},
+        displayNameByCloud: {aws: 'Route 53', gcp: 'Cloud DNS'},
         description: 'Manage DNS zones and the records they hold.',
-        docsSlugByCloud: {aws: 'route53'},
+        docsSlugByCloud: {aws: 'route53', gcp: 'cloud-dns'},
         iconKey: 'networking',
         group: 'Networking',
         order: 40,
@@ -409,13 +409,14 @@ export const SERVICE_CATALOG = {
     organizations: {
         globalIn: ['aws'],
         displayName: 'Organizations',
-        displayNameByCloud: {aws: 'Organizations'},
+        displayNameByCloud: {aws: 'Organizations', azure: 'Management Groups'},
         description: 'Browse the member accounts, links and invitations of an organization.',
         descriptionByCloud: {
+            azure: 'Create and delete the management groups that organize subscriptions, and see their hierarchy.',
             aws: 'Browse the organizational units and member accounts of an organization.',
             oci: 'Browse child tenancies, links and invitations of an organization.',
         },
-        docsSlugByCloud: {aws: 'organizations', oci: 'organizations'},
+        docsSlugByCloud: {aws: 'organizations', azure: 'managementgroups', oci: 'organizations'},
         iconKey: 'iam',
         group: 'Provisioning',
         order: 40,
