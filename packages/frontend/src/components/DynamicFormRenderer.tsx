@@ -226,7 +226,9 @@ function validateValues(fields: FieldSchema[], values: Record<string, string>): 
     const errors: Record<string, string> = {}
 
     for (const field of fields) {
-        const value = (values[field.name] ?? '').trim()
+        // Passwords are submitted as typed, so their length is checked as typed.
+        const raw = values[field.name] ?? ''
+        const value = field.type === 'password' ? raw : raw.trim()
         if (isFieldRequired(field, values) && !value) {
             errors[field.name] = `${field.label} is required.`
             continue
