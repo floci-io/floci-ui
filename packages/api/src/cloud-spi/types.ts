@@ -182,7 +182,7 @@ export type ResourceActionName =
     | 'readMessages'
     | 'emptyBucket'
 export type ObjectActionName = 'list' | 'upload' | 'download' | 'delete' | 'createFolder' | 'copy'
-export type DatabaseActionName = 'listSnapshots' | 'createSnapshot'
+export type DatabaseActionName = 'listSnapshots' | 'createSnapshot' | 'deleteSnapshot' | 'restoreSnapshot'
 export type KubernetesActionName =
     | 'listNodegroups'
     | 'createNodegroup'
@@ -361,6 +361,11 @@ export interface DatabaseSnapshot {
 export interface CreateDatabaseSnapshotInput {
     instanceIdentifier: string
     snapshotIdentifier: string
+}
+
+export interface RestoreDatabaseSnapshotInput {
+    instanceIdentifier: string
+    instanceClass?: string
 }
 
 export interface StorageObject {
@@ -864,6 +869,8 @@ export interface CloudServiceAdapter {
     deleteObject?(resourceId: string, key: string): Promise<void>
     listDatabaseSnapshots?(instanceIdentifier?: string): Promise<DatabaseSnapshot[]>
     createDatabaseSnapshot?(input: CreateDatabaseSnapshotInput): Promise<DatabaseSnapshot>
+    deleteDatabaseSnapshot?(snapshotIdentifier: string): Promise<void>
+    restoreDatabaseSnapshot?(snapshotIdentifier: string, input: RestoreDatabaseSnapshotInput): Promise<CloudResource>
     listDatabaseOrderableInstanceClasses?(engine?: string): Promise<string[]>
     invoke?(id: string, payload: string): Promise<ServerlessInvokeResult>
     encrypt?(id: string, input: KmsEncryptInput): Promise<KmsEncryptResult>

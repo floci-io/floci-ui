@@ -28,6 +28,7 @@ import type {
     AppConfigEnvironment,
     AppConfigHostedConfigurationVersion,
     DatabaseSnapshot,
+    RestoreDatabaseSnapshotInput,
     KubernetesFargateProfile,
     KubernetesNodegroup,
     LambdaTrigger,
@@ -808,6 +809,18 @@ export class CloudProxyService {
         const adapter = this.requireAdapter(cloud, 'database')
         if (!adapter.createDatabaseSnapshot) throw new NotSupportedError(`Snapshot creation is not supported for ${cloud}/database`)
         return adapter.createDatabaseSnapshot(input)
+    }
+
+    async deleteDatabaseSnapshot(cloud: CloudProvider, snapshotIdentifier: string): Promise<void> {
+        const adapter = this.requireAdapter(cloud, 'database')
+        if (!adapter.deleteDatabaseSnapshot) throw new NotSupportedError(`Snapshot deletion is not supported for ${cloud}/database`)
+        return adapter.deleteDatabaseSnapshot(snapshotIdentifier)
+    }
+
+    async restoreDatabaseSnapshot(cloud: CloudProvider, snapshotIdentifier: string, input: RestoreDatabaseSnapshotInput): Promise<CloudResource> {
+        const adapter = this.requireAdapter(cloud, 'database')
+        if (!adapter.restoreDatabaseSnapshot) throw new NotSupportedError(`Snapshot restore is not supported for ${cloud}/database`)
+        return adapter.restoreDatabaseSnapshot(snapshotIdentifier, input)
     }
 
     async listDatabaseOrderableInstanceClasses(cloud: CloudProvider, engine?: string): Promise<string[]> {

@@ -55,6 +55,8 @@ const METHOD_FOR_ACTION: Record<ResourceActionName, keyof CloudServiceAdapter> =
 const METHOD_FOR_DATABASE_ACTION = {
     listSnapshots: 'listDatabaseSnapshots',
     createSnapshot: 'createDatabaseSnapshot',
+    deleteSnapshot: 'deleteDatabaseSnapshot',
+    restoreSnapshot: 'restoreDatabaseSnapshot',
 } satisfies Record<DatabaseActionName, keyof CloudServiceAdapter>
 
 const METHOD_FOR_KUBERNETES_ACTION: Record<KubernetesActionName, keyof CloudServiceAdapter> = {
@@ -252,8 +254,21 @@ describe('adapter capability advertisements match the runtime reality', () => {
                 name: 'createSnapshot',
                 label: 'Create DB snapshot',
                 enabled: true,
-                status: 'partial',
-                reason: 'The Cloud Proxy operation is available, but the current Floci runtime does not implement CreateDBSnapshot.',
+                status: 'available',
+                runtimeRequired: true,
+            },
+            {
+                name: 'deleteSnapshot',
+                label: 'Delete DB snapshot',
+                enabled: true,
+                status: 'available',
+                runtimeRequired: true,
+            },
+            {
+                name: 'restoreSnapshot',
+                label: 'Restore DB instance from snapshot',
+                enabled: true,
+                status: 'available',
                 runtimeRequired: true,
             },
         ])

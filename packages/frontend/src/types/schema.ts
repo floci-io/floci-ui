@@ -30,7 +30,7 @@ export type ResourceActionName =
     | 'revealValue'
     | 'setValue'
 export type ObjectActionName = 'list' | 'upload' | 'download' | 'delete' | 'createFolder' | 'copy'
-export type DatabaseActionName = 'listSnapshots' | 'createSnapshot'
+export type DatabaseActionName = 'listSnapshots' | 'createSnapshot' | 'deleteSnapshot' | 'restoreSnapshot'
 export type KubernetesActionName =
     | 'listNodegroups'
     | 'createNodegroup'
