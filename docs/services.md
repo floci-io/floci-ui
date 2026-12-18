@@ -23,7 +23,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Databases | Analytics (AWS: Athena, GCP: BigQuery) | ✅ | – | ✅ | – |
 | Databases | Data Catalog (AWS: Glue) | ✅ | – | – | – |
 | Networking | Networking | 👁 | ✅ | ✅ | ✅ |
-| Networking | Load Balancing (AWS: ELB) | ✅ | – | – | – |
+| Networking | Load Balancing (AWS: ELB) | ✅ | – | – | ✅ |
 | Networking | CDN (AWS: CloudFront) | ✅ | – | – | – |
 | Networking | DNS (AWS: Route 53, GCP: Cloud DNS) | ✅ | – | ✅ | ✅ |
 | Integration | Messaging (AWS: SQS, Azure: Service Bus, GCP: Pub/Sub, OCI: Queue) | ✅ | ✅ | ✅ | ✅ |
@@ -90,6 +90,8 @@ Azure AI Search services: list, create, inspect and delete were verified against
 
 
 AWS API Gateway v2 via Floci core 2.6.0: HTTP and WebSocket APIs list and inspect correctly with the regenerated frozen lockfiles. The corrected schema also merges cleanly with current main. A separate integration against main passed 3425 API and 681 frontend tests, type-check, build and lint. No history was rewritten.
+
+OCI Load Balancer via Floci-OCI latest on 2026-12-16: load balancers list with their shape, IP address and state, are created in a subnet (the new id comes from the work request) and deleted, and inspecting one shows its backend sets, each backend with its health, and its listeners. Deleted load balancers, which the runtime keeps listing as `DELETED`, are left out. Backend sets, backends and listeners are read here, not edited. Verified with adapter tests, live against the runtime, and in the browser.
 
 OCI DNS via Floci-OCI latest on 2026-12-16: global and private zones list with their scope and serial, global primary zones are created (a trailing dot is dropped, as the runtime does) and any zone is deleted, and inspecting a zone lists its records with domain, type, TTL and RDATA, including the protected apex SOA and NS. A private zone needs a view, so it is created elsewhere and only listed here. Verified with adapter tests, live against the runtime, and in the browser.
 
