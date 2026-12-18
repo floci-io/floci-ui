@@ -40,7 +40,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Provisioning | Infrastructure as Code (AWS: CloudFormation, Azure: ARM Deployments) | ✅ | 👁 | – | – |
 | Provisioning | Configuration (AWS: AppConfig, Azure: App Configuration) | ✅ | ✅ | – | – |
 | Provisioning | CI/CD (AWS: CodeBuild) | ✅ | – | – | – |
-| Provisioning | Organizations | ✅ | – | – | 👁 |
+| Provisioning | Organizations (Azure: Management Groups) | ✅ | ✅ | – | 👁 |
 | Provisioning | Governance Rules | – | – | – | 👁 |
 | Security | Identity | ✅ | ✅ | ✅ | ✅ |
 | Security | User Sign-in (AWS: Cognito, GCP: Identity Platform) | ✅ | – | 👁 | – |
@@ -63,6 +63,8 @@ AWS EventBridge Scheduler list, inspect, create, and delete are verified with SD
 AWS EventBridge V2 event buses and SQS subscribers: list, inspect, create, and delete are verified with SDK-mocked adapter tests. Live Floci runtime integration has not been exercised.
 
 Azure Resource Groups list, inspect, create, and delete are verified with adapter tests and against Floci-AZ `latest` and `nightly`. Create refuses a name that is taken, in any case, instead of updating that group. Deleting a group removes the resources inside it only when the runtime is configured to cascade, as Azure does.
+
+Azure Management Groups list, inspect, create, and delete are verified with adapter tests and against Floci-AZ `latest`. The tenant root group is listed and cannot be deleted. Create refuses a name that is taken, because a PUT on an existing group updates it and moves it to the root. A group must be empty to be deleted, so a group holding child groups or subscriptions answers a conflict. Inspect shows the parent, the child groups and the subscriptions placed in the group. Placing subscriptions and moving groups are not offered.
 
 Azure Queue Storage messages: send (Put Message), receive (Get Messages), delete (with the id and pop receipt) and clear (Clear Messages) are verified with adapter tests and against Floci-AZ. A receive hides the messages for one second only, so a message read in the console is back on the queue almost at once, and its pop receipt still deletes it.
 

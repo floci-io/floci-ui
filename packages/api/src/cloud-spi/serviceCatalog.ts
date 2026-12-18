@@ -409,13 +409,14 @@ export const SERVICE_CATALOG = {
     organizations: {
         globalIn: ['aws'],
         displayName: 'Organizations',
-        displayNameByCloud: {aws: 'Organizations'},
+        displayNameByCloud: {aws: 'Organizations', azure: 'Management Groups'},
         description: 'Browse the member accounts, links and invitations of an organization.',
         descriptionByCloud: {
+            azure: 'Create and delete the management groups that organize subscriptions, and see their hierarchy.',
             aws: 'Browse the organizational units and member accounts of an organization.',
             oci: 'Browse child tenancies, links and invitations of an organization.',
         },
-        docsSlugByCloud: {aws: 'organizations', oci: 'organizations'},
+        docsSlugByCloud: {aws: 'organizations', azure: 'managementgroups', oci: 'organizations'},
         iconKey: 'iam',
         group: 'Provisioning',
         order: 40,
