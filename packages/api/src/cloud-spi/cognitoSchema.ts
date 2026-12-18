@@ -50,17 +50,20 @@ export function awsCognitoSchema(): ServiceSchema {
     }
 }
 
+export const GCP_IDENTITY_EMAIL_PATTERN = '^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$'
+
 const gcpIdentityPlatformActions: CapabilitySchema<ResourceActionName>[] = [
     {name: 'list', label: 'List users', enabled: true, status: 'available', runtimeRequired: true},
+    {name: 'create', label: 'Add user', enabled: true, status: 'available', runtimeRequired: true},
     {name: 'update', label: 'Enable or disable user', enabled: true, status: 'available', runtimeRequired: true},
     {name: 'delete', label: 'Delete user', enabled: true, status: 'available', runtimeRequired: true},
     {name: 'inspect', label: 'Inspect user', enabled: true, status: 'available', runtimeRequired: true},
 ]
 
 /**
- * Users cannot be created here: the runtime does serve an admin create, but the
- * console only browses and moderates the users that applications sign up.
- * Password hashes and salts are never part of a resource.
+ * Users are added with an email and a password, like the Firebase console's
+ * Add user. The password is sent once and never returned: password hashes and
+ * salts are never part of a resource.
  */
 export function gcpIdentityPlatformSchema(): ServiceSchema {
     return {
@@ -68,8 +71,46 @@ export function gcpIdentityPlatformSchema(): ServiceSchema {
         service: 'cognito',
         displayName: 'Identity Platform',
         resourceName: 'users',
-        fields: [],
-        actions: ['list', 'update', 'delete', 'inspect'],
+        fields: [
+            {
+                name: 'email',
+                label: 'Email',
+                type: 'text',
+                required: true,
+                description: 'The address the user signs in with. It must not belong to another user.',
+                validation: {
+                    pattern: GCP_IDENTITY_EMAIL_PATTERN,
+                    maxLength: 254,
+                    message: 'Use a valid email address, such as user@example.com.',
+                },
+            },
+            {
+                name: 'password',
+                label: 'Password',
+                type: 'password',
+                required: true,
+                description: 'At least 6 characters. It is sent once and never shown again.',
+                validation: {minLength: 6, maxLength: 4096, message: 'Use a password of at least 6 characters.'},
+            },
+            {
+                name: 'displayName',
+                label: 'Display name',
+                type: 'text',
+                required: false,
+            },
+            {
+                name: 'emailVerified',
+                label: 'Email verified',
+                type: 'select',
+                required: false,
+                defaultValue: 'false',
+                options: [
+                    {label: 'No', value: 'false'},
+                    {label: 'Yes', value: 'true'},
+                ],
+            },
+        ],
+        actions: ['list', 'create', 'update', 'delete', 'inspect'],
         capabilities: {resourceActions: gcpIdentityPlatformActions},
         filters: [{name: 'search', label: 'Search', type: 'text', required: false}],
         updateFields: [

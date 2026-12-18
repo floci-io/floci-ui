@@ -311,7 +311,7 @@ export const SERVICE_CATALOG = {
         description: 'Manage application users and how they sign in.',
         descriptionByCloud: {
             aws: 'Manage user pools and application sign-in.',
-            gcp: 'Browse the users who sign in to your applications.',
+            gcp: 'Add and manage the users who sign in to your applications.',
         },
         docsSlugByCloud: {aws: 'cognito'},
         iconKey: 'iam', group: 'Security', order: 6,

@@ -43,7 +43,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Provisioning | Organizations (Azure: Management Groups) | ✅ | ✅ | – | 👁 |
 | Provisioning | Governance Rules (Azure: Policy) | – | ✅ | – | 👁 |
 | Security | Identity | ✅ | ✅ | ✅ | ✅ |
-| Security | User Sign-in (AWS: Cognito, GCP: Identity Platform) | ✅ | – | 👁 | – |
+| Security | User Sign-in (AWS: Cognito, GCP: Identity Platform) | ✅ | – | ✅ | – |
 | Security | Secrets (AWS: Secrets Manager, Azure: Key Vault, GCP: Secret Manager, OCI: Vault Secrets) | ✅ | ✅ | ✅ | ✅ |
 | Security | Key Management (AWS: KMS, Azure: Key Vault Keys, GCP: Cloud KMS, OCI: Vault) | ✅ | ✅ | 👁 | ✅ |
 | Security | Certificates (AWS: ACM, Azure: Key Vault Certificates) | ✅ | ✅ | – | – |
@@ -90,6 +90,8 @@ Azure AI Search services: list, create, inspect and delete were verified against
 
 
 AWS API Gateway v2 via Floci core 2.6.0: HTTP and WebSocket APIs list and inspect correctly with the regenerated frozen lockfiles. The corrected schema also merges cleanly with current main. A separate integration against main passed 3425 API and 681 frontend tests, type-check, build and lint. No history was rewritten.
+
+GCP Identity Platform via Floci-GCP on 2026-12-16: users are added with an email and a password (display name and email verification optional), and the password is never returned. A taken email answers the runtime's `EMAIL_EXISTS` validation error. Verified with adapter tests, live against the runtime, and in the browser.
 
 Azure AKS via Floci-AZ latest on 2026-12-16: clusters are created in an existing resource group with a node count and VM size, and deleted. With the Docker socket a cluster is a k3s container that reaches `Succeeded` in seconds; the compose stack runs AKS mocked (`FLOCI_AZ_SERVICES_AKS_MOCKED`), which reports `Succeeded` at once. Without either, a cluster settles at `Failed`, and the console shows that state. Verified with adapter tests, live against the runtime, and in the browser.
 
