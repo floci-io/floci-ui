@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { databaseInsights, type InsightsFilter, type InsightsRange } from "@/api/cloudProxyClient";
 import { useCloudQueryScope } from "@/api/queries/cloudQueries";
 import "./databaseInsights.css";
@@ -70,6 +70,7 @@ export function DatabaseInsightsPanel({ id, reachable }: { id: string; reachable
 }
 
 function InsightsContent({ id }: { id: string }) {
+  const client = useQueryClient();
   const scope = useCloudQueryScope("aws");
   const queryKey = ["database-insights", id, ...scope];
   const [minutes, setMinutes] = useState(15);
@@ -79,7 +80,11 @@ function InsightsContent({ id }: { id: string }) {
   const [diagnostic, setDiagnostic] = useState<Group>();
   const overview = useQuery({
     queryKey: [...queryKey, "overview", range, filter],
-    queryFn: ({ signal }) => databaseInsights<Overview>(id, { action: "overview", ...range, filter }, signal),
+    queryFn: async ({ signal }) => ({
+      ...await databaseInsights<Overview>(id, { action: "overview", ...range, filter }, signal),
+      range,
+    }),
+    placeholderData: keepPreviousData,
     retry: false,
   });
   const sql = useQuery({
@@ -108,6 +113,14 @@ function InsightsContent({ id }: { id: string }) {
     setRange({ start: start.toISOString(), end: end.toISOString() });
   }
 
+  function refresh() {
+    if (minutes) {
+      setRange(recent(minutes));
+    } else {
+      void client.invalidateQueries({ queryKey });
+    }
+  }
+
   const data = overview.data;
   return (
     <div className="insights-content">
@@ -118,7 +131,7 @@ function InsightsContent({ id }: { id: string }) {
             <option value={0}>Custom</option>
           </select>
         </label>
-        <button className="button compact" type="button" onClick={() => minutes ? setRange(recent(minutes)) : void overview.refetch()}>
+        <button className="button compact" type="button" onClick={refresh}>
           Refresh
         </button>
       </div>
@@ -135,7 +148,7 @@ function InsightsContent({ id }: { id: string }) {
       {data && (
         <>
           <p>Monitoring {data.monitoring.toLowerCase()}</p>
-          <LoadChart points={data.points} period={data.period} range={range} />
+          <LoadChart points={data.points} period={data.period} range={data.range} />
           <Breakdown title="Top SQL" rows={data.sql} keyName="db.sql.id" labelName="db.sql.statement"
             selected={filter.sqlId} select={(sqlId) => setFilter({ ...filter, sqlId })} />
           {filter.sqlId && (
@@ -158,9 +171,9 @@ function InsightsContent({ id }: { id: string }) {
             <Diagnostics key={JSON.stringify([diagnostic, range, filter])} id={id} queryKey={queryKey}
               range={range} filter={filter} group={diagnostic} selectSql={(sqlId) => setFilter({ ...filter, sqlId })} />
           )}
-          <Reports id={id} queryKey={queryKey} range={range} />
         </>
       )}
+      <Reports id={id} queryKey={queryKey} range={range} />
     </div>
   );
 }
@@ -227,15 +240,19 @@ function Diagnostics({ id, queryKey, range, filter, group, selectSql }: {
   id: string; queryKey: unknown[]; range: InsightsRange; filter: InsightsFilter; group: Group; selectSql: (id: string) => void;
 }) {
   const [selection, setSelection] = useState("");
-  const dimensions = useQuery({
+  const dimensions = useInfiniteQuery({
     queryKey: [...queryKey, group, range, filter],
-    queryFn: ({ signal }) => databaseInsights<DimensionPage>(id, { action: "dimensions", group, ...range, filter }, signal),
+    queryFn: ({ signal, pageParam }) =>
+      databaseInsights<DimensionPage>(id, { action: "dimensions", group, ...range, filter, nextToken: pageParam }, signal),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => page.nextToken,
     retry: false,
   });
   const dimension = group === "locks" ? "db.lock_snapshot.id" : "db.execution_plan.id";
-  const keys = (dimensions.data?.keys ?? []).flatMap((item) => item.Dimensions?.[dimension] ?? []);
+  const keys = [...new Set(dimensions.data?.pages.flatMap((page) =>
+    page.keys.flatMap((item) => item.Dimensions?.[dimension] ?? [])))];
   if (group === "locks") keys.sort((a, b) => Number(b) - Number(a));
-  const key = selection || keys[0];
+  const key = keys.includes(selection) ? selection : keys[0];
   const detail = useQuery({
     queryKey: [...queryKey, "detail", group, key],
     queryFn: ({ signal }) => databaseInsights<Details>(id, { action: "detail", group, key: key! }, signal),
@@ -258,6 +275,12 @@ function Diagnostics({ id, queryKey, range, filter, group, selectSql }: {
             </option>)}
           </select>
         </label>
+      )}
+      {dimensions.hasNextPage && (
+        <button className="button compact" type="button" disabled={dimensions.isFetching}
+          onClick={() => void dimensions.fetchNextPage({ cancelRefetch: false })}>
+          {dimensions.isFetchingNextPage ? "Loading more…" : group === "locks" ? "More lock snapshots" : "More execution plans"}
+        </button>
       )}
       {key && detail.isPending && <p role="status">Loading {label.toLowerCase()}…</p>}
       {detail.error && <QueryError error={detail.error} />}

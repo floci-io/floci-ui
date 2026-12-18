@@ -37,6 +37,14 @@ test('reads real PI dimensions under the Aurora instance resource ID and preserv
                 return {MetricList: [{DataPoints: [{Timestamp: new Date(start), Value: 1}]}]}
             }
             if (command instanceof DescribeDimensionKeysCommand) {
+                if (command.input.GroupBy?.Group === 'db.lock_snapshot') {
+                    expect(command.input.StartTime).toEqual(new Date(start))
+                    expect(command.input.EndTime).toEqual(new Date(end))
+                    expect(command.input.Filter).toEqual({'db.wait_event.name': 'Lock:advisory'})
+                    expect(command.input.MaxResults).toBe(10)
+                    expect(command.input.NextToken).toBe('first-page')
+                    return {Keys: [{Dimensions: {'db.lock_snapshot.id': '1780000000'}}], NextToken: 'second-page'}
+                }
                 if (command.input.GroupBy?.Group === 'db.sql') {
                     expect(command.input.Filter).toEqual({'db.wait_event.name': 'Lock:advisory'})
                     return {Keys: [{Dimensions: {'db.sql.id': 'digest', 'db.sql.statement': 'SELECT 1'}, Total: 1}]}
@@ -57,6 +65,11 @@ test('reads real PI dimensions under the Aurora instance resource ID and preserv
     })).resolves.toMatchObject({
         monitoring: 'ENABLED', period: 1, locks: true, plans: false, points: [{Value: 1}],
         sql: [{Total: 1, Dimensions: {'db.sql.id': 'digest'}}],
+    })
+    await expect(adapter.databaseInsights('aurora-writer', {
+        action: 'dimensions', group: 'locks', start, end, filter: {wait: 'Lock:advisory'}, nextToken: 'first-page',
+    })).resolves.toEqual({
+        keys: [{Dimensions: {'db.lock_snapshot.id': '1780000000'}}], nextToken: 'second-page',
     })
     await expect(adapter.databaseInsights('aurora-writer', {
         action: 'detail', group: 'locks', key: '1780000000',

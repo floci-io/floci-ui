@@ -1,5 +1,11 @@
 import {z} from 'zod'
 
+export const DATABASE_INSIGHTS_ROUTE = '/:cloud/services/database/resources/:id/insights'
+
+export function isDatabaseInsightsPath(path: string): boolean {
+    return /^\/api\/clouds\/[^/]+\/services\/database\/resources\/[^/]+\/insights$/.test(path)
+}
+
 const range = {start: z.iso.datetime(), end: z.iso.datetime()}
 const selection = z.object({sqlId: z.string().min(1).max(256).optional(), wait: z.string().min(1).max(256).optional()})
 const token = z.string().min(1).max(8192)

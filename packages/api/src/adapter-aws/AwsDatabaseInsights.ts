@@ -70,7 +70,7 @@ export async function queryDatabaseInsights(
             case 'dimensions': {
                 const result = await client.send(new DescribeDimensionKeysCommand({
                     ...resource, ...timeWindow(request), Metric: metric, GroupBy: groups[request.group],
-                    Filter: piFilter(request.filter), NextToken: request.nextToken,
+                    Filter: piFilter(request.filter), MaxResults: 10, NextToken: request.nextToken,
                 }), options)
                 return {keys: result.Keys ?? [], nextToken: result.NextToken}
             }
