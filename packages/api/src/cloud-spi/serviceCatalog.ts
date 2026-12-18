@@ -254,10 +254,13 @@ export const SERVICE_CATALOG = {
     },
     sns: {
         displayName: 'Notifications',
-        displayNameByCloud: {aws: 'SNS'},
+        displayNameByCloud: {aws: 'SNS', oci: 'Notifications'},
         description: 'Publish notifications to the subscribers of a topic.',
-        descriptionByCloud: {aws: 'Manage standard and FIFO notification topics.'},
-        docsSlugByCloud: {aws: 'sns'},
+        descriptionByCloud: {
+            aws: 'Manage standard and FIFO notification topics.',
+            oci: 'Manage notification topics and their HTTPS, function and email subscriptions.',
+        },
+        docsSlugByCloud: {aws: 'sns', oci: 'notifications'},
         iconKey: 'messaging', group: 'Integration', order: 11,
     },
     queue: {
