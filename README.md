@@ -145,7 +145,7 @@ Start the emulators you need (`floci aws start`, or `docker compose up`), then r
 |---|---|
 | The Floci agent plugin | `/plugin marketplace add floci-io/floci-cli`, then `/plugin install floci@floci`: the server comes with it |
 | Docker or Podman | `claude mcp add floci -- docker run -i --rm --add-host=host.docker.internal:host-gateway floci/floci-mcp` |
-| Node 20 or later | `claude mcp add floci -- npx -y @floci/mcp` |
+| Node 20 or later (Node 26 requires 26.15.1+) | `claude mcp add floci -- npx -y @floci/mcp` |
 | The console running | `claude mcp add --transport http floci http://localhost:4500/api/mcp` |
 
 Ask the agent to call `floci_status` to check it. Cursor, Claude Desktop, Codex, Windsurf and Kiro configuration, the twelve tools and the variables are in the [MCP guide](docs/mcp.md).
