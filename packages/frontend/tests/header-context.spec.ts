@@ -89,3 +89,42 @@ for (const width of [320, 390]) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     })
 }
+
+
+test('new searches reopen unavailable matches after manual collapse', async ({page}) => {
+    await mockApi(page)
+    await page.goto('/console/aws?search=dn')
+    const home = page.locator('.console-unavailable')
+    const nav = page.locator('.nav-unavailable')
+    await expect(home).toHaveAttribute('open', '')
+    await expect(nav).toHaveAttribute('open', '')
+    await home.locator('summary').click()
+    await nav.locator('summary').click()
+    await expect(home).not.toHaveAttribute('open')
+    await expect(nav).not.toHaveAttribute('open')
+    await page.getByRole('textbox', {name: 'Search services'}).fill('dns')
+    await expect(page).toHaveURL(/search=dns$/)
+    await expect(home).toHaveAttribute('open', '')
+    await expect(nav).toHaveAttribute('open', '')
+})
+
+for (const entry of ['/cloud-explorer/aws/storage', '/settings']) {
+    test(`pending cloud switch survives debounced search from ${entry}`, async ({page}) => {
+        await mockApi(page)
+        let release!: () => void
+        const catalog = new Promise<void>((resolve) => {release = resolve})
+        await page.route('**/api/clouds/azure/services', async (route) => {
+            await catalog
+            await route.fallback()
+        })
+        await page.goto('/cloud-explorer/aws/storage')
+        await expect(page.getByRole('cell', {name: 'east-bucket', exact: true})).toBeVisible()
+        if (entry === '/settings') await page.getByRole('link', {name: 'Settings', exact: true}).click()
+        await page.getByRole('button', {name: 'Switch cloud, currently AWS'}).click()
+        await page.getByRole('option', {name: 'Azure', exact: true}).click()
+        await page.getByRole('textbox', {name: 'Search services'}).fill('storage')
+        await expect(page).toHaveURL(/search=storage$/)
+        release()
+        await expect(page).toHaveURL(/\/cloud-explorer\/azure\/storage$/)
+    })
+}

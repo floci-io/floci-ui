@@ -14,7 +14,7 @@ export function useCloudNavigation() {
 
     useEffect(() => () => {
         latestChoice.current += 1
-    }, [location.key])
+    }, [location.pathname])
 
     return async (nextCloud: CloudProvider) => {
         const choice = ++latestChoice.current

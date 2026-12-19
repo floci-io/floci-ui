@@ -112,7 +112,7 @@ function CloudServiceNav({collapsed, cloud}: {collapsed: boolean; cloud: CloudPr
                 ))
             )}
             {unavailable.length > 0 && (
-                <details key={cloud} className="nav-unavailable" open={search ? true : undefined}>
+                <details key={`${cloud}:${search}`} className="nav-unavailable" open={search ? true : undefined}>
                     <summary className="nav-link" aria-label={`Not available in this emulator (${unavailable.length})`} title={collapsed ? 'Unavailable services' : undefined}>
                         <ChevronRight size={14} aria-hidden="true"/>
                         <span>Unavailable ({unavailable.length})</span>

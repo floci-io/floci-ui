@@ -70,7 +70,7 @@ export function CloudConsoleHomePage() {
                     onNavigate={(route) => navigate(route)}
                 />}
                 {unavailable.length > 0 && (
-                    <details key={cloud} className="console-unavailable" open={search ? true : undefined}>
+                    <details key={`${cloud}:${search}`} className="console-unavailable" open={search ? true : undefined}>
                         <summary>Not available in this emulator ({unavailable.length})</summary>
                         <ServiceGrid
                             services={unavailable}
