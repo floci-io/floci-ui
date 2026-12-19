@@ -6,7 +6,7 @@ import {ociNamespace, ociRegion, ociTenancyId} from '../oci'
 import {cloudEndpoint} from '../service/endpoints'
 
 /** Azurite's published development key, which Floci-AZ accepts for every storage account. */
-const AZURE_DEV_KEY = 'Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMh0=='
+const AZURE_DEV_KEY = 'Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw=='
 
 /** The gcloud API overrides floci-gcp's gcloud compatibility tests run with, and the path each needs. */
 const GCLOUD_OVERRIDES: ReadonlyArray<readonly [api: string, path: string]> = [
