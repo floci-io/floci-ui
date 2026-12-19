@@ -20,6 +20,10 @@ With Podman, the same command with `podman run`.
 
     claude mcp add floci -- npx -y @floci/mcp
 
+If you use Node 26, use 26.15.1 or later and restart existing MCP processes after upgrading.
+Earlier Node 26 releases are affected by [CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability).
+Node 22 and 24 are not affected by this issue. The Docker image runs the Bun-compiled server.
+
 **With the console already running**, it serves the same tools over HTTP, with nothing to install:
 
     claude mcp add --transport http floci http://localhost:4500/api/mcp
