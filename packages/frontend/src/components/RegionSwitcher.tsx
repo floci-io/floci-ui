@@ -107,13 +107,14 @@ export function RegionSwitcher() {
     }
 
     return (
-        <div className="account-switcher" ref={containerRef}>
+        <div className="account-switcher region-switcher" ref={containerRef}>
             <button
                 ref={triggerRef}
                 type="button"
                 className="account-trigger"
                 onClick={toggle}
-                title="Switch AWS region"
+                data-override={selected !== null || undefined}
+                title={selected === null ? 'Switch AWS region' : 'Switch AWS region (overrides console default)'}
                 aria-label={`Switch AWS region ${current ?? ''}`.trim()}
                 aria-haspopup="listbox"
                 aria-expanded={open}

@@ -33,6 +33,9 @@ export function CloudConsoleHomePage() {
           )
         : data.serviceCards
 
+    const available = filteredServices.filter((service) => service.status === 'available')
+    const unavailable = filteredServices.filter((service) => service.status !== 'available')
+
     return (
         <>
             <div className="page-header cloud-explorer-header">
@@ -60,12 +63,23 @@ export function CloudConsoleHomePage() {
 
                 <RuntimeFlow cloud={cloud} status={data.status}/>
 
-                <ServiceGrid
-                    services={filteredServices}
+                {(available.length > 0 || unavailable.length === 0) && <ServiceGrid
+                    services={available}
                     searchQuery={search}
                     runtimeReachable={data.status?.runtime === 'reachable'}
                     onNavigate={(route) => navigate(route)}
-                />
+                />}
+                {unavailable.length > 0 && (
+                    <details key={cloud} className="console-unavailable" open={search ? true : undefined}>
+                        <summary>Not available in this emulator ({unavailable.length})</summary>
+                        <ServiceGrid
+                            services={unavailable}
+                            searchQuery={search}
+                            runtimeReachable={false}
+                            onNavigate={(route) => navigate(route)}
+                        />
+                    </details>
+                )}
             </div>
         </>
     )
