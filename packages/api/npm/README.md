@@ -9,7 +9,10 @@ objects, query a table, encrypt with a key, start an instance, ...).
 ## Use it
 
 Start the emulators you need (`floci aws start`, or `docker compose up`), then register the server with
-your agent. It needs Node 20 or later.
+your agent. It needs Node 20 or later; Node 26 requires 26.15.1 or later.
+
+If you use an earlier Node 26 release, upgrade and restart existing MCP processes before using the
+server. See the [CVE-2026-143945 advisory](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability).
 
 Claude Code:
 
