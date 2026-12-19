@@ -1,6 +1,7 @@
 import {NotFoundError, ValidationError} from '../cloud-spi/errors'
 import {azureStorageSchema} from '../cloud-spi/storageSchema'
-import {azure, type AzureRuntimeClient} from '../azure'
+import type {AzureRuntimeClient} from '../azure'
+import {azureBlobStorage} from '../azureSharedKey'
 import type {
     CloudResource,
     CloudServiceAdapter,
@@ -18,7 +19,7 @@ export class AzureStorageAdapter implements CloudServiceAdapter {
     readonly cloud = 'azure' as const
     readonly service = 'storage' as const
 
-    constructor(private readonly client: AzureRuntimeClient = azure) {}
+    constructor(private readonly client: AzureRuntimeClient = azureBlobStorage) {}
 
     schema(): ServiceSchema {
         return azureStorageSchema()

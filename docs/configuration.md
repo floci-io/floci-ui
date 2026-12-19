@@ -15,6 +15,7 @@ Set in `packages/api/.env` (defaults shown).
 | `FLOCI_EMULATOR_HOST` | `localhost`. The host the four default endpoints above name; any endpoint variable wins over it |
 | `FLOCI_AZURE_ACCOUNT_NAME` / `_SUBSCRIPTION_ID` / `_RESOURCE_GROUP` | `devstoreaccount1` / `00000000-0000-0000-0000-000000000000` / `floci-local` |
 | `FLOCI_AZURE_LOCATION` | `eastus`: the location new Azure resources default to |
+| `FLOCI_AZURE_ACCOUNT_KEY` | the well-known `devstoreaccount1` development key. The key of `FLOCI_AZURE_ACCOUNT_NAME` that the API signs its Blob, Queue and Table requests with (Shared Key), so the storage views keep working when floci-az refuses anonymous storage requests (`parity-overrides.strict-storage-access`) or checks the key (`strict-storage-keys`). Set it when floci-az has a configured or regenerated key for the account. It stays on the API server and never reaches the browser |
 | `FLOCI_INFO_URL` | unset. The emulator's `/_floci/info` manifest; the console takes the defaults it declares (Azure storage account, subscription, location) for any variable left unset |
 | `FLOCI_GCP_PROJECT` / `_LOCATION` | `floci-local` / `us-central1` |
 | `FLOCI_OCI_REGION` | `us-ashburn-1` |
