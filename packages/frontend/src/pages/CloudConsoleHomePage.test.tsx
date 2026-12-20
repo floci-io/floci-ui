@@ -1,5 +1,5 @@
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
-import {render, screen, waitFor} from '@testing-library/react'
+import {fireEvent, render, screen, waitFor, within} from '@testing-library/react'
 import {MemoryRouter, Route, Routes} from 'react-router-dom'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 import {Layout} from '@/components/Layout'
@@ -79,5 +79,21 @@ describe('Console service search', () => {
         expect(await screen.findByText('No services matching "not-found"')).toBeInTheDocument()
         await screen.findByText('No matching services')
         expect(screen.getByRole('navigation', {name: 'Console'})).toHaveTextContent('No matching services')
+    })
+})
+
+describe('Console service availability', () => {
+    it('keeps unavailable cards collapsed without hiding an empty available service', async () => {
+        listCloudServices.mockResolvedValue([
+            {...services[0], availability: 'coming_soon'},
+            {...services[1], availability: 'available'},
+        ])
+        renderConsole('')
+        const home = screen.getByRole('main')
+        expect(await within(home).findByRole('heading', {name: 'S3'})).toBeVisible()
+        expect(within(home).getByRole('heading', {name: 'EKS'})).not.toBeVisible()
+        fireEvent.click(within(home).getByText('Not available in this emulator (1)'))
+        expect(within(home).getByRole('heading', {name: 'EKS'})).toBeVisible()
+        expect(within(home).queryByRole('button', {name: /EKS/})).not.toBeInTheDocument()
     })
 })

@@ -1,49 +1,19 @@
-import {useEffect, useRef} from 'react'
 import {Settings} from 'lucide-react'
-import {useQueryClient} from '@tanstack/react-query'
-import {useLocation, useNavigate} from 'react-router-dom'
 import {AccountSwitcher} from '@/components/AccountSwitcher'
 import {CloudSwitcher} from '@/components/CloudSwitcher'
 import {RegionSwitcher} from '@/components/RegionSwitcher'
-import {cloudServicesQueryOptions, useCloudsQuery} from '@/api/queries/cloudQueries'
-import {serviceRouteOf} from '@/lib/explorerRoute'
+import {useCloudsQuery} from '@/api/queries/cloudQueries'
+import {useCloudNavigation} from '@/lib/useCloudNavigation'
 import {useActiveCloud} from '@/lib/useActiveCloud'
 import {useTheme} from '@/lib/useTheme'
 import {useDocumentTitle} from '@/lib/useDocumentTitle'
-import type {CloudProvider} from '@/types/cloud'
 
 export function SettingsPage() {
-    const navigate = useNavigate()
-    const location = useLocation()
-    const from = location.state as {fromCloudExplorer?: boolean; fromService?: string} | null
-    const fromCloudExplorer = from?.fromCloudExplorer === true
-    const queryClient = useQueryClient()
+    const selectCloud = useCloudNavigation()
     const cloud = useActiveCloud()
     const cloudsQuery = useCloudsQuery()
     const {theme, setTheme} = useTheme()
     useDocumentTitle('Settings')
-
-    // Only the latest choice may navigate, and only while Settings is still open:
-    // a slow catalog for an earlier pick must not pull the user away afterwards.
-    const latestChoice = useRef(0)
-    useEffect(() => () => {
-        latestChoice.current += 1
-    }, [])
-
-    // From the explorer, stay on the same service when the other cloud serves it,
-    // opening it where its catalog entry routes it; otherwise land on that cloud's
-    // Console Home.
-    async function selectCloud(nextCloud: CloudProvider) {
-        const choice = ++latestChoice.current
-        const service = fromCloudExplorer ? from?.fromService : undefined
-        let target = `/console/${nextCloud}`
-        if (service) {
-            const services = await queryClient.fetchQuery(cloudServicesQueryOptions(nextCloud)).catch(() => undefined)
-            const match = services?.find((item) => item.service === service && item.availability === 'available')
-            if (match) target = serviceRouteOf(nextCloud, match)
-        }
-        if (choice === latestChoice.current) navigate(target)
-    }
 
     return (
         <>

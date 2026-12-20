@@ -3,6 +3,7 @@ import {Maximize2, Minimize2, Play, Terminal} from 'lucide-react'
 import {useMutation} from '@tanstack/react-query'
 import {queryLogs, queryLogsAcrossGroups} from '@/api/cloudProxyClient'
 import {ExpandablePanel} from '@/components/ExpandablePanel'
+import {useRegion} from '@/lib/regionStore'
 import type {CloudProvider} from '@/types/cloud'
 import type {CloudResource, LogsInsightsQueryResult} from '@/types/resource'
 
@@ -50,7 +51,12 @@ interface LogsQueryPanelProps {
  * the actual scope, never sent as part of the query text. The real scope goes
  * through the request's logGroupNames field, which is what Floci executes.
  */
-export function LogsQueryPanel({cloud, runtimeReachable, logGroupName, allLogGroups}: LogsQueryPanelProps) {
+export function LogsQueryPanel(props: LogsQueryPanelProps) {
+    const region = useRegion()
+    return <ScopedLogsQueryPanel key={`${props.cloud}:${props.cloud === 'aws' ? region : ''}`} {...props}/>
+}
+
+function ScopedLogsQueryPanel({cloud, runtimeReachable, logGroupName, allLogGroups}: LogsQueryPanelProps) {
     const isMultiGroup = allLogGroups !== undefined
     const [queryText, setQueryText] = useState(DEFAULT_QUERY)
     const [rangeMinutes, setRangeMinutes] = useState(RANGE_OPTIONS[1].minutes)
@@ -92,8 +98,14 @@ export function LogsQueryPanel({cloud, runtimeReachable, logGroupName, allLogGro
         })
     }
 
+    const queryController = useRef<AbortController | null>(null)
+    useEffect(() => () => queryController.current?.abort(), [])
+
     const queryMut = useMutation({
         mutationFn: () => {
+            queryController.current?.abort()
+            const controller = new AbortController()
+            queryController.current = controller
             const endTime = Math.floor(Date.now() / 1000)
             const startTime = endTime - rangeMinutes * 60
             if (isMultiGroup) {
@@ -102,9 +114,9 @@ export function LogsQueryPanel({cloud, runtimeReachable, logGroupName, allLogGro
                     queryString: queryText,
                     startTime,
                     endTime,
-                })
+                }, controller.signal)
             }
-            return queryLogs(cloud, logGroupName ?? '', {queryString: queryText, startTime, endTime})
+            return queryLogs(cloud, logGroupName ?? '', {queryString: queryText, startTime, endTime}, controller.signal)
         },
     })
     const {mutate: runQuery, reset: resetQuery} = queryMut
@@ -114,6 +126,7 @@ export function LogsQueryPanel({cloud, runtimeReachable, logGroupName, allLogGro
     // read as if they belong to the newly selected one. No-op in multi-group
     // mode, where logGroupName never changes.
     useEffect(() => {
+        queryController.current?.abort()
         resetQuery()
         setQueryText(DEFAULT_QUERY)
         setRangeMinutes(RANGE_OPTIONS[1].minutes)
