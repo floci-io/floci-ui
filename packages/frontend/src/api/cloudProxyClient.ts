@@ -22,6 +22,7 @@ import type {
   CosmosItem,
   CosmosQueryResult,
   CreateDatabaseSnapshotInput,
+  RestoreDatabaseSnapshotInput,
   CreateKubernetesFargateProfileInput,
   CreateKubernetesNodegroupInput,
   CreateLambdaTriggerInput,
@@ -1250,6 +1251,32 @@ export async function createDatabaseSnapshot(
     apiEndpointKeys.clouds.database.snapshots.create,
     requestOptions(cloud, "database", { signal, body: input }),
     { cloud },
+  );
+  return res.data;
+}
+
+export async function deleteDatabaseSnapshot(
+  cloud: CloudProvider,
+  snapshotIdentifier: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  await apiClient.call(
+    apiEndpointKeys.clouds.database.snapshots.delete,
+    requestOptions(cloud, "database", { signal }),
+    { cloud, id: snapshotIdentifier },
+  );
+}
+
+export async function restoreDatabaseSnapshot(
+  cloud: CloudProvider,
+  snapshotIdentifier: string,
+  input: RestoreDatabaseSnapshotInput,
+  signal?: AbortSignal,
+): Promise<CloudResource> {
+  const res = await apiClient.call<CloudResource, RestoreDatabaseSnapshotInput>(
+    apiEndpointKeys.clouds.database.snapshots.restore,
+    requestOptions(cloud, "database", { signal, body: input }),
+    { cloud, id: snapshotIdentifier },
   );
   return res.data;
 }

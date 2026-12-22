@@ -5,6 +5,7 @@ import type {
     CloudProvider,
     CloudServiceType,
     CreateDatabaseSnapshotInput,
+    RestoreDatabaseSnapshotInput,
     CreateLambdaTriggerInput,
     KmsEncryptionAlgorithm,
     KmsSigningAlgorithm,
@@ -188,6 +189,27 @@ export function createCloudRoutes(
             const input = await c.req.json<CreateDatabaseSnapshotInput>()
             const snapshot = await svc(c).createDatabaseSnapshot(cloud, input)
             return c.json(snapshot, 201)
+        })
+    })
+
+    app.delete('/:cloud/services/database/snapshots/:snapshotId', async (c) => {
+        const cloud = c.req.param('cloud') as CloudProvider
+        if (!isCloudProvider(cloud)) throw new NotFoundError('Unknown cloud')
+
+        return withRuntime(c, async () => {
+            await svc(c).deleteDatabaseSnapshot(cloud, c.req.param('snapshotId'))
+            return c.json({ok: true})
+        })
+    })
+
+    app.post('/:cloud/services/database/snapshots/:snapshotId/restore', async (c) => {
+        const cloud = c.req.param('cloud') as CloudProvider
+        if (!isCloudProvider(cloud)) throw new NotFoundError('Unknown cloud')
+
+        return withRuntime(c, async () => {
+            const input = await jsonBody<RestoreDatabaseSnapshotInput>(c)
+            const instance = await svc(c).restoreDatabaseSnapshot(cloud, c.req.param('snapshotId'), input)
+            return c.json(instance, 201)
         })
     })
 

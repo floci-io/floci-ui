@@ -67,6 +67,10 @@ describe('connectionInfo', () => {
         expect(connection).toContain('BlobEndpoint=http://localhost:14577/teststore;')
         expect(connection).toContain('QueueEndpoint=http://localhost:14577/teststore-queue;')
         expect(connection).toContain('TableEndpoint=http://localhost:14577/teststore-table;')
+        // The well-known devstoreaccount1 key: floci-az refuses any other when it checks keys.
+        expect(connection).toContain(
+            'AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;',
+        )
         expect(info.notes.join(' ')).toContain('floci az setup')
     })
 

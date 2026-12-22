@@ -27,6 +27,8 @@ const actionLabels: Record<CapabilityActionName, string> = {
     setKeyReplication: 'Edit replication Regions',
     listSnapshots: 'List DB snapshots',
     createSnapshot: 'Create DB snapshot',
+    deleteSnapshot: 'Delete DB snapshot',
+    restoreSnapshot: 'Restore DB instance from snapshot',
     listNodegroups: 'List nodegroups',
     createNodegroup: 'Create nodegroup',
     deleteNodegroup: 'Delete nodegroup',

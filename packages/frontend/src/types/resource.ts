@@ -43,6 +43,11 @@ export interface CreateDatabaseSnapshotInput {
     snapshotIdentifier: string
 }
 
+export interface RestoreDatabaseSnapshotInput {
+    instanceIdentifier: string
+    instanceClass?: string
+}
+
 export interface StorageObject {
     key: string
     name: string

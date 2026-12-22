@@ -145,17 +145,18 @@ Start the emulators you need (`floci aws start`, or `docker compose up`), then r
 |---|---|
 | The Floci agent plugin | `/plugin marketplace add floci-io/floci-cli`, then `/plugin install floci@floci`: the server comes with it |
 | Docker or Podman | `claude mcp add floci -- docker run -i --rm --add-host=host.docker.internal:host-gateway floci/floci-mcp` |
-| Node 20 or later | `claude mcp add floci -- npx -y @floci/mcp` |
+| Node 20 or later (Node 26 requires 26.15.1+) | `claude mcp add floci -- npx -y @floci/mcp` |
 | The console running | `claude mcp add --transport http floci http://localhost:4500/api/mcp` |
 
 Ask the agent to call `floci_status` to check it. Cursor, Claude Desktop, Codex, Windsurf and Kiro configuration, the twelve tools and the variables are in the [MCP guide](docs/mcp.md).
 
 ## Features
 
-- **One console, four clouds.** Pick the cloud in Settings; the nav is built from what each runtime supports.
+- **One console, four clouds.** Switch clouds from the header or Settings; the nav is built from what each runtime supports.
+- **Visible AWS region.** Switch the region in the header; an accented border marks a saved override of the console default. See [console navigation](docs/navigation.md).
 - **Generic Cloud Explorer.** List, search, create, inspect (Plain Text, JSON and Table views) and delete, with multi-select and bulk delete. Every service renders from a schema.
 - **Tools for AI agents.** The same adapters as an [MCP server](#mcp-server-for-ai-agents), one Docker or `npx` command away.
-- **Honest availability.** A service without an adapter, or one the runtime cannot serve yet, is a disabled row with the reason in its tooltip. See [supported services](docs/services.md).
+- **Honest availability.** Available services stay visible even when they have no resources. Expand Unavailable to see disabled services and their reasons. See [supported services](docs/services.md).
 - **Rich workspaces where a flat form is not enough:** object browser, DynamoDB and SQL query editors, EC2 and VPC tools, Lambda invoke with logs, Logs Insights, SES mailbox and more. See [features](docs/features.md).
 
 ## Documentation

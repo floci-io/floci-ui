@@ -2,6 +2,13 @@ import {RuntimeUnavailableError, httpStatusToCloudError} from './cloud-spi/error
 import {cloudEndpoint} from './service/endpoints'
 import {manifestDefault} from './service/emulatorManifest'
 
+/** The storage service version the console's Blob, Queue and Table requests send as x-ms-version. */
+export const AZURE_STORAGE_API_VERSION = '2021-12-02'
+
+/** The well-known devstoreaccount1 key, which floci-az accepts as key1 of every account it has no configured key for. */
+export const AZURE_DEVELOPMENT_ACCOUNT_KEY =
+    'Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw=='
+
 export interface AzureRuntimeFetchOptions {
     emptyOnNotFound?: boolean
     /** Return a non-OK response instead of throwing, for callers whose body is the result (a function's own 4xx/5xx). */
@@ -32,7 +39,7 @@ export class AzureRestRuntimeClient implements AzureRuntimeClient {
             res = await globalThis.fetch(`${this.endpoint}${path}`, {
                 ...init,
                 headers: {
-                    ...(options.includeStorageApiVersion === false ? {} : {'x-ms-version': '2021-12-02'}),
+                    ...(options.includeStorageApiVersion === false ? {} : {'x-ms-version': AZURE_STORAGE_API_VERSION}),
                     ...(init.headers ?? {}),
                 },
             })
@@ -64,6 +71,11 @@ export function azureEndpoint(): string {
 
 export function azureAccountName(): string {
     return process.env.FLOCI_AZURE_ACCOUNT_NAME ?? manifestDefault('azure', 'storage_account') ?? 'devstoreaccount1'
+}
+
+/** The key the console signs storage requests with: FLOCI_AZURE_ACCOUNT_KEY, else the development key. Read on the server only. */
+export function azureAccountKey(): string {
+    return process.env.FLOCI_AZURE_ACCOUNT_KEY?.trim() || AZURE_DEVELOPMENT_ACCOUNT_KEY
 }
 
 export function azureSubscriptionId(fallback?: string): string {

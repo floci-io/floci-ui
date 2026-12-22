@@ -1,6 +1,6 @@
 import {NavLink, Outlet, useLocation, useSearchParams} from 'react-router-dom'
 import {explorerServiceOf, serviceRouteOf} from '@/lib/explorerRoute'
-import {AlertTriangle, ChevronsLeft, ChevronsRight, History, LayoutDashboard, Search, Settings} from 'lucide-react'
+import {AlertTriangle, ChevronRight, ChevronsLeft, ChevronsRight, History, LayoutDashboard, Search, Settings} from 'lucide-react'
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react'
 import flociWhite from '@/assets/floci-white.svg'
 import flociBlack from '@/assets/floci-black.svg'
@@ -11,7 +11,10 @@ import {useSidebar} from '@/lib/useSidebar'
 import {useActiveCloud} from '@/lib/useActiveCloud'
 import {useQuery} from '@tanstack/react-query'
 import {getCloudStatus} from '@/api/cloudProxyClient'
-import {useCloudServicesQuery} from '@/api/queries/cloudQueries'
+import {useCloudServicesQuery, useCloudsQuery} from '@/api/queries/cloudQueries'
+import {CloudSwitcher} from '@/components/CloudSwitcher'
+import {RegionSwitcher} from '@/components/RegionSwitcher'
+import {useCloudNavigation} from '@/lib/useCloudNavigation'
 import {ThemeToggle} from '@/components/ThemeToggle'
 import {serviceIcon} from '@/components/serviceIcons'
 import type {CloudProvider, CloudServiceDescriptor, RuntimeReachability} from '@/types/cloud'
@@ -87,7 +90,9 @@ function CloudServiceNav({collapsed, cloud}: {collapsed: boolean; cloud: CloudPr
           )
         : allServices
 
-    const groups = groupByGroup(filteredServices)
+    const available = filteredServices.filter((service) => service.availability === 'available')
+    const unavailable = filteredServices.filter((service) => service.availability !== 'available')
+    const groups = groupByGroup(available)
 
     return (
         <div className="nav-section cloud-service-nav">
@@ -105,6 +110,17 @@ function CloudServiceNav({collapsed, cloud}: {collapsed: boolean; cloud: CloudPr
                         ))}
                     </div>
                 ))
+            )}
+            {unavailable.length > 0 && (
+                <details key={`${cloud}:${search}`} className="nav-unavailable" open={search ? true : undefined}>
+                    <summary className="nav-link" aria-label={`Not available in this emulator (${unavailable.length})`} title={collapsed ? 'Unavailable services' : undefined}>
+                        <ChevronRight size={14} aria-hidden="true"/>
+                        <span>Unavailable ({unavailable.length})</span>
+                    </summary>
+                    {unavailable.map((service) => (
+                        <CloudServiceNavItem key={service.service} cloud={cloud} service={service} collapsed={collapsed}/>
+                    ))}
+                </details>
             )}
         </div>
     )
@@ -128,7 +144,7 @@ function CloudServiceNavItem({cloud, service, collapsed}: {cloud: CloudProvider;
         >
             <Icon size={14} aria-hidden="true"/>
             <span>{service.displayName}</span>
-            <span className="nav-soon">Soon</span>
+            <span className="nav-soon">Unavailable</span>
         </div>
     )
 }
@@ -222,6 +238,7 @@ export function Layout() {
 
             <div className="shell">
                 <header className="topbar">
+                    {!/^\/settings\/?$/i.test(location.pathname) && <HeaderCloudContext cloud={activeCloud}/>}
                     <TopbarSearch/>
                     <ThemeToggle/>
                     <div id="topbar-status" className="topbar-status"/>
@@ -238,6 +255,17 @@ export function Layout() {
                     <Outlet/>
                 </main>
             </div>
+        </div>
+    )
+}
+
+function HeaderCloudContext({cloud}: {cloud: CloudProvider}) {
+    const {data: clouds} = useCloudsQuery()
+    const selectCloud = useCloudNavigation()
+    return (
+        <div className="topbar-context" role="group" aria-label="Cloud context">
+            <CloudSwitcher clouds={clouds ?? []} selected={cloud} onSelect={selectCloud}/>
+            {cloud === 'aws' && <RegionSwitcher/>}
         </div>
     )
 }

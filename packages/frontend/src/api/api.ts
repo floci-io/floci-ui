@@ -85,6 +85,8 @@ export const apiEndpointKeys = {
       snapshots: {
         list: "clouds.services.database.snapshots.list",
         create: "clouds.services.database.snapshots.create",
+        delete: "clouds.services.database.snapshots.delete",
+        restore: "clouds.services.database.snapshots.restore",
       },
       orderableClasses: {
         list: "clouds.services.database.orderable-classes.list",
@@ -742,6 +744,22 @@ export const endpointRegistry: EndpointRegistry = new Map([
     apiEndpointKeys.clouds.database.snapshots.create,
     {
       path: "/clouds/:cloud/services/database/snapshots",
+      method: "POST",
+      telemetry: { service: "cloud-proxy" },
+    },
+  ],
+  [
+    apiEndpointKeys.clouds.database.snapshots.delete,
+    {
+      path: "/clouds/:cloud/services/database/snapshots/:id",
+      method: "DELETE",
+      telemetry: { service: "cloud-proxy" },
+    },
+  ],
+  [
+    apiEndpointKeys.clouds.database.snapshots.restore,
+    {
+      path: "/clouds/:cloud/services/database/snapshots/:id/restore",
       method: "POST",
       telemetry: { service: "cloud-proxy" },
     },

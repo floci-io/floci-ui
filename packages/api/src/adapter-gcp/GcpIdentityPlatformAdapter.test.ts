@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, test} from 'bun:test'
 import {GcpIdentityPlatformAdapter} from './GcpIdentityPlatformAdapter'
 import {GcpRestRuntimeClient} from '../gcp'
-import {NotFoundError, NotSupportedError, ValidationError} from '../cloud-spi/errors'
+import {NotFoundError, ValidationError} from '../cloud-spi/errors'
 
 const originalFetch = globalThis.fetch
 const ENDPOINT = 'http://localhost:4588'
@@ -199,13 +199,69 @@ describe('GcpIdentityPlatformAdapter update, delete and create', () => {
         await expect(adapter().delete('ghost')).rejects.toBeInstanceOf(NotFoundError)
     })
 
-    test('creating a user is not offered', async () => {
-        await expect(adapter().create({values: {}})).rejects.toBeInstanceOf(NotSupportedError)
+    test('adds a user with the admin create call and reads it back', async () => {
+        const calls = record((sent) =>
+            sent.url === ACCOUNTS
+                ? json({kind: 'identitytoolkit#SignupNewUserResponse', localId: 'new1', email: 'ada@example.com'})
+                : json({users: [user('new1', {email: 'ada@example.com', displayName: 'Ada', emailVerified: true})]}),
+        )
+
+        const created = await adapter().create({
+            values: {email: ' ada@example.com ', password: 'secret123', displayName: ' Ada ', emailVerified: 'true'},
+        })
+
+        expect(calls[0].method).toBe('POST')
+        expect(calls[0].url).toBe(ACCOUNTS)
+        expect(calls[0].headers.authorization).toBe('Bearer owner')
+        expect(calls[0].body).toEqual({email: 'ada@example.com', password: 'secret123', emailVerified: true, displayName: 'Ada'})
+        expect(calls[1].url).toBe(`${ACCOUNTS}:lookup`)
+        expect(calls[1].body).toEqual({localId: ['new1']})
+        expect(created).toMatchObject({id: 'new1', name: 'ada@example.com', status: 'enabled'})
+        expect(created.metadata).toMatchObject({email: 'ada@example.com', displayName: 'Ada', emailVerified: true})
+        const serialized = JSON.stringify(created)
+        expect(serialized).not.toContain('secret123')
+        expect(serialized).not.toContain('passwordHash')
+        expect(serialized).not.toContain('fakeSalt')
+    })
+
+    test('leaves out an empty display name and defaults the email to unverified', async () => {
+        const calls = record((sent) => (sent.url === ACCOUNTS ? json({localId: 'new2'}) : json({users: [user('new2')]})))
+
+        await adapter().create({values: {email: 'new2@example.com', password: 'secret123', displayName: '  '}})
+
+        expect(calls[0].body).toEqual({email: 'new2@example.com', password: 'secret123', emailVerified: false})
+    })
+
+    test('rejects a bad email or a short password and sends nothing', async () => {
+        const calls = record(() => json({}))
+        const invalid = [
+            {password: 'secret123'},
+            {email: 'not-an-email', password: 'secret123'},
+            {email: 'a b@example.com', password: 'secret123'},
+            {email: 'ada@example.com'},
+            {email: 'ada@example.com', password: '12345'},
+        ]
+
+        for (const values of invalid) {
+            await expect(adapter().create({values})).rejects.toBeInstanceOf(ValidationError)
+        }
+        expect(calls).toHaveLength(0)
+    })
+
+    test('a taken email surfaces the runtime validation error', async () => {
+        record(() => json({error: {code: 400, message: 'EMAIL_EXISTS', errors: [{message: 'EMAIL_EXISTS', reason: 'invalid'}]}}, 400))
+
+        const error = await adapter()
+            .create({values: {email: 'ada@example.com', password: 'secret123'}})
+            .catch((caught: unknown) => caught)
+
+        expect(error).toBeInstanceOf(ValidationError)
+        expect((error as Error).message).toBe('A user with the email ada@example.com already exists (EMAIL_EXISTS)')
     })
 
     test('the schema advertises exactly what the adapter performs', () => {
         const schema = adapter().schema()
-        expect(schema.actions).toEqual(['list', 'update', 'delete', 'inspect'])
+        expect(schema.actions).toEqual(['list', 'create', 'update', 'delete', 'inspect'])
         expect(schema.capabilities?.resourceActions?.map((action) => action.name)).toEqual(schema.actions)
     })
 })
