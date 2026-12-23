@@ -168,5 +168,16 @@ function stringValue(value: unknown): string {
 }
 
 function newestFirst(left: CloudResource, right: CloudResource): number {
-    return (Date.parse(right.createdAt ?? '') || 0) - (Date.parse(left.createdAt ?? '') || 0)
+    const a = instant(left.createdAt)
+    const b = instant(right.createdAt)
+    if (a.milliseconds !== b.milliseconds) return b.milliseconds - a.milliseconds
+    return a.nanoseconds === b.nanoseconds ? 0 : b.nanoseconds - a.nanoseconds
+}
+
+/** Date.parse keeps milliseconds only; Floci-AZ stamps nanoseconds, which orders messages sent in the same millisecond. */
+function instant(timestamp: string | null): {milliseconds: number; nanoseconds: number} {
+    const milliseconds = Date.parse(timestamp ?? '')
+    if (Number.isNaN(milliseconds)) return {milliseconds: 0, nanoseconds: 0}
+    const fraction = timestamp?.match(/\.(\d+)/)?.[1] ?? ''
+    return {milliseconds, nanoseconds: Number(fraction.slice(3, 9).padEnd(6, '0'))}
 }

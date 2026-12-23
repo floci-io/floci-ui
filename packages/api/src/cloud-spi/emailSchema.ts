@@ -59,7 +59,7 @@ export function azureCommunicationEmailSchema(): ServiceSchema {
         ],
         actions: ['list', 'create', 'inspect'],
         capabilities: {resourceActions: azureEmailResourceActions},
-        filters: emailFilters,
+        filters: [{name: 'search', label: 'Search subject or sender', type: 'text', required: false}],
         columns: azureEmailColumns,
     }
 }

@@ -52,6 +52,14 @@ describe('AzureCommunicationEmailAdapter', () => {
         expect((await adapter.list({search: 'B@EXAMPLE'})).map((entry) => entry.id)).toEqual(['new'])
     })
 
+    test('orders messages sent in the same millisecond by their nanoseconds', async () => {
+        const {client} = fakeClient(() => json({count: 2, value: [
+            {operationId: 'first', sentAt: '2026-12-23T01:57:05.649072100Z', subject: 'First'},
+            {operationId: 'second', sentAt: '2026-12-23T01:57:05.649072900Z', subject: 'Second'},
+        ]}))
+        expect((await new AzureCommunicationEmailAdapter(client).list()).map((entry) => entry.id)).toEqual(['second', 'first'])
+    })
+
     test('lists an empty mailbox', async () => {
         const {client} = fakeClient(() => json({count: 0, value: []}))
         expect(await new AzureCommunicationEmailAdapter(client).list()).toEqual([])
