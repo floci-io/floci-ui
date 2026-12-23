@@ -33,7 +33,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Integration | Streams (AWS: Kinesis, Azure: Event Hubs, GCP: Managed Kafka, OCI: Streaming) | ✅ | ✅ | ✅ | ✅ |
 | Integration | Events (AWS: EventBridge, Azure: Event Grid, GCP: Eventarc) | ✅ | ✅ | ✅ | – |
 | Integration | Event Buses (AWS: EventBridge V2) | ✅ | – | – | – |
-| Integration | Email (AWS: SES Mailbox) | 👁 | – | – | – |
+| Integration | Email (AWS: SES Mailbox, Azure: Communication Email) | 👁 | 👁 | – | – |
 | Integration | Scheduler (AWS: EventBridge Scheduler, GCP: Cloud Scheduler) | ✅ | – | ✅ | – |
 | Integration | Task Queues (GCP: Cloud Tasks) | – | – | ✅ | – |
 | Integration | Workflows (AWS: Step Functions) | ✅ | – | – | – |
