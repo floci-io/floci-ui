@@ -99,8 +99,11 @@ export class GcpResourceManagerAdapter implements CloudServiceAdapter {
         const labels = parseLabels(input.values.labels)
         const parent = parseParent(input.values.parentType, input.values.parentId)
 
-        // The runtime refuses an id that exists with a 409, which the client maps to a ConflictError,
-        // so a taken id is never updated.
+        // The runtime adopts a project it only registered implicitly, the default one included, and
+        // replaces its name, labels and parent, so a listed id is refused here. The runtime's own 409
+        // still covers an id created in between.
+        if (await this.find(projectId)) throw new ConflictError(`Project ${projectId} already exists`)
+
         const operation = await this.client.json<GcpOperation>(BASE, {
             method: 'POST',
             headers: {'content-type': 'application/json'},
@@ -213,7 +216,7 @@ function parseLabels(value: unknown): Record<string, string> | undefined {
         const labelValue = separator < 0 ? '' : line.slice(separator + 1).trim()
         if (!LABEL_KEY.test(key)) throw new ValidationError(`label key "${key}" is invalid. Use lowercase letters, digits, hyphens and underscores, starting with a letter.`)
         if (!LABEL_VALUE.test(labelValue)) throw new ValidationError(`label value for "${key}" is invalid. Use up to 63 lowercase letters, digits, hyphens and underscores.`)
-        if (key in labels) throw new ValidationError(`label key "${key}" is repeated`)
+        if (Object.hasOwn(labels, key)) throw new ValidationError(`label key "${key}" is repeated`)
         labels[key] = labelValue
     }
     const count = Object.keys(labels).length

@@ -147,7 +147,7 @@ describe('GcpResourceManagerAdapter', () => {
         }})
 
         expect(resource).toMatchObject({id: 'demo-proj-689', name: 'Demo 689', status: 'ACTIVE'})
-        const request = calls[0]
+        const request = calls.find((call) => call.init?.method === 'POST')
         expect(request?.url.pathname).toBe('/v1/projects')
         expect(request?.init?.method).toBe('POST')
         expect(JSON.parse(String(request?.init?.body))).toEqual({
@@ -158,16 +158,34 @@ describe('GcpResourceManagerAdapter', () => {
         })
     })
 
+    test('accepts label keys that Object.prototype also has', async () => {
+        const calls = stubFetch((url, init) => init?.method === 'POST'
+            ? json(operation(project('proto-proj-1')))
+            : json({projects: []}))
+        await adapter().create({values: {projectId: 'proto-proj-1', labels: 'constructor=foo\ntostring=bar'}})
+        const post = calls.find((call) => call.init?.method === 'POST')
+        expect(JSON.parse(String(post?.init?.body)).labels).toEqual({constructor: 'foo', tostring: 'bar'})
+    })
+
+    test('refuses an id the runtime already lists, such as the default project, without posting', async () => {
+        const calls = stubFetch(() => json({projects: [project('floci-local')]}))
+        await expect(adapter().create({values: {projectId: 'floci-local', name: 'Replaced'}})).rejects.toBeInstanceOf(ConflictError)
+        expect(calls.some((call) => call.init?.method === 'POST')).toBe(false)
+    })
+
     test('creates with only a project id', async () => {
         const calls = stubFetch(() => json(operation(project('minimal-proj'))))
         await adapter().create({values: {projectId: 'minimal-proj', parentType: 'none', parentId: ''}})
-        expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({projectId: 'minimal-proj'})
+        const post = calls.find((call) => call.init?.method === 'POST')
+        expect(JSON.parse(String(post?.init?.body))).toEqual({projectId: 'minimal-proj'})
     })
 
     test('refuses a project id that is taken instead of updating it', async () => {
-        const calls = stubFetch(() => json({error: {code: 409, message: 'Requested entity already exists', status: 'ALREADY_EXISTS'}}, 409))
+        const calls = stubFetch((url, init) => init?.method === 'POST'
+            ? json({error: {code: 409, message: 'Requested entity already exists', status: 'ALREADY_EXISTS'}}, 409)
+            : json({projects: []}))
         await expect(adapter().create({values: {projectId: 'demo-proj-689'}})).rejects.toBeInstanceOf(ConflictError)
-        expect(calls.map((call) => call.init?.method)).toEqual(['POST'])
+        expect(calls.map((call) => call.init?.method ?? 'GET')).toEqual(['GET', 'POST'])
     })
 
     test('validates the id, name, labels and parent before calling the runtime', async () => {

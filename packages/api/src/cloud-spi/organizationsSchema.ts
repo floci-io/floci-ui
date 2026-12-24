@@ -332,7 +332,7 @@ export function gcpResourceManagerSchema(): ServiceSchema {
                 name: 'parentType',
                 label: 'Parent type',
                 type: 'select',
-                required: false,
+                required: true,
                 group: 'Optional',
                 defaultValue: 'none',
                 options: [
