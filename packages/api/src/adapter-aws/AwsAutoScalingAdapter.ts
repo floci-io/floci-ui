@@ -150,12 +150,12 @@ export class AwsAutoScalingAdapter implements CloudServiceAdapter {
 
         const effectiveMin = minSize ?? current.MinSize ?? 0
         const effectiveMax = maxSize ?? current.MaxSize ?? 0
-        const effectiveDesired = desiredCapacity ?? current.DesiredCapacity
 
         if (effectiveMax < effectiveMin) {
             throw new ValidationError('maxSize must be greater than or equal to minSize.')
         }
-        if (effectiveDesired !== undefined && (effectiveDesired < effectiveMin || effectiveDesired > effectiveMax)) {
+        // When desiredCapacity is omitted, AWS adjusts the group's current desired capacity to stay within the new bounds.
+        if (desiredCapacity !== undefined && (desiredCapacity < effectiveMin || desiredCapacity > effectiveMax)) {
             throw new ValidationError('desiredCapacity must be between minSize and maxSize.')
         }
 

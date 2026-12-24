@@ -511,11 +511,19 @@ describe('AwsAutoScalingAdapter', () => {
         expect(sent).toHaveLength(0)
 
         await expect(adapter.update(idFor('web-asg'), {values: {maxSize: '1'}})).rejects.toBeInstanceOf(ValidationError)
-        await expect(adapter.update(idFor('web-asg'), {values: {maxSize: '2'}})).rejects.toBeInstanceOf(ValidationError)
-        await expect(adapter.update(idFor('web-asg'), {values: {minSize: '4'}})).rejects.toBeInstanceOf(ValidationError)
         await expect(adapter.update(idFor('web-asg'), {values: {desiredCapacity: '6'}})).rejects.toBeInstanceOf(ValidationError)
         await expect(adapter.update(idFor('web-asg'), {values: {desiredCapacity: '1'}})).rejects.toBeInstanceOf(ValidationError)
         expect(sent.filter((cmd) => cmd instanceof UpdateAutoScalingGroupCommand)).toHaveLength(0)
+
+        await adapter.update(idFor('web-asg'), {values: {maxSize: '2'}})
+        await adapter.update(idFor('web-asg'), {values: {minSize: '4'}})
+        const boundUpdates = sent
+            .filter((cmd): cmd is UpdateAutoScalingGroupCommand => cmd instanceof UpdateAutoScalingGroupCommand)
+            .map((cmd) => cmd.input)
+        expect(boundUpdates).toEqual([
+            {AutoScalingGroupName: 'web-asg', MaxSize: 2},
+            {AutoScalingGroupName: 'web-asg', MinSize: 4},
+        ])
 
         await expect(adapter.update(idFor('missing-asg'), {values: {maxSize: '4'}})).rejects.toBeInstanceOf(NotFoundError)
 
