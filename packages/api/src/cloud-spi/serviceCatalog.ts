@@ -308,6 +308,15 @@ export const SERVICE_CATALOG = {
         docsSlugByCloud: {aws: 'iam', azure: 'entra', gcp: 'iam', oci: 'identity'},
         iconKey: 'iam', group: 'Security', order: 5,
     },
+    authorization: {
+        displayName: 'Role Assignments',
+        description: 'Browse role assignments and the built-in role definitions.',
+        descriptionByCloud: {
+            azure: 'Assign built-in roles to principals at a subscription or resource group, and browse the role definitions. Stored, not enforced.',
+        },
+        docsSlugByCloud: {azure: 'authorization'},
+        iconKey: 'iam', group: 'Security', order: 7,
+    },
     cognito: {
         displayName: 'User Sign-in',
         displayNameByCloud: {aws: 'Cognito', gcp: 'Identity Platform'},
