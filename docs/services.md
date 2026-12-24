@@ -44,6 +44,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Provisioning | CI/CD (AWS: CodeBuild) | ✅ | – | – | – |
 | Provisioning | Organizations (Azure: Management Groups, GCP: Projects) | ✅ | ✅ | ✅ | 👁 |
 | Provisioning | Governance Rules (Azure: Policy) | – | ✅ | – | 👁 |
+| Provisioning | Budgets (GCP: Billing Budgets) | – | – | ✅ | – |
 | Security | Identity | ✅ | ✅ | ✅ | ✅ |
 | Security | User Sign-in (AWS: Cognito, GCP: Identity Platform) | ✅ | – | ✅ | – |
 | Security | Role Assignments | – | ✅ | – | – |
@@ -74,6 +75,8 @@ Azure Role Assignments lists, inspects, creates and deletes role assignments at 
 Azure Management Groups list, inspect, create, and delete are verified with adapter tests and against Floci-AZ `latest`. The tenant root group is listed and cannot be deleted. Create refuses a name that is taken, because a PUT on an existing group updates it and moves it to the root. A group must be empty to be deleted, so a group holding child groups or subscriptions answers a conflict. Inspect shows the parent, the child groups and the subscriptions placed in the group. Placing subscriptions and moving groups are not offered.
 
 GCP Projects (Resource Manager v1) list, inspect, create, delete and recover are verified with adapter tests and against Floci-GCP `latest` on 2026-12-23. A delete only marks the project `DELETE_REQUESTED`, it stays listed, and Recover calls `:undelete`. Create refuses an ID that is taken with a conflict. Inspect shows the project number, parent and labels. In its default mode the runtime registers any project ID a request names, so a GET or DELETE of an ID nobody created would add a ghost project; the adapter looks projects up through the list filter, which only reads. The default project cannot be deleted here. Updating a project and walking its ancestry are not offered.
+
+GCP Billing Budgets list, inspect, create and delete are verified with adapter tests and against Floci-GCP `latest` on 2026-12-24. Budgets are read from one billing account, `000000-000000-000000` by default and `FLOCI_GCP_BILLING_ACCOUNT` otherwise. Create takes a name, a specified amount in USD or the last period spend, a period, alert thresholds in percent and the projects the budget covers. Inspect shows the amount, period, thresholds, projects and etag. The runtime answers `{}` when a budget is deleted that does not exist, so the adapter reads the budget first and reports a missing one as not found. Floci-GCP tracks no spend, so a budget never crosses a threshold and the view shows no spend figure and no creation time. Updating a budget and Pub/Sub notifications are not offered.
 
 Azure Queue Storage messages: send (Put Message), receive (Get Messages), delete (with the id and pop receipt) and clear (Clear Messages) are verified with adapter tests and against Floci-AZ. A receive hides the messages for one second only, so a message read in the console is back on the queue almost at once, and its pop receipt still deletes it.
 

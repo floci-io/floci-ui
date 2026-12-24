@@ -81,6 +81,11 @@ export function gcpProject(): string {
     return process.env.FLOCI_GCP_PROJECT ?? 'floci-local'
 }
 
+/** The billing account budgets live under, `XXXXXX-XXXXXX-XXXXXX`. The default is the account Floci-GCP lists. */
+export function gcpBillingAccount(): string {
+    return process.env.FLOCI_GCP_BILLING_ACCOUNT ?? '000000-000000-000000'
+}
+
 export function gcpLocation(): string {
     return process.env.FLOCI_GCP_LOCATION ?? 'us-central1'
 }
