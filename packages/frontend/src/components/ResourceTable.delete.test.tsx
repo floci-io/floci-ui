@@ -46,6 +46,22 @@ describe("ResourceTable delete confirmation", () => {
     expect(onDelete).not.toHaveBeenCalled();
   });
 
+  it("drops an open confirmation once the row can no longer be deleted", async () => {
+    const user = userEvent.setup();
+    const canDeleteResource = (resource: CloudResource) => !resource.unavailableActions?.delete;
+    const view = render(<ResourceTable schema={schema} resources={[bucket]} onSelect={vi.fn()} onDelete={vi.fn()} canDeleteResource={canDeleteResource} />);
+
+    await user.click(screen.getByRole("button", { name: "Delete ux-assets" }));
+    expect(screen.getByText("Delete ux-assets?")).toBeInTheDocument();
+
+    const pending = { ...bucket, unavailableActions: { delete: "Deletion is already requested." } };
+    view.rerender(<ResourceTable schema={schema} resources={[pending]} onSelect={vi.fn()} onDelete={vi.fn()} canDeleteResource={canDeleteResource} />);
+    view.rerender(<ResourceTable schema={schema} resources={[bucket]} onSelect={vi.fn()} onDelete={vi.fn()} canDeleteResource={canDeleteResource} />);
+
+    expect(screen.queryByText("Delete ux-assets?")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete ux-assets" })).toBeInTheDocument();
+  });
+
   it("moves focus to Cancel when the confirm opens and back to the trigger on Cancel", async () => {
     const user = userEvent.setup();
     render(<ResourceTable schema={schema} resources={[bucket]} onSelect={vi.fn()} onDelete={vi.fn()} />);

@@ -1,6 +1,8 @@
 import {
+  CreateClusterCommand,
   CreateFargateProfileCommand,
   CreateNodegroupCommand,
+  DeleteClusterCommand,
   DeleteFargateProfileCommand,
   DeleteNodegroupCommand,
   DescribeClusterCommand,
@@ -25,6 +27,13 @@ export type EksVpcConfig = {
   endpointPublicAccess?: boolean;
   endpointPrivateAccess?: boolean;
   publicAccessCidrs: string[];
+};
+
+export type CreateEksClusterInput = {
+  name: string;
+  roleArn: string;
+  subnetIds: string[];
+  version?: string;
 };
 
 export type EksCluster = {
@@ -274,6 +283,22 @@ export function createEksService(client: EKSClient = awsClients.eks) {
     async describeCluster(name: string): Promise<EksCluster> {
       const res = await client.send(new DescribeClusterCommand({ name }));
       return toEksCluster(res.cluster ?? {});
+    },
+
+    async createCluster(input: CreateEksClusterInput): Promise<EksCluster> {
+      const res = await client.send(
+        new CreateClusterCommand({
+          name: input.name,
+          roleArn: input.roleArn,
+          resourcesVpcConfig: { subnetIds: input.subnetIds },
+          ...(input.version ? { version: input.version } : {}),
+        }),
+      );
+      return toEksCluster(res.cluster ?? {});
+    },
+
+    async deleteCluster(name: string): Promise<void> {
+      await client.send(new DeleteClusterCommand({ name }));
     },
 
     async listNodegroups(clusterName: string): Promise<EksNodegroup[]> {

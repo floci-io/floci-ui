@@ -59,7 +59,7 @@ export function ServiceGrid({services, runtimeReachable, onNavigate, searchQuery
                             <div>
                                 <h2>{service.label}</h2>
                                 <span className={isAvailable ? 'status healthy' : 'status unknown'}>
-                                    {isAvailable ? 'available' : 'coming soon'}
+                                    {isAvailable ? 'available' : 'not available'}
                                 </span>
                             </div>
                         </div>

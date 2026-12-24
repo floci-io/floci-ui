@@ -316,6 +316,15 @@ export const SERVICE_CATALOG = {
         docsSlugByCloud: {aws: 'iam', azure: 'entra', gcp: 'iam', oci: 'identity'},
         iconKey: 'iam', group: 'Security', order: 5,
     },
+    authorization: {
+        displayName: 'Role Assignments',
+        description: 'Browse role assignments and the built-in role definitions.',
+        descriptionByCloud: {
+            azure: 'Assign built-in roles to principals at a subscription or resource group, and browse the role definitions. Stored, not enforced.',
+        },
+        docsSlugByCloud: {azure: 'authorization'},
+        iconKey: 'iam', group: 'Security', order: 7,
+    },
     cognito: {
         displayName: 'User Sign-in',
         displayNameByCloud: {aws: 'Cognito', gcp: 'Identity Platform'},
@@ -339,7 +348,7 @@ export const SERVICE_CATALOG = {
         // The SES inbox Floci serves is shared, not regional.
         globalIn: ['aws'],
         displayName: 'Email',
-        displayNameByCloud: {aws: 'SES Mailbox'},
+        displayNameByCloud: {aws: 'SES Mailbox', azure: 'Communication Email'},
         description: 'Send and inspect application email.',
         docsSlugByCloud: {aws: 'ses', azure: 'email'},
         iconKey: 'email',
@@ -420,14 +429,15 @@ export const SERVICE_CATALOG = {
     organizations: {
         globalIn: ['aws'],
         displayName: 'Organizations',
-        displayNameByCloud: {aws: 'Organizations', azure: 'Management Groups'},
+        displayNameByCloud: {aws: 'Organizations', azure: 'Management Groups', gcp: 'Projects'},
         description: 'Browse the member accounts, links and invitations of an organization.',
         descriptionByCloud: {
             azure: 'Create and delete the management groups that organize subscriptions, and see their hierarchy.',
             aws: 'Browse the organizational units and member accounts of an organization.',
             oci: 'Browse child tenancies, links and invitations of an organization.',
+            gcp: 'Create, delete and recover the projects registered in the project registry.',
         },
-        docsSlugByCloud: {aws: 'organizations', azure: 'managementgroups', oci: 'organizations'},
+        docsSlugByCloud: {aws: 'organizations', azure: 'managementgroups', oci: 'organizations', gcp: 'resource-manager'},
         iconKey: 'iam',
         group: 'Provisioning',
         order: 40,

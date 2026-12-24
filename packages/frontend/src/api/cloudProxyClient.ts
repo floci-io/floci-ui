@@ -51,6 +51,12 @@ type CloudPathParams = Record<string, string>;
 
 const DATABASE_MUTATION_TIMEOUT_MS = 5 * 60_000;
 const SQL_DATA_TIMEOUT_MS = 45_000;
+/**
+ * A cold EKS create has taken over 70 seconds against Floci before the cluster
+ * turned ACTIVE. A browser that gave up at the default budget would report a
+ * failure for a cluster that exists, and a retry would collide with it.
+ */
+const K8S_MUTATION_TIMEOUT_MS = 3 * 60_000;
 /** Floci completes Insights queries instantly by default, but bounded server-side polling can take longer. */
 const LOGS_QUERY_TIMEOUT_MS = 20_000;
 /** Cold starts pull a container image; measured at ~60s on a first invoke. */
@@ -194,7 +200,9 @@ export async function createCloudResource(
   const timeout =
     (cloud === "azure" || cloud === "aws") && service === "database"
       ? DATABASE_MUTATION_TIMEOUT_MS
-      : undefined;
+      : cloud === "aws" && service === "k8s"
+        ? K8S_MUTATION_TIMEOUT_MS
+        : undefined;
   const res = await apiClient.call<CloudResource, Record<string, unknown>>(
     apiEndpointKeys.clouds.resources.create,
     requestOptions(cloud, service, { signal, body: values, timeout }),
@@ -253,6 +261,7 @@ export async function deleteCloudResource(
     requestOptions(cloud, service, {
       signal,
       headers: scope ? scopeHeaders(scope) : undefined,
+      timeout: cloud === "aws" && service === "k8s" ? K8S_MUTATION_TIMEOUT_MS : undefined,
     }),
     { cloud, service, id },
   );
@@ -616,6 +625,15 @@ export async function recoverIdentityResource(cloud: CloudProvider, id: string, 
   const res = await apiClient.call<CloudResource>(
     apiEndpointKeys.clouds.resources.recoverIdentity,
     requestOptions(cloud, "identity", { signal }),
+    { cloud, id },
+  );
+  return res.data;
+}
+
+export async function recoverOrganizationResource(cloud: CloudProvider, id: string, signal?: AbortSignal): Promise<CloudResource> {
+  const res = await apiClient.call<CloudResource>(
+    apiEndpointKeys.clouds.resources.recoverOrganization,
+    requestOptions(cloud, "organizations", { signal }),
     { cloud, id },
   );
   return res.data;

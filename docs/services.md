@@ -8,7 +8,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 |---|---|:-:|:-:|:-:|:-:|
 | Compute | Compute | ✅ | ✅ | ✅ | ✅ |
 | Compute | Auto Scaling | ✅ | – | – | – |
-| Compute | k8s Engine (AWS: EKS, Azure: AKS, GCP: GKE, OCI: OKE) | 👁 | ✅ | ✅ | ✅ |
+| Compute | k8s Engine (AWS: EKS, Azure: AKS, GCP: GKE, OCI: OKE) | ✅ | ✅ | ✅ | ✅ |
 | Compute | Serverless (OCI: Functions) | ✅ | ✅ | ✅ | ✅ |
 | Compute | Containers (AWS: ECS, Azure: Container Apps, GCP: Cloud Run) | ✅ | ✅ | ✅ | – |
 | Compute | Container Registry (AWS: ECR) | ✅ | ✅ | – | – |
@@ -34,7 +34,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Integration | Streams (AWS: Kinesis, Azure: Event Hubs, GCP: Managed Kafka, OCI: Streaming) | ✅ | ✅ | ✅ | ✅ |
 | Integration | Events (AWS: EventBridge, Azure: Event Grid, GCP: Eventarc) | ✅ | ✅ | ✅ | – |
 | Integration | Event Buses (AWS: EventBridge V2) | ✅ | – | – | – |
-| Integration | Email (AWS: SES Mailbox) | 👁 | – | – | – |
+| Integration | Email (AWS: SES Mailbox, Azure: Communication Email) | 👁 | 👁 | – | – |
 | Integration | Scheduler (AWS: EventBridge Scheduler, GCP: Cloud Scheduler) | ✅ | – | ✅ | – |
 | Integration | Task Queues (GCP: Cloud Tasks) | – | – | ✅ | – |
 | Integration | Workflows (AWS: Step Functions) | ✅ | – | – | – |
@@ -42,10 +42,11 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Provisioning | Infrastructure as Code (AWS: CloudFormation, Azure: ARM Deployments) | ✅ | 👁 | – | – |
 | Provisioning | Configuration (AWS: AppConfig, Azure: App Configuration) | ✅ | ✅ | – | – |
 | Provisioning | CI/CD (AWS: CodeBuild) | ✅ | – | – | – |
-| Provisioning | Organizations (Azure: Management Groups) | ✅ | ✅ | – | 👁 |
+| Provisioning | Organizations (Azure: Management Groups, GCP: Projects) | ✅ | ✅ | ✅ | 👁 |
 | Provisioning | Governance Rules (Azure: Policy) | – | ✅ | – | 👁 |
 | Security | Identity | ✅ | ✅ | ✅ | ✅ |
 | Security | User Sign-in (AWS: Cognito, GCP: Identity Platform) | ✅ | – | ✅ | – |
+| Security | Role Assignments | – | ✅ | – | – |
 | Security | Secrets (AWS: Secrets Manager, Azure: Key Vault, GCP: Secret Manager, OCI: Vault Secrets) | ✅ | ✅ | ✅ | ✅ |
 | Security | Key Management (AWS: KMS, Azure: Key Vault Keys, GCP: Cloud KMS, OCI: Vault) | ✅ | ✅ | 👁 | ✅ |
 | Security | Certificates (AWS: ACM, Azure: Key Vault Certificates) | ✅ | ✅ | – | – |
@@ -68,7 +69,11 @@ Azure Resource Groups list, inspect, create, and delete are verified with adapte
 
 Azure Policy lists, inspects, creates and deletes custom policy definitions and their assignments at subscription or resource group scope, verified with adapter tests and against Floci-AZ `latest` only. Floci-AZ seeds no built-in definitions, so none are listed. Create refuses a name that is taken instead of updating it, and a definition an assignment still uses cannot be deleted. Policy set definitions, exemptions, compliance states and management group scope are not wired.
 
+Azure Role Assignments lists, inspects, creates and deletes role assignments at subscription or resource group scope, and lists and inspects the built-in role definitions, verified with adapter tests and against Floci-AZ `latest` on 2026-12-23. The role is picked from the built-in definitions. Assignments are stored, not enforced, so they grant nothing. Create refuses a taken name, the runtime refuses the same principal and role at the same scope under a second name with a conflict, and an unknown principal is accepted, where Azure answers `PrincipalNotFound`. Custom role definitions, management group and resource scopes are not wired.
+
 Azure Management Groups list, inspect, create, and delete are verified with adapter tests and against Floci-AZ `latest`. The tenant root group is listed and cannot be deleted. Create refuses a name that is taken, because a PUT on an existing group updates it and moves it to the root. A group must be empty to be deleted, so a group holding child groups or subscriptions answers a conflict. Inspect shows the parent, the child groups and the subscriptions placed in the group. Placing subscriptions and moving groups are not offered.
+
+GCP Projects (Resource Manager v1) list, inspect, create, delete and recover are verified with adapter tests and against Floci-GCP `latest` on 2026-12-23. A delete only marks the project `DELETE_REQUESTED`, it stays listed, and Recover calls `:undelete`. Create refuses an ID that is taken with a conflict. Inspect shows the project number, parent and labels. In its default mode the runtime registers any project ID a request names, so a GET or DELETE of an ID nobody created would add a ghost project; the adapter looks projects up through the list filter, which only reads. The default project cannot be deleted here. Updating a project and walking its ancestry are not offered.
 
 Azure Queue Storage messages: send (Put Message), receive (Get Messages), delete (with the id and pop receipt) and clear (Clear Messages) are verified with adapter tests and against Floci-AZ. A receive hides the messages for one second only, so a message read in the console is back on the queue almost at once, and its pop receipt still deletes it.
 
@@ -93,6 +98,8 @@ Azure AI Search services: list, create, inspect and delete were verified against
 
 AWS API Gateway v2 via Floci core 2.6.0: HTTP and WebSocket APIs list and inspect correctly with the regenerated frozen lockfiles. The corrected schema also merges cleanly with current main. A separate integration against main passed 3425 API and 681 frontend tests, type-check, build and lint. No history was rewritten.
 
+AWS EKS via Floci core `latest-compat` on 2026-12-16: clusters are created with a name, an optional Kubernetes version, a cluster role ARN and subnet IDs, and deleted. With the Docker socket the compose stack mounts, a cluster is a k3s container that goes from `CREATING` to `ACTIVE` in about 15 seconds. Subnets must exist and share a VPC, as the runtime checks. Verified with adapter tests, live against the runtime, and in the browser.
+
 AWS RDS snapshots via Floci core `latest-compat` on 2026-12-16: list, create, delete and restore into a new instance (with an optional instance class) were verified with adapter and route tests, through the API against the AWS CLI, and in the browser with populated and empty views.
 
 Known runtime gaps (the adapter is ready, the emulator is not):
@@ -106,6 +113,8 @@ OCI Notifications via Floci-OCI latest on 2026-12-16: topics and their subscript
 OCI Load Balancer via Floci-OCI latest on 2026-12-16: load balancers list with their shape, IP address and state, are created in a subnet (the new id comes from the work request) and deleted, and inspecting one shows its backend sets, each backend with its health, and its listeners. Deleted load balancers, which the runtime keeps listing as `DELETED`, are left out. Backend sets, backends and listeners are read here, not edited. Verified with adapter tests, live against the runtime, and in the browser.
 
 OCI DNS via Floci-OCI latest on 2026-12-16: global and private zones list with their scope and serial, global primary zones are created (a trailing dot is dropped, as the runtime does) and any zone is deleted, and inspecting a zone lists its records with domain, type, TTL and RDATA, including the protected apex SOA and NS. A private zone needs a view, so it is created elsewhere and only listed here. Verified with adapter tests, live against the runtime, and in the browser.
+
+Azure Communication Email via Floci-AZ latest on 2026-12-22: captured messages list newest first and open in the email inspector with recipients and text and HTML bodies, a test message is sent through the ACS data plane (`POST /emails:send`), and the mailbox is cleared. The list carries only the recipient count, so search matches subject and sender, not addresses. Deleting a single message is not offered, because the runtime clears the whole mailbox only. Nothing is delivered. Verified with adapter tests, live against the runtime, and in the browser with empty and populated views.
 
 GCP Identity Platform via Floci-GCP on 2026-12-16: users are added with an email and a password (display name and email verification optional), and the password is never returned. A taken email answers the runtime's `EMAIL_EXISTS` validation error. Verified with adapter tests, live against the runtime, and in the browser.
 

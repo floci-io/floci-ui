@@ -252,3 +252,118 @@ export function azureManagementGroupsSchema(): ServiceSchema {
         notice: 'The tenant root group cannot be deleted, and a group must be empty to be deleted.',
     }
 }
+
+export const GCP_PROJECT_ID_PATTERN = '^[a-z][a-z0-9\\-]{4,28}[a-z0-9]$'
+export const GCP_PROJECT_ID_MESSAGE =
+    '6 to 30 lowercase letters, digits or hyphens. It starts with a letter and cannot end with a hyphen.'
+export const GCP_PROJECT_NAME_PATTERN = '^[A-Za-z0-9\'"! \\-]{4,30}$'
+export const GCP_PROJECT_NAME_MESSAGE = '4 to 30 letters, digits, hyphens, quotes, spaces or exclamation points.'
+export const GCP_PROJECT_PARENT_TYPES = ['organization', 'folder'] as const
+export const GCP_PROJECT_STATES = ['ACTIVE', 'DELETE_REQUESTED'] as const
+
+const gcpProjectColumns: TableColumnSchema[] = [
+    {name: 'name', label: 'Name'},
+    {name: 'projectId', label: 'Project ID', path: 'metadata.projectId', format: 'code'},
+    {name: 'projectNumber', label: 'Number', path: 'metadata.projectNumber', format: 'code'},
+    {name: 'status', label: 'State', format: 'badge'},
+    {name: 'parent', label: 'Parent', path: 'metadata.parent', emptyText: '-'},
+    {name: 'createdAt', label: 'Created', format: 'datetime'},
+]
+
+const gcpProjectFilters: FieldSchema[] = [
+    {name: 'search', label: 'Search', type: 'text', required: false},
+    {
+        name: 'state',
+        label: 'State',
+        type: 'select',
+        required: false,
+        description: 'Leave unset to list active projects and those pending deletion together.',
+        options: [
+            {label: 'Active', value: 'ACTIVE'},
+            {label: 'Delete requested', value: 'DELETE_REQUESTED'},
+        ],
+    },
+]
+
+/**
+ * Cloud Resource Manager v1 projects. A delete only marks the project
+ * `DELETE_REQUESTED`, and the runtime never purges it, so it stays listed and can
+ * be recovered. Updating a project and walking its ancestry are not offered.
+ */
+export function gcpResourceManagerSchema(): ServiceSchema {
+    return {
+        cloud: 'gcp',
+        service: 'organizations',
+        displayName: 'Projects',
+        resourceName: 'projects',
+        fields: [
+            {
+                name: 'projectId',
+                label: 'Project ID',
+                type: 'text',
+                required: true,
+                group: 'Required',
+                description: 'Permanent. A deleted project keeps its ID, so it cannot be reused.',
+                validation: {
+                    pattern: GCP_PROJECT_ID_PATTERN,
+                    minLength: 6,
+                    maxLength: 30,
+                    message: GCP_PROJECT_ID_MESSAGE,
+                },
+            },
+            {
+                name: 'name',
+                label: 'Name',
+                type: 'text',
+                required: false,
+                group: 'Optional',
+                description: 'Defaults to the project ID.',
+                validation: {pattern: GCP_PROJECT_NAME_PATTERN, minLength: 4, maxLength: 30, message: GCP_PROJECT_NAME_MESSAGE},
+            },
+            {
+                name: 'labels',
+                label: 'Labels',
+                type: 'textarea',
+                required: false,
+                group: 'Optional',
+                description: 'One key=value per line. Keys and values use lowercase letters, digits, hyphens and underscores.',
+            },
+            {
+                name: 'parentType',
+                label: 'Parent type',
+                type: 'select',
+                required: true,
+                group: 'Optional',
+                defaultValue: 'none',
+                options: [
+                    {label: 'No parent', value: 'none'},
+                    ...GCP_PROJECT_PARENT_TYPES.map((value) => ({label: value, value})),
+                ],
+            },
+            {
+                name: 'parentId',
+                label: 'Parent ID',
+                type: 'text',
+                required: false,
+                requiredWhen: {field: 'parentType', notEquals: 'none'},
+                visibleWhen: {field: 'parentType', notEquals: 'none'},
+                group: 'Optional',
+                description: 'The numeric ID of the organization or folder.',
+                validation: {pattern: '^[0-9]{1,30}$', message: 'Digits only.'},
+            },
+        ],
+        actions: ['list', 'create', 'inspect', 'delete'],
+        capabilities: {
+            resourceActions: [
+                {name: 'list', label: 'List projects', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'create', label: 'Create project', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'inspect', label: 'Inspect project', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'delete', label: 'Delete project', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'recover', label: 'Recover project pending deletion', enabled: true, status: 'available', runtimeRequired: true},
+            ],
+        },
+        filters: gcpProjectFilters,
+        columns: gcpProjectColumns,
+        notice: 'A deleted project stays listed as DELETE_REQUESTED and can be recovered. The default project cannot be deleted here.',
+    }
+}

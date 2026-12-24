@@ -36,6 +36,7 @@ import {GcpCloudDnsAdapter} from './adapter-gcp/GcpCloudDnsAdapter'
 import {GcpGkeAdapter} from './adapter-gcp/GcpGkeAdapter'
 import {GcpCloudRunAdapter} from './adapter-gcp/GcpCloudRunAdapter'
 import {GcpPubSubAdapter} from './adapter-gcp/GcpPubSubAdapter'
+import {GcpResourceManagerAdapter} from './adapter-gcp/GcpResourceManagerAdapter'
 import {GcpSecretManagerAdapter} from './adapter-gcp/GcpSecretManagerAdapter'
 import {GcpSchedulerAdapter} from './adapter-gcp/GcpSchedulerAdapter'
 import {GcpEventarcAdapter} from './adapter-gcp/GcpEventarcAdapter'
@@ -76,6 +77,7 @@ import {AzureKeyVaultKeysAdapter} from './adapter-azure/AzureKeyVaultKeysAdapter
 import {AzureManagedIdentityAdapter} from './adapter-azure/AzureManagedIdentityAdapter'
 import {AzureResourceGroupsAdapter} from './adapter-azure/AzureResourceGroupsAdapter'
 import {AzurePolicyAdapter} from './adapter-azure/AzurePolicyAdapter'
+import {AzureAuthorizationAdapter} from './adapter-azure/AzureAuthorizationAdapter'
 import {AzureManagementGroupsAdapter} from './adapter-azure/AzureManagementGroupsAdapter'
 import {AwsServerlessAdapter} from './adapter-aws/AwsServerlessAdapter'
 import {AwsParameterStoreAdapter} from './adapter-aws/AwsParameterStoreAdapter'
@@ -95,6 +97,7 @@ import {AwsApiGatewayAdapter} from './adapter-aws/AwsApiGatewayAdapter'
 import {AwsCloudFormationAdapter} from './adapter-aws/AwsCloudFormationAdapter'
 import {AwsSecretsAdapter} from './adapter-aws/AwsSecretsAdapter'
 import {AwsSesAdapter} from './adapter-aws/AwsSesAdapter'
+import {AzureCommunicationEmailAdapter} from './adapter-azure/AzureCommunicationEmailAdapter'
 import {AwsAppConfigAdapter} from './adapter-aws/AwsAppConfigAdapter'
 import {AwsKinesisAdapter} from './adapter-aws/AwsKinesisAdapter'
 import {AwsSageMakerAdapter} from './adapter-aws/AwsSageMakerAdapter'
@@ -171,6 +174,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new AwsOrganizationsAdapter(clients.organizations),
         new AwsXrayAdapter(clients.xray, awsRegion),
         new AzureStorageAdapter(),
+        new AzureCommunicationEmailAdapter(),
         new AzureTableAdapter(),
         new AzureServiceBusAdapter(),
         new AzureEventHubsAdapter(),
@@ -197,6 +201,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new GcpCloudRunAdapter(),
         new GcpPubSubAdapter(),
         new GcpSecretManagerAdapter(),
+        new GcpResourceManagerAdapter(),
         new GcpSchedulerAdapter(),
         new GcpEventarcAdapter(),
         new GcpLoggingAdapter(),
@@ -238,6 +243,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new AzureManagedIdentityAdapter(),
         new AzureResourceGroupsAdapter(),
         new AzurePolicyAdapter(),
+        new AzureAuthorizationAdapter(),
         new AzureManagementGroupsAdapter(),
     ])
 }

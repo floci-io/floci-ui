@@ -4910,3 +4910,74 @@ button.console-service-card {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+/* Context remains visible while the resource view changes. */
+.topbar {
+    height: auto;
+    min-height: 47px;
+    flex-wrap: wrap;
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+
+.topbar-context {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.topbar .search {
+    flex: 1 1 180px;
+    min-width: 0;
+    max-width: 480px;
+}
+
+.topbar-context .cloud-switcher .account-popover {
+    left: 0;
+    right: auto;
+}
+
+.region-switcher .account-trigger[data-override] {
+    border-color: var(--accent);
+}
+
+.nav-unavailable > summary {
+    cursor: pointer;
+    list-style: none;
+}
+
+.nav-unavailable > summary::-webkit-details-marker {
+    display: none;
+}
+
+.nav-unavailable[open] > summary > svg {
+    transform: rotate(90deg);
+}
+
+.console-unavailable > summary {
+    padding: 12px 0;
+    color: var(--text-2);
+    cursor: pointer;
+}
+
+@media (max-width: 960px) {
+    .topbar-context {
+        position: relative;
+        flex-basis: 100%;
+    }
+
+    .topbar-context :is(.account-switcher, .cloud-switcher) {
+        position: static;
+    }
+
+    .topbar-context .account-popover {
+        left: 0;
+        right: auto;
+        max-width: calc(100vw - 84px);
+    }
+
+    .topbar .search {
+        flex-basis: 0;
+    }
+}
