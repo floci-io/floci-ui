@@ -43,6 +43,7 @@ export const apiEndpointKeys = {
       purgeDeletedKms: "clouds.services.resources.purgeDeletedKms",
       recoverCertificate: "clouds.services.resources.recoverCertificate",
       recoverIdentity: "clouds.services.resources.recoverIdentity",
+      recoverOrganization: "clouds.services.resources.recoverOrganization",
       purgeDeletedCertificate: "clouds.services.resources.purgeDeletedCertificate",
       sendMessage: "clouds.services.resources.messages.send",
       receiveMessages: "clouds.services.resources.messages.receive",
@@ -480,6 +481,14 @@ export const endpointRegistry: EndpointRegistry = new Map([
       path: "/clouds/:cloud/services/identity/resources/:id/recover",
       method: "POST",
       telemetry: { service: "identity" },
+    },
+  ],
+  [
+    apiEndpointKeys.clouds.resources.recoverOrganization,
+    {
+      path: "/clouds/:cloud/services/organizations/resources/:id/recover",
+      method: "POST",
+      telemetry: { service: "organizations" },
     },
   ],
   [

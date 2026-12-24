@@ -1172,6 +1172,12 @@ export function createCloudRoutes(
         return withRuntime(c, async () => c.json(await svc(c).recoverIdentity(cloud, c.req.param('id'))))
     })
 
+    app.post('/:cloud/services/organizations/resources/:id/recover', async (c) => {
+        const cloud = c.req.param('cloud') as CloudProvider
+        if (!isCloudProvider(cloud)) throw new NotFoundError('Unknown cloud')
+        return withRuntime(c, async () => c.json(await svc(c).recoverOrganization(cloud, c.req.param('id'))))
+    })
+
     app.post('/:cloud/services/certificates/resources/:id/recover', async (c) => {
         const cloud = c.req.param('cloud') as CloudProvider
         if (!isCloudProvider(cloud)) throw new NotFoundError('Unknown cloud')

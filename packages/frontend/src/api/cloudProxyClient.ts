@@ -621,6 +621,15 @@ export async function recoverIdentityResource(cloud: CloudProvider, id: string, 
   return res.data;
 }
 
+export async function recoverOrganizationResource(cloud: CloudProvider, id: string, signal?: AbortSignal): Promise<CloudResource> {
+  const res = await apiClient.call<CloudResource>(
+    apiEndpointKeys.clouds.resources.recoverOrganization,
+    requestOptions(cloud, "organizations", { signal }),
+    { cloud, id },
+  );
+  return res.data;
+}
+
 export async function recoverCertificateResource(cloud: CloudProvider, id: string, signal?: AbortSignal): Promise<CloudResource> {
   const res = await apiClient.call<CloudResource>(
     apiEndpointKeys.clouds.resources.recoverCertificate,

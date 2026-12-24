@@ -36,6 +36,7 @@ import {GcpCloudDnsAdapter} from './adapter-gcp/GcpCloudDnsAdapter'
 import {GcpGkeAdapter} from './adapter-gcp/GcpGkeAdapter'
 import {GcpCloudRunAdapter} from './adapter-gcp/GcpCloudRunAdapter'
 import {GcpPubSubAdapter} from './adapter-gcp/GcpPubSubAdapter'
+import {GcpResourceManagerAdapter} from './adapter-gcp/GcpResourceManagerAdapter'
 import {GcpSecretManagerAdapter} from './adapter-gcp/GcpSecretManagerAdapter'
 import {GcpSchedulerAdapter} from './adapter-gcp/GcpSchedulerAdapter'
 import {GcpEventarcAdapter} from './adapter-gcp/GcpEventarcAdapter'
@@ -195,6 +196,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new GcpCloudRunAdapter(),
         new GcpPubSubAdapter(),
         new GcpSecretManagerAdapter(),
+        new GcpResourceManagerAdapter(),
         new GcpSchedulerAdapter(),
         new GcpEventarcAdapter(),
         new GcpLoggingAdapter(),

@@ -523,6 +523,12 @@ export class CloudProxyService {
         return adapter.recover(id)
     }
 
+    async recoverOrganization(cloud: CloudProvider, id: string): Promise<CloudResource> {
+        const adapter = this.requireAdapter(cloud, 'organizations')
+        if (!adapter.recover) throw new NotSupportedError(`${cloud}/organizations recover is not supported`)
+        return adapter.recover(id)
+    }
+
     async recoverSecret(cloud: CloudProvider, id: string): Promise<CloudResource> {
         const adapter = this.requireAdapter(cloud, 'secrets')
         if (!adapter.recover) throw new NotSupportedError(`${cloud}/secrets recover is not supported`)
