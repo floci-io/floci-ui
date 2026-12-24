@@ -136,7 +136,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new AwsStorageAdapter(clients.s3, awsRegion),
         new AwsDynamoDbAdapter(clients.dynamodb),
         new AwsEksAdapter(createEksService(clients.eks)),
-        new AwsDatabaseAdapter(createRdsService(clients.rds), clients.rds),
+        new AwsDatabaseAdapter(createRdsService(clients.rds), clients.rds, clients.pi),
         new AwsDsqlAdapter(clients.dsql, clients.sts),
         new AwsElastiCacheAdapter(clients.elasticache),
         new AwsOpenSearchAdapter(clients.opensearch),

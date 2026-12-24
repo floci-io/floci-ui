@@ -2,6 +2,7 @@ import { S3Client } from "@aws-sdk/client-s3";
 import { LambdaClient } from "@aws-sdk/client-lambda";
 import { EKSClient } from "@aws-sdk/client-eks";
 import { EC2Client } from "@aws-sdk/client-ec2";
+import { PIClient } from "@aws-sdk/client-pi";
 import { RDSClient } from "@aws-sdk/client-rds";
 import { SecretsManagerClient } from "@aws-sdk/client-secrets-manager";
 import { CloudWatchLogsClient } from "@aws-sdk/client-cloudwatch-logs";
@@ -115,6 +116,7 @@ export type AwsClients = {
   eks: EKSClient;
   ec2: EC2Client;
   rds: RDSClient;
+  pi: PIClient;
   secretsManager: SecretsManagerClient;
   logs: CloudWatchLogsClient;
   cloudwatch: CloudWatchClient;
@@ -172,6 +174,7 @@ function buildClients(accountId: string, region: string): AwsClients {
     eks: new EKSClient(base),
     ec2: new EC2Client(base),
     rds: new RDSClient(base),
+    pi: new PIClient(base),
     secretsManager: new SecretsManagerClient(base),
     logs: new CloudWatchLogsClient(base),
     cloudwatch: new CloudWatchClient(base),

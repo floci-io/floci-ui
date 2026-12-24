@@ -142,6 +142,32 @@ describe('describeRequest', () => {
 })
 
 describe('activity recorder', () => {
+    test('records report creation and skips read-only Database Insights requests', async () => {
+        const path = '/api/clouds/aws/services/database/resources/orders/insights'
+        const {app} = appWith((routes) => {
+            routes.post(path, async (c) => {
+                const {action} = await c.req.json<{action: string}>()
+                return action === 'createReport' ? c.json({reportId: 'report-1'}) : c.json({})
+            })
+        })
+        const send = (action: string) => app.request(path, {
+            method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({action}),
+        })
+
+        for (const action of ['overview', 'dimensions', 'detail', 'listReports', 'getReport']) {
+            expect((await send(action)).status).toBe(200)
+        }
+        expect((await feed(app)).items).toEqual([])
+
+        expect((await send('createReport')).status).toBe(200)
+        const {items} = await feed(app)
+        expect(items).toHaveLength(1)
+        expect(items[0]).toMatchObject({
+            cloud: 'aws', service: 'database', operation: 'Create analysis report',
+            resourceName: 'orders/report-1', status: 'success', path,
+        })
+    })
+
     test('names a started deployment after its number', async () => {
         const {app} = appWith((routes) => {
             routes.post('/api/clouds/aws/services/configuration/resources/:id/environments/:env/deployments', (c) =>

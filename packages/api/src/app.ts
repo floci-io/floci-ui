@@ -11,6 +11,7 @@ import clouds, { EXPORT_ACTION } from "./routes/clouds";
 import { activityRecorder, createActivityRoutes, mcpChangeRecorder } from "./routes/activity";
 import { activityLog } from "./service/activityLog";
 import { createHealthRoutes } from "./routes/health";
+import { isDatabaseInsightsPath } from "./cloud-spi/databaseInsights";
 import { NotFoundError, toHttpError } from "./cloud-spi/errors";
 import type { CloudProvider } from "./cloud-spi/types";
 import { resolveScopedCloud } from "./service/defaultCloud";
@@ -34,12 +35,10 @@ export function createApiApp(
 ) {
   const app = new Hono<{ Bindings: ApiBindings }>();
 
-  // The secret value and KMS routes handle sensitive values with server-side
-  // AWS credentials, so an unrestricted `cors()` would let any web page in the
-  // browser drive them cross-origin. Restrict CORS to trusted origins for those
-  // routes and keep the permissive default elsewhere. In production the frontend
-  // is served from the same origin (see serveStatic below), so same-origin requests
-  // are unaffected; cross-origin callers must be explicitly allow-listed.
+  // Routes that expose key material, secrets, or SQL diagnostics use
+  // server-side credentials. Restrict those routes to trusted browser origins.
+  // Production serves the frontend from the API origin. Cross-origin callers
+  // need an explicit allow-list entry.
   //
   // The default is the console's own address, in both the forms a browser
   // reaches it by: the name and the loopback address. The dev server serves
@@ -63,7 +62,7 @@ export function createApiApp(
       // not a safe method. The preflight of the path is refused by the rule
       // below, so this is the answer for a client that does not ask.
       (c.req.method === "POST" || c.req.method === "DELETE") &&
-      isProtectedKeyRoute(c.req.path) &&
+      isProtectedRoute(c.req.path) &&
       origin &&
       origin !== browserOrigin(c) &&
       !trustedOrigins.includes(origin)
@@ -176,19 +175,18 @@ function isSensitiveCredentialRoute(path: string): boolean {
     // through it is protected as well and a rename of the action cannot leave
     // the rule behind.
     new RegExp(`^/api/clouds/[^/]+/services/[^/]+/resources/[^/]+/${EXPORT_ACTION}$`).test(path) ||
-    isProtectedKeyRoute(path)
+    isProtectedRoute(path)
   );
 }
 
 /**
  * The routes that are closed to another origin.
  *
- * <p>The rule is by path, so a path here is closed to every method on it: the
- * write it names and the read of the same row with it. A hostile page should
- * not drive a key, and it should not learn which keys the account holds.
+ * <p>Each path uses the same origin policy for reading and changing its resource.
  */
-function isProtectedKeyRoute(path: string): boolean {
+function isProtectedRoute(path: string): boolean {
   return (
+    isDatabaseInsightsPath(path) ||
     /^\/api\/clouds\/[^/]+\/services\/kms\/resources\/[^/]+\/(?:rotate|cancel-deletion|recover|purge-deleted)$/.test(path) ||
     /^\/api\/clouds\/[^/]+\/services\/(?:secrets|certificates)\/resources\/[^/]+\/(?:recover|purge-deleted)$/.test(path) ||
     // A policy says who may use the key, the replication says where it lives

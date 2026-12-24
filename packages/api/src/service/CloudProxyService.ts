@@ -1,3 +1,4 @@
+import type {DatabaseInsightsRequest} from '../cloud-spi/databaseInsights'
 import type {
     CloudAvailability,
     CloudDescriptor,
@@ -803,6 +804,12 @@ export class CloudProxyService {
         const adapter = this.requireAdapter(cloud, 'nosql')
         if (!adapter.queryCosmosItems) throw new NotSupportedError(`Cosmos query is not supported for ${cloud}/database`)
         return adapter.queryCosmosItems(databaseId, containerId, query)
+    }
+
+    async databaseInsights(cloud: CloudProvider, id: string, input: DatabaseInsightsRequest, signal?: AbortSignal): Promise<unknown> {
+        const adapter = this.requireAdapter(cloud, 'database')
+        if (!adapter.databaseInsights) throw new NotSupportedError(`Database Insights is not supported for ${cloud}/database`)
+        return adapter.databaseInsights(id, input, signal)
     }
 
     async listDatabaseSnapshots(cloud: CloudProvider, instanceIdentifier?: string): Promise<DatabaseSnapshot[]> {
