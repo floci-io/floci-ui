@@ -33,7 +33,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Integration | Streams (AWS: Kinesis, Azure: Event Hubs, GCP: Managed Kafka, OCI: Streaming) | ✅ | ✅ | ✅ | ✅ |
 | Integration | Events (AWS: EventBridge, Azure: Event Grid, GCP: Eventarc) | ✅ | ✅ | ✅ | – |
 | Integration | Event Buses (AWS: EventBridge V2) | ✅ | – | – | – |
-| Integration | Email (AWS: SES Mailbox) | 👁 | – | – | – |
+| Integration | Email (AWS: SES Mailbox, Azure: Communication Email) | 👁 | 👁 | – | – |
 | Integration | Scheduler (AWS: EventBridge Scheduler, GCP: Cloud Scheduler) | ✅ | – | ✅ | – |
 | Integration | Task Queues (GCP: Cloud Tasks) | – | – | ✅ | – |
 | Integration | Workflows (AWS: Step Functions) | ✅ | – | – | – |
@@ -107,6 +107,8 @@ OCI Notifications via Floci-OCI latest on 2026-12-16: topics and their subscript
 OCI Load Balancer via Floci-OCI latest on 2026-12-16: load balancers list with their shape, IP address and state, are created in a subnet (the new id comes from the work request) and deleted, and inspecting one shows its backend sets, each backend with its health, and its listeners. Deleted load balancers, which the runtime keeps listing as `DELETED`, are left out. Backend sets, backends and listeners are read here, not edited. Verified with adapter tests, live against the runtime, and in the browser.
 
 OCI DNS via Floci-OCI latest on 2026-12-16: global and private zones list with their scope and serial, global primary zones are created (a trailing dot is dropped, as the runtime does) and any zone is deleted, and inspecting a zone lists its records with domain, type, TTL and RDATA, including the protected apex SOA and NS. A private zone needs a view, so it is created elsewhere and only listed here. Verified with adapter tests, live against the runtime, and in the browser.
+
+Azure Communication Email via Floci-AZ latest on 2026-12-22: captured messages list newest first and open in the email inspector with recipients and text and HTML bodies, a test message is sent through the ACS data plane (`POST /emails:send`), and the mailbox is cleared. The list carries only the recipient count, so search matches subject and sender, not addresses. Deleting a single message is not offered, because the runtime clears the whole mailbox only. Nothing is delivered. Verified with adapter tests, live against the runtime, and in the browser with empty and populated views.
 
 GCP Identity Platform via Floci-GCP on 2026-12-16: users are added with an email and a password (display name and email verification optional), and the password is never returned. A taken email answers the runtime's `EMAIL_EXISTS` validation error. Verified with adapter tests, live against the runtime, and in the browser.
 

@@ -95,6 +95,7 @@ import {AwsApiGatewayAdapter} from './adapter-aws/AwsApiGatewayAdapter'
 import {AwsCloudFormationAdapter} from './adapter-aws/AwsCloudFormationAdapter'
 import {AwsSecretsAdapter} from './adapter-aws/AwsSecretsAdapter'
 import {AwsSesAdapter} from './adapter-aws/AwsSesAdapter'
+import {AzureCommunicationEmailAdapter} from './adapter-azure/AzureCommunicationEmailAdapter'
 import {AwsAppConfigAdapter} from './adapter-aws/AwsAppConfigAdapter'
 import {AwsKinesisAdapter} from './adapter-aws/AwsKinesisAdapter'
 import {AwsSageMakerAdapter} from './adapter-aws/AwsSageMakerAdapter'
@@ -169,6 +170,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new AwsOrganizationsAdapter(clients.organizations),
         new AwsXrayAdapter(clients.xray, awsRegion),
         new AzureStorageAdapter(),
+        new AzureCommunicationEmailAdapter(),
         new AzureTableAdapter(),
         new AzureServiceBusAdapter(),
         new AzureEventHubsAdapter(),

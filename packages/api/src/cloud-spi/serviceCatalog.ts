@@ -331,7 +331,7 @@ export const SERVICE_CATALOG = {
         // The SES inbox Floci serves is shared, not regional.
         globalIn: ['aws'],
         displayName: 'Email',
-        displayNameByCloud: {aws: 'SES Mailbox'},
+        displayNameByCloud: {aws: 'SES Mailbox', azure: 'Communication Email'},
         description: 'Send and inspect application email.',
         docsSlugByCloud: {aws: 'ses', azure: 'email'},
         iconKey: 'email',
