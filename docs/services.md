@@ -45,6 +45,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Provisioning | Governance Rules (Azure: Policy) | – | ✅ | – | 👁 |
 | Security | Identity | ✅ | ✅ | ✅ | ✅ |
 | Security | User Sign-in (AWS: Cognito, GCP: Identity Platform) | ✅ | – | ✅ | – |
+| Security | Role Assignments | – | ✅ | – | – |
 | Security | Secrets (AWS: Secrets Manager, Azure: Key Vault, GCP: Secret Manager, OCI: Vault Secrets) | ✅ | ✅ | ✅ | ✅ |
 | Security | Key Management (AWS: KMS, Azure: Key Vault Keys, GCP: Cloud KMS, OCI: Vault) | ✅ | ✅ | 👁 | ✅ |
 | Security | Certificates (AWS: ACM, Azure: Key Vault Certificates) | ✅ | ✅ | – | – |
@@ -66,6 +67,8 @@ AWS EventBridge V2 event buses and SQS subscribers: list, inspect, create, and d
 Azure Resource Groups list, inspect, create, and delete are verified with adapter tests and against Floci-AZ `latest` and `nightly`. Create refuses a name that is taken, in any case, instead of updating that group. Deleting a group removes the resources inside it only when the runtime is configured to cascade, as Azure does.
 
 Azure Policy lists, inspects, creates and deletes custom policy definitions and their assignments at subscription or resource group scope, verified with adapter tests and against Floci-AZ `latest` only. Floci-AZ seeds no built-in definitions, so none are listed. Create refuses a name that is taken instead of updating it, and a definition an assignment still uses cannot be deleted. Policy set definitions, exemptions, compliance states and management group scope are not wired.
+
+Azure Role Assignments lists, inspects, creates and deletes role assignments at subscription or resource group scope, and lists and inspects the built-in role definitions, verified with adapter tests and against Floci-AZ `latest` on 2026-12-23. The role is picked from the built-in definitions. Assignments are stored, not enforced, so they grant nothing. Create refuses a taken name, the runtime refuses the same principal and role at the same scope under a second name with a conflict, and an unknown principal is accepted, where Azure answers `PrincipalNotFound`. Custom role definitions, management group and resource scopes are not wired.
 
 Azure Management Groups list, inspect, create, and delete are verified with adapter tests and against Floci-AZ `latest`. The tenant root group is listed and cannot be deleted. Create refuses a name that is taken, because a PUT on an existing group updates it and moves it to the root. A group must be empty to be deleted, so a group holding child groups or subscriptions answers a conflict. Inspect shows the parent, the child groups and the subscriptions placed in the group. Placing subscriptions and moving groups are not offered.
 
