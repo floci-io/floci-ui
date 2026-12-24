@@ -7,6 +7,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Group | Service | AWS | Azure | GCP | OCI |
 |---|---|:-:|:-:|:-:|:-:|
 | Compute | Compute | ✅ | ✅ | ✅ | ✅ |
+| Compute | Auto Scaling | ✅ | – | – | – |
 | Compute | k8s Engine (AWS: EKS, Azure: AKS, GCP: GKE, OCI: OKE) | ✅ | ✅ | ✅ | ✅ |
 | Compute | Serverless (OCI: Functions) | ✅ | ✅ | ✅ | ✅ |
 | Compute | Containers (AWS: ECS, Azure: Container Apps, GCP: Cloud Run) | ✅ | ✅ | ✅ | – |
@@ -120,6 +121,8 @@ GCP Identity Platform via Floci-GCP on 2026-12-16: users are added with an email
 Azure AKS via Floci-AZ latest on 2026-12-16: clusters are created in an existing resource group with a node count and VM size, and deleted. With the Docker socket a cluster is a k3s container that reaches `Succeeded` in seconds; the compose stack runs AKS mocked (`FLOCI_AZ_SERVICES_AKS_MOCKED`), which reports `Succeeded` at once. Without either, a cluster settles at `Failed`, and the console shows that state. Verified with adapter tests, live against the runtime, and in the browser.
 
 GCP Cloud DNS via Floci-GCP latest on 2026-12-16: public and private managed zones list, create (the DNS name gets its trailing dot) and delete, and inspecting a zone lists its record sets with type, TTL and data. Floci-GCP stores the records and answers no DNS queries. A zone that still holds records beyond its apex NS and SOA cannot be deleted, as in Cloud DNS. floci-gcp 0.14.0 does not serve Cloud DNS, so the service shows as coming soon there. Verified with adapter tests, live against the runtime, and in the browser.
+
+AWS EC2 Auto Scaling groups: `list`, `create`, `inspect` (with scaling activities and policies), and `delete` are verified with SDK-mocked adapter tests and against `floci/floci:latest-compat` via Docker Compose (`POST` create, `GET` list and inspect, `DELETE`, and `404` on a missing group). Capacity updates, tag editing, and launch configuration management are not offered in this slice.
 
 Known runtime gaps (the adapter is ready, the emulator is not):
 

@@ -15,6 +15,7 @@
     "@aws-sdk/client-apigatewayv2": "^3.1177.0",
     "@aws-sdk/client-appconfig": "^3.1177.0",
     "@aws-sdk/client-athena": "^3.1177.0",
+    "@aws-sdk/client-auto-scaling": "^3.1177.0",
     "@aws-sdk/client-cloudformation": "^3.1177.0",
     "@aws-sdk/client-cloudfront": "^3.1177.0",
     "@aws-sdk/client-cloudwatch": "^3.1177.0",
