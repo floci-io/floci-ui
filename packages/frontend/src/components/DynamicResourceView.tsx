@@ -69,6 +69,7 @@ const AzureKeyVaultPanel = lazyPanel(() => import("@/components/AzureKeyVaultPan
 const EventGridSubscriptionsPanel = lazyPanel(() => import("@/components/EventGridSubscriptionsPanel").then((m) => m.EventGridSubscriptionsPanel));
 const OciGovernancePanel = lazyPanel(() => import("@/components/OciGovernancePanel").then((m) => m.OciGovernancePanel));
 const OciParPanel = lazyPanel(() => import("@/components/OciParPanel").then((m) => m.OciParPanel));
+const GcpProjectPanel = lazyPanel(() => import("@/components/GcpProjectPanel").then((m) => m.GcpProjectPanel));
 const OciIdentityPanel = lazyPanel(() => import("@/components/OciIdentityPanel").then((m) => m.OciIdentityPanel));
 const OciKmsActionsPanel = lazyPanel(() => import("@/components/OciKmsActionsPanel").then((m) => m.OciKmsActionsPanel));
 const SecretValuePanel = lazyPanel(() => import("@/components/SecretValuePanel").then((m) => m.SecretValuePanel));
@@ -303,6 +304,7 @@ export function DynamicResourceView({
 
   const isAwsSageMaker = cloud === "aws" && service === "sagemaker";
   const isOciIdentity = cloud === "oci" && service === "identity";
+  const isGcpProjects = cloud === "gcp" && service === "organizations";
   // The adapter marks a resource its delete refuses; a bucket being emptied waits for that to finish.
   const canDeleteResource = viewingDeleted
     ? () => false
@@ -1284,6 +1286,19 @@ export function DynamicResourceView({
           cloud={cloud}
           resource={inspectedResource}
           runtimeReachable={canUseRuntime}
+        />
+      )}
+      {isGcpProjects && (
+        <GcpProjectPanel
+          resource={inspectedResource}
+          runtimeReachable={canUseRuntime}
+          onRecovered={() => {
+            void qc.invalidateQueries({queryKey: cloudQueryKeys.explorer(cloud, service, accountId, region)});
+            if (activeSelected) {
+              void qc.invalidateQueries({queryKey: cloudQueryKeys.explorerResource(cloud, service, accountId, region, activeSelected.id)});
+            }
+            selectResource(undefined);
+          }}
         />
       )}
       {isOciIdentity && (

@@ -287,6 +287,7 @@ const RESOURCE_ACTIONS: Record<ResourceActionName, McpAction | null> = {
             case 'kms': return t.service.recoverKms(t.cloud, t.id)
             case 'secrets': return t.service.recoverSecret(t.cloud, t.id)
             case 'identity': return t.service.recoverIdentity(t.cloud, t.id)
+            case 'organizations': return t.service.recoverOrganization(t.cloud, t.id)
             case 'certificates': return t.service.recoverCertificate(t.cloud, t.id)
             default: throw new NotSupportedError(`Recover is not supported for ${t.cloud}/${t.serviceType}`)
         }

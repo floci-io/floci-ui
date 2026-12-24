@@ -1,5 +1,5 @@
 import {capabilityAppliesToType, capabilityFor, normalizeCapabilities} from '@/lib/capabilities';
-import {useRef, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {Pencil, Trash2} from 'lucide-react';
 import type {CloudResource} from '@/types/resource';
@@ -56,6 +56,13 @@ export function ResourceTable({
   const updateCapability = capabilityFor(normalizeCapabilities(schema.capabilities?.resourceActions ?? schema.actions), 'update');
   const canEdit = schema.actions.includes('update') && Boolean(schema.updateFields?.length) && Boolean(onEdit);
   const rowCanDelete = (resource: CloudResource) => canDelete && (canDeleteResource?.(resource) ?? true);
+  // A confirmation left open on a row that stops being deletable (a delete that only schedules
+  // removal) would reappear the moment the row is deletable again, say after a recover.
+  const confirming = confirmId === null ? undefined : resources.find((resource) => resource.id === confirmId);
+  const confirmingDeletable = confirming ? rowCanDelete(confirming) : false;
+  useEffect(() => {
+    if (confirmId !== null && !confirmingDeletable) setConfirmId(null);
+  }, [confirmId, confirmingDeletable]);
   const hasActions = canEdit
     || resources.some((resource) => rowCanDelete(resource))
     || Boolean(dataPath && resources.some((resource) => dataPath(resource)));

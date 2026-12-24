@@ -41,7 +41,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Provisioning | Infrastructure as Code (AWS: CloudFormation, Azure: ARM Deployments) | ✅ | 👁 | – | – |
 | Provisioning | Configuration (AWS: AppConfig, Azure: App Configuration) | ✅ | ✅ | – | – |
 | Provisioning | CI/CD (AWS: CodeBuild) | ✅ | – | – | – |
-| Provisioning | Organizations (Azure: Management Groups) | ✅ | ✅ | – | 👁 |
+| Provisioning | Organizations (Azure: Management Groups, GCP: Projects) | ✅ | ✅ | ✅ | 👁 |
 | Provisioning | Governance Rules (Azure: Policy) | – | ✅ | – | 👁 |
 | Security | Identity | ✅ | ✅ | ✅ | ✅ |
 | Security | User Sign-in (AWS: Cognito, GCP: Identity Platform) | ✅ | – | ✅ | – |
@@ -71,6 +71,8 @@ Azure Policy lists, inspects, creates and deletes custom policy definitions and 
 Azure Role Assignments lists, inspects, creates and deletes role assignments at subscription or resource group scope, and lists and inspects the built-in role definitions, verified with adapter tests and against Floci-AZ `latest` on 2026-12-23. The role is picked from the built-in definitions. Assignments are stored, not enforced, so they grant nothing. Create refuses a taken name, the runtime refuses the same principal and role at the same scope under a second name with a conflict, and an unknown principal is accepted, where Azure answers `PrincipalNotFound`. Custom role definitions, management group and resource scopes are not wired.
 
 Azure Management Groups list, inspect, create, and delete are verified with adapter tests and against Floci-AZ `latest`. The tenant root group is listed and cannot be deleted. Create refuses a name that is taken, because a PUT on an existing group updates it and moves it to the root. A group must be empty to be deleted, so a group holding child groups or subscriptions answers a conflict. Inspect shows the parent, the child groups and the subscriptions placed in the group. Placing subscriptions and moving groups are not offered.
+
+GCP Projects (Resource Manager v1) list, inspect, create, delete and recover are verified with adapter tests and against Floci-GCP `latest` on 2026-12-23. A delete only marks the project `DELETE_REQUESTED`, it stays listed, and Recover calls `:undelete`. Create refuses an ID that is taken with a conflict. Inspect shows the project number, parent and labels. In its default mode the runtime registers any project ID a request names, so a GET or DELETE of an ID nobody created would add a ghost project; the adapter looks projects up through the list filter, which only reads. The default project cannot be deleted here. Updating a project and walking its ancestry are not offered.
 
 Azure Queue Storage messages: send (Put Message), receive (Get Messages), delete (with the id and pop receipt) and clear (Clear Messages) are verified with adapter tests and against Floci-AZ. A receive hides the messages for one second only, so a message read in the console is back on the queue almost at once, and its pop receipt still deletes it.
 
