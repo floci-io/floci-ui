@@ -104,6 +104,13 @@ describe('AzureAuthorizationAdapter', () => {
         expect(rows[0].metadata.roleName).toBe('Reader')
     })
 
+    test('marks definitions as not deletable and assignments as deletable', async () => {
+        runtimeStub({assignments: [assignment()]})
+        const rows = await adapter().list()
+        expect(rows.find((row) => row.type === 'roleDefinition')?.unavailableActions?.delete).toBeTruthy()
+        expect(rows.find((row) => row.type === 'roleAssignment')?.unavailableActions).toBeUndefined()
+    })
+
     test('an empty account lists only the built-in definitions', async () => {
         runtimeStub()
         const rows = await adapter().list({filters: {kind: 'roleAssignment'}})

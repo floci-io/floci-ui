@@ -276,6 +276,7 @@ function toResource(kind: RbacKind, item: ArmRbac, roleNames: Map<string, string
             type: kind,
             region: null,
             createdAt: props.createdOn ?? null,
+            unavailableActions: {delete: 'Built-in role definitions are read only.'},
             metadata: {
                 ...base,
                 roleName: props.roleName,
