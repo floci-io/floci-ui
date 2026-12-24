@@ -7,7 +7,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Group | Service | AWS | Azure | GCP | OCI |
 |---|---|:-:|:-:|:-:|:-:|
 | Compute | Compute | ✅ | ✅ | ✅ | ✅ |
-| Compute | k8s Engine (AWS: EKS, Azure: AKS, GCP: GKE, OCI: OKE) | 👁 | ✅ | ✅ | ✅ |
+| Compute | k8s Engine (AWS: EKS, Azure: AKS, GCP: GKE, OCI: OKE) | ✅ | ✅ | ✅ | ✅ |
 | Compute | Serverless (OCI: Functions) | ✅ | ✅ | ✅ | ✅ |
 | Compute | Containers (AWS: ECS, Azure: Container Apps, GCP: Cloud Run) | ✅ | ✅ | ✅ | – |
 | Compute | Container Registry (AWS: ECR) | ✅ | ✅ | – | – |
@@ -91,6 +91,8 @@ Azure AI Search services: list, create, inspect and delete were verified against
 
 
 AWS API Gateway v2 via Floci core 2.6.0: HTTP and WebSocket APIs list and inspect correctly with the regenerated frozen lockfiles. The corrected schema also merges cleanly with current main. A separate integration against main passed 3425 API and 681 frontend tests, type-check, build and lint. No history was rewritten.
+
+AWS EKS via Floci core `latest-compat` on 2026-12-16: clusters are created with a name, an optional Kubernetes version, a cluster role ARN and subnet IDs, and deleted. With the Docker socket the compose stack mounts, a cluster is a k3s container that goes from `CREATING` to `ACTIVE` in about 15 seconds. Subnets must exist and share a VPC, as the runtime checks. Verified with adapter tests, live against the runtime, and in the browser.
 
 AWS RDS snapshots via Floci core `latest-compat` on 2026-12-16: list, create, delete and restore into a new instance (with an optional instance class) were verified with adapter and route tests, through the API against the AWS CLI, and in the browser with populated and empty views.
 

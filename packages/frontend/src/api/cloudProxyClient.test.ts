@@ -1,6 +1,8 @@
-import {describe, expect, it} from "vitest";
+import {afterEach, describe, expect, it, vi} from "vitest";
 
 import {
+  createCloudResource,
+  deleteCloudResource,
   setPaymentCryptographyKeyPolicy,
   setPaymentCryptographyKeyReplication,
   setPaymentCryptographyKeyUsage,
@@ -43,5 +45,55 @@ describe("the bodies the payment cryptography requests carry", () => {
       });
 
     expect(call).toBeInstanceOf(Function);
+  });
+});
+
+describe("the budget an EKS mutation waits for", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("waits past the default budget for a delayed create", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      (_url: string, init?: RequestInit) =>
+        new Promise((resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+          setTimeout(
+            () =>
+              resolve(
+                new Response(JSON.stringify({ id: "demo", name: "demo", cloud: "aws", service: "k8s" }), {
+                  status: 201,
+                  headers: { "content-type": "application/json" },
+                }),
+              ),
+            73_000,
+          );
+        }),
+    );
+
+    const created = createCloudResource("aws", "k8s", { name: "demo" });
+    await vi.advanceTimersByTimeAsync(73_000);
+
+    await expect(created).resolves.toMatchObject({ id: "demo" });
+  });
+
+  it("waits past the default budget for a delayed delete", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      (_url: string, init?: RequestInit) =>
+        new Promise((resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+          setTimeout(() => resolve(new Response(null, { status: 204 })), 30_000);
+        }),
+    );
+
+    const deleted = deleteCloudResource("aws", "k8s", "demo");
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    await expect(deleted).resolves.toBeUndefined();
   });
 });
