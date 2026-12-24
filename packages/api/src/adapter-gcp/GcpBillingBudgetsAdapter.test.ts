@@ -92,6 +92,18 @@ describe('GcpBillingBudgetsAdapter', () => {
         expect(nanos?.metadata.amount).toBe('USD 12.50')
     })
 
+    test('keeps every stored fractional digit, so a sub cent budget does not read as zero', async () => {
+        const money = (units: string, nanos?: number) => ({specifiedAmount: {currencyCode: 'USD', units, ...(nanos ? {nanos} : {})}})
+        stubFetch(() => json({budgets: [
+            budget('a1', {amount: money('0', 1000000)}),
+            budget('b2', {amount: money('12', 1000000)}),
+            budget('c3', {amount: money('7', 123456789)}),
+            budget('d4', {amount: money('1000000000000')}),
+        ]}))
+        const amounts = (await adapter().list()).map((resource) => resource.metadata.amount)
+        expect(amounts).toEqual(['USD 0.001', 'USD 12.001', 'USD 7.123456789', 'USD 1000000000000'])
+    })
+
     test('follows the next page token and refuses a loop', async () => {
         const calls = stubFetch((url) => url.searchParams.get('pageToken') === 'MQ=='
             ? json({budgets: [budget('second')]})

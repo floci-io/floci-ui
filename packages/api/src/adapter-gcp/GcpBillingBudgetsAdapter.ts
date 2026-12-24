@@ -198,8 +198,9 @@ export class GcpBillingBudgetsAdapter implements CloudServiceAdapter {
 function describeAmount(amount: GcpBudget['amount']): string {
     if (amount?.specifiedAmount) {
         const {currencyCode, units, nanos} = amount.specifiedAmount
-        const value = Number(units ?? 0) + (nanos ?? 0) / 1e9
-        return `${currencyCode ?? CURRENCY} ${value.toFixed(nanos ? 2 : 0)}`
+        // The stored digits are kept as they are, two at least, so 0.001 does not read as zero.
+        const fraction = nanos ? String(nanos).padStart(9, '0').replace(/0+$/, '').padEnd(2, '0') : ''
+        return `${currencyCode ?? CURRENCY} ${units ?? '0'}${fraction ? `.${fraction}` : ''}`
     }
     return amount?.lastPeriodAmount ? 'Last period spend' : '-'
 }
