@@ -2,11 +2,21 @@ import type {FieldSchema, ServiceSchema, TableColumnSchema} from './types'
 
 export const AUTO_SCALING_MAX_CAPACITY = 2_147_483_647
 
-const WHOLE_NUMBER_VALIDATION = {
-    pattern:
-        '^(0|[1-9]\\d{0,8}|1\\d{9}|20\\d{8}|21[0-3]\\d{7}|214[0-6]\\d{6}|2147[0-3]\\d{5}|21474[0-7]\\d{4}|214748[0-2]\\d{3}|2147483[0-5]\\d{2}|21474836[0-3]\\d|214748364[0-7])$',
-    message: `Use a whole number between 0 and ${AUTO_SCALING_MAX_CAPACITY}.`,
-} as const satisfies NonNullable<FieldSchema['validation']>
+/**
+ * Shared validation rules for Auto Scaling group fields used by both create and update forms.
+ */
+export const autoScalingValidations = {
+    groupName: {
+        minLength: 1,
+        maxLength: 255,
+        message: 'Use 1 to 255 characters.',
+    },
+    capacity: {
+        pattern:
+            '^(0|[1-9]\\d{0,8}|1\\d{9}|20\\d{8}|21[0-3]\\d{7}|214[0-6]\\d{6}|2147[0-3]\\d{5}|21474[0-7]\\d{4}|214748[0-2]\\d{3}|2147483[0-5]\\d{2}|21474836[0-3]\\d|214748364[0-7])$',
+        message: `Use a whole number between 0 and ${AUTO_SCALING_MAX_CAPACITY}.`,
+    },
+} as const satisfies Record<string, NonNullable<FieldSchema['validation']>>
 
 const autoScalingColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Name'},
@@ -26,9 +36,9 @@ const autoScalingFilters: FieldSchema[] = [
 /**
  * EC2 Auto Scaling groups in the Cloud Explorer.
  *
- * Covers list, inspect (with scaling activities and policies), create and
- * delete. Capacity updates, tag editing and launch configuration management are
- * left to follow-up changes so this first slice stays small.
+ * Covers list, inspect (with scaling activities and policies), create, capacity
+ * updates and delete. Other group settings, tag editing and launch configuration
+ * management are left to follow-up changes so each slice stays small.
  */
 export function awsAutoScalingSchema(): ServiceSchema {
     return {
@@ -44,7 +54,7 @@ export function awsAutoScalingSchema(): ServiceSchema {
                 required: true,
                 group: 'Required',
                 description: 'Unique name for the Auto Scaling group (1 to 255 characters).',
-                validation: {minLength: 1, maxLength: 255, message: 'Use 1 to 255 characters.'},
+                validation: autoScalingValidations.groupName,
             },
             {
                 name: 'minSize',
@@ -54,7 +64,7 @@ export function awsAutoScalingSchema(): ServiceSchema {
                 group: 'Required',
                 defaultValue: '1',
                 description: 'Minimum number of instances the group maintains.',
-                validation: WHOLE_NUMBER_VALIDATION,
+                validation: autoScalingValidations.capacity,
             },
             {
                 name: 'maxSize',
@@ -64,7 +74,7 @@ export function awsAutoScalingSchema(): ServiceSchema {
                 group: 'Required',
                 defaultValue: '1',
                 description: 'Maximum number of instances the group can scale up to.',
-                validation: WHOLE_NUMBER_VALIDATION,
+                validation: autoScalingValidations.capacity,
             },
             {
                 name: 'launchConfigurationName',
@@ -113,7 +123,7 @@ export function awsAutoScalingSchema(): ServiceSchema {
                 required: false,
                 group: 'Placement and capacity',
                 description: 'Initial target capacity between minimum and maximum size.',
-                validation: WHOLE_NUMBER_VALIDATION,
+                validation: autoScalingValidations.capacity,
             },
             {
                 name: 'availabilityZones',
@@ -133,11 +143,44 @@ export function awsAutoScalingSchema(): ServiceSchema {
                 description: 'Comma-separated subnet IDs, e.g. subnet-aaa, subnet-bbb.',
             },
         ],
-        actions: ['list', 'create', 'inspect', 'delete'],
+        updateFields: [
+            {
+                name: 'minSize',
+                label: 'Minimum size',
+                type: 'text',
+                required: false,
+                group: 'Capacity',
+                valuePath: 'metadata.minSize',
+                description: 'Minimum number of instances the group maintains.',
+                validation: autoScalingValidations.capacity,
+            },
+            {
+                name: 'maxSize',
+                label: 'Maximum size',
+                type: 'text',
+                required: false,
+                group: 'Capacity',
+                valuePath: 'metadata.maxSize',
+                description: 'Maximum number of instances the group can scale up to.',
+                validation: autoScalingValidations.capacity,
+            },
+            {
+                name: 'desiredCapacity',
+                label: 'Desired capacity',
+                type: 'text',
+                required: false,
+                group: 'Capacity',
+                valuePath: 'metadata.desiredCapacity',
+                description: 'Target capacity between minimum and maximum size.',
+                validation: autoScalingValidations.capacity,
+            },
+        ],
+        actions: ['list', 'create', 'update', 'inspect', 'delete'],
         capabilities: {
             resourceActions: [
                 {name: 'list', label: 'List groups', enabled: true, status: 'available', runtimeRequired: true},
                 {name: 'create', label: 'Create group', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'update', label: 'Update group', enabled: true, status: 'available', runtimeRequired: true},
                 {name: 'inspect', label: 'Inspect group', enabled: true, status: 'available', runtimeRequired: true},
                 {name: 'delete', label: 'Delete group', enabled: true, status: 'available', runtimeRequired: true},
             ],

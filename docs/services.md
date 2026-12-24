@@ -122,7 +122,7 @@ Azure AKS via Floci-AZ latest on 2026-12-16: clusters are created in an existing
 
 GCP Cloud DNS via Floci-GCP latest on 2026-12-16: public and private managed zones list, create (the DNS name gets its trailing dot) and delete, and inspecting a zone lists its record sets with type, TTL and data. Floci-GCP stores the records and answers no DNS queries. A zone that still holds records beyond its apex NS and SOA cannot be deleted, as in Cloud DNS. floci-gcp 0.14.0 does not serve Cloud DNS, so the service shows as coming soon there. Verified with adapter tests, live against the runtime, and in the browser.
 
-AWS EC2 Auto Scaling groups: `list`, `create`, `inspect` (with scaling activities and policies), and `delete` are verified with SDK-mocked adapter tests and against `floci/floci:latest-compat` via Docker Compose (`POST` create, `GET` list and inspect, `DELETE`, and `404` on a missing group). Capacity updates, tag editing, and launch configuration management are not offered in this slice.
+AWS EC2 Auto Scaling groups: `list`, `create`, `update` (capacity bounds: `minSize`, `maxSize`, `desiredCapacity`), `inspect` (with scaling activities and policies), and `delete` are verified with SDK-mocked adapter tests, route tests, and against `floci/floci:latest-compat` via Docker Compose (`POST` create, `GET` list and inspect, `PATCH` partial/full capacity updates including `.`, `..`, and `team/web.asg`, `400` validation rejections, `DELETE`, and `404` on missing groups). Other group settings, tag editing, and launch configuration management are not offered in this slice.
 
 Known runtime gaps (the adapter is ready, the emulator is not):
 

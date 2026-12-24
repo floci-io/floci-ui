@@ -4,6 +4,7 @@ import {
     DescribeAutoScalingGroupsCommand,
     DescribePoliciesCommand,
     DescribeScalingActivitiesCommand,
+    UpdateAutoScalingGroupCommand,
     type Activity,
     type AutoScalingClient,
     type AutoScalingGroup,
@@ -19,6 +20,7 @@ import type {
     CreateResourceInput,
     ResourceQuery,
     ServiceSchema,
+    UpdateResourceInput,
 } from '../cloud-spi/types'
 import {regionFromArn} from './arnRegion'
 
@@ -54,10 +56,7 @@ export class AwsAutoScalingAdapter implements CloudServiceAdapter {
 
     async get(id: string): Promise<CloudResource | null> {
         const name = decodeGroupId(id)
-        const res = await this.autoScaling.send(
-            new DescribeAutoScalingGroupsCommand({AutoScalingGroupNames: [name]}),
-        )
-        const group = res.AutoScalingGroups?.[0]
+        const group = await this.describeGroup(name)
         if (!group) return null
 
         const [activities, policies] = await Promise.all([
@@ -132,6 +131,50 @@ export class AwsAutoScalingAdapter implements CloudServiceAdapter {
         )
     }
 
+    async update(id: string, input: UpdateResourceInput): Promise<CloudResource> {
+        const name = decodeGroupId(id)
+        const values = input.values ?? {}
+
+        const minSize = parseNonNegativeInt(values.minSize, 'minSize', false)
+        const maxSize = parseNonNegativeInt(values.maxSize, 'maxSize', false)
+        const desiredCapacity = parseNonNegativeInt(values.desiredCapacity, 'desiredCapacity', false)
+
+        if (minSize === undefined && maxSize === undefined && desiredCapacity === undefined) {
+            throw new ValidationError('At least one capacity field (minSize, maxSize, or desiredCapacity) must be provided to update.')
+        }
+
+        const current = await this.describeGroup(name)
+        if (!current) {
+            throw new NotFoundError(`Auto Scaling group ${name} does not exist`)
+        }
+
+        const effectiveMin = minSize ?? current.MinSize ?? 0
+        const effectiveMax = maxSize ?? current.MaxSize ?? 0
+        const effectiveDesired = desiredCapacity ?? current.DesiredCapacity
+
+        if (effectiveMax < effectiveMin) {
+            throw new ValidationError('maxSize must be greater than or equal to minSize.')
+        }
+        if (effectiveDesired !== undefined && (effectiveDesired < effectiveMin || effectiveDesired > effectiveMax)) {
+            throw new ValidationError('desiredCapacity must be between minSize and maxSize.')
+        }
+
+        await this.autoScaling.send(
+            new UpdateAutoScalingGroupCommand({
+                AutoScalingGroupName: name,
+                ...(minSize !== undefined ? {MinSize: minSize} : {}),
+                ...(maxSize !== undefined ? {MaxSize: maxSize} : {}),
+                ...(desiredCapacity !== undefined ? {DesiredCapacity: desiredCapacity} : {}),
+            }),
+        )
+
+        const updated = await this.get(encodeGroupId(name))
+        if (!updated) {
+            throw new RuntimeError(`Auto Scaling did not return group ${name} after updating it`)
+        }
+        return updated
+    }
+
     async delete(id: string): Promise<void> {
         const name = decodeGroupId(id)
         try {
@@ -146,6 +189,13 @@ export class AwsAutoScalingAdapter implements CloudServiceAdapter {
 
     async health(): Promise<void> {
         await this.autoScaling.send(new DescribeAutoScalingGroupsCommand({MaxRecords: 1}))
+    }
+
+    private async describeGroup(name: string): Promise<AutoScalingGroup | null> {
+        const res = await this.autoScaling.send(
+            new DescribeAutoScalingGroupsCommand({AutoScalingGroupNames: [name]}),
+        )
+        return res.AutoScalingGroups?.[0] ?? null
     }
 
     private listGroups(): Promise<AutoScalingGroup[]> {
