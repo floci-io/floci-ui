@@ -455,6 +455,15 @@ export const SERVICE_CATALOG = {
         group: 'Provisioning',
         order: 50,
     },
+    budgets: {
+        displayName: 'Budgets',
+        displayNameByCloud: {gcp: 'Billing Budgets'},
+        description: 'Set spending budgets and their alert thresholds for a billing account.',
+        docsSlugByCloud: {gcp: 'billing-budgets'},
+        iconKey: 'budgets',
+        group: 'Provisioning',
+        order: 60,
+    },
     cicd: {
         displayName: 'CI/CD',
         displayNameByCloud: {aws: 'CodeBuild'},
