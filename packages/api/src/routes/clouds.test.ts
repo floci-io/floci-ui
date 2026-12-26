@@ -516,6 +516,18 @@ describe('cloud schema routes', () => {
         expect(body.objects[0].name).toBe('object.txt')
     })
 
+    test('downloads a storage object whose name is not Latin', async () => {
+        const app = appWithRoutes([mockAdapter('aws', {
+            getObject: async () => ({body: new Uint8Array([1, 2, 3]), contentType: 'application/pdf', contentLength: 3}),
+        } as Partial<CloudServiceAdapter>)])
+        const key = encodeURIComponent('reports/会議 Отчёт.pdf')
+        const res = await app.request(`/api/clouds/aws/services/storage/resources/demo/object?key=${key}`)
+
+        expect(res.status).toBe(200)
+        expect(res.headers.get('content-disposition')).toBe(`attachment; filename*=UTF-8''${encodeURIComponent('会議 Отчёт.pdf')}`)
+        expect((await res.arrayBuffer()).byteLength).toBe(3)
+    })
+
     test('lists Cosmos containers through the cloud NoSQL adapter', async () => {
         const app = appWithRoutes([mockAdapter('azure', {
             service: 'nosql',

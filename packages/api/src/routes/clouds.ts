@@ -862,7 +862,8 @@ export function createCloudRoutes(
                 headers: {
                     'content-type': object.contentType,
                     ...(object.contentLength === null ? {} : {'content-length': String(object.contentLength)}),
-                    'content-disposition': `attachment; filename="${key.split('/').pop() ?? key}"`,
+                    // Percent-encoded: a header takes Latin-1 only, an object key any character.
+                    'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(key.split('/').pop() ?? key)}`,
                 },
             })
         })
