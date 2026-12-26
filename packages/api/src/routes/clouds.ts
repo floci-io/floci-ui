@@ -98,6 +98,13 @@ export const EXPORT_ACTION = 'export'
 /** The export reads the key that leaves, the key it leaves under and the block. */
 export const EXPORT_IDLE_TIMEOUT_SECONDS = 120
 
+/** Percent-encodes the name, since a header takes Latin-1 only, and adds an ASCII version for old clients. */
+function attachmentDisposition(name: string): string {
+    const ascii = name.replace(/[^\x20-\x7e]|["\\]/g, '_')
+    const encoded = encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
+    return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`
+}
+
 export function createCloudRoutes(
     injectedService?: CloudProxyService,
     accountService: (accountId?: string | null, region?: string | null) => CloudProxyService = serviceForAccount,
@@ -862,8 +869,7 @@ export function createCloudRoutes(
                 headers: {
                     'content-type': object.contentType,
                     ...(object.contentLength === null ? {} : {'content-length': String(object.contentLength)}),
-                    // Percent-encoded: a header takes Latin-1 only, an object key any character.
-                    'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(key.split('/').pop() ?? key)}`,
+                    'content-disposition': attachmentDisposition(key.split('/').pop() ?? key),
                 },
             })
         })

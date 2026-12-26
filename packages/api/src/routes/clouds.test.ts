@@ -524,7 +524,9 @@ describe('cloud schema routes', () => {
         const res = await app.request(`/api/clouds/aws/services/storage/resources/demo/object?key=${key}`)
 
         expect(res.status).toBe(200)
-        expect(res.headers.get('content-disposition')).toBe(`attachment; filename*=UTF-8''${encodeURIComponent('会議 Отчёт.pdf')}`)
+        expect(res.headers.get('content-disposition')).toBe(
+            `attachment; filename="__ _____.pdf"; filename*=UTF-8''${encodeURIComponent('会議 Отчёт.pdf')}`
+        )
         expect((await res.arrayBuffer()).byteLength).toBe(3)
     })
 
