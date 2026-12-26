@@ -5,12 +5,14 @@ import {
     DescribeAutoScalingGroupsCommand,
     DescribePoliciesCommand,
     DescribeScalingActivitiesCommand,
+    UpdateAutoScalingGroupCommand,
     type Activity,
     type AutoScalingClient,
     type AutoScalingGroup,
     type ScalingPolicy,
 } from '@aws-sdk/client-auto-scaling'
 import {NotFoundError, RuntimeError, ValidationError} from '../cloud-spi/errors'
+import {autoScalingValidations} from '../cloud-spi/autoScalingSchema'
 import {AwsAutoScalingAdapter} from './AwsAutoScalingAdapter'
 
 const GROUP_ARN =
@@ -58,6 +60,7 @@ interface StubHandlers {
     activities?: (cmd: DescribeScalingActivitiesCommand) => {Activities?: Activity[]; NextToken?: string}
     policies?: (cmd: DescribePoliciesCommand) => {ScalingPolicies?: ScalingPolicy[]; NextToken?: string}
     create?: (cmd: CreateAutoScalingGroupCommand) => void
+    update?: (cmd: UpdateAutoScalingGroupCommand) => void
     del?: (cmd: DeleteAutoScalingGroupCommand) => void
 }
 
@@ -84,6 +87,10 @@ function stubAutoScaling(handlers: StubHandlers = {}): {client: AutoScalingClien
                 handlers.create?.(cmd)
                 return {}
             }
+            if (cmd instanceof UpdateAutoScalingGroupCommand) {
+                handlers.update?.(cmd)
+                return {}
+            }
             if (cmd instanceof DeleteAutoScalingGroupCommand) {
                 handlers.del?.(cmd)
                 return {}
@@ -100,7 +107,20 @@ describe('AwsAutoScalingAdapter', () => {
         expect(adapter.cloud).toBe('aws')
         expect(adapter.service).toBe('autoscaling')
         expect(adapter.schema().displayName).toBe('EC2 Auto Scaling')
-        expect(adapter.schema().actions).toEqual(['list', 'create', 'inspect', 'delete'])
+        expect(adapter.schema().actions).toEqual(['list', 'create', 'update', 'inspect', 'delete'])
+        expect(adapter.schema().updateFields?.map((field) => ({name: field.name, valuePath: field.valuePath}))).toEqual([
+            {name: 'minSize', valuePath: 'metadata.minSize'},
+            {name: 'maxSize', valuePath: 'metadata.maxSize'},
+            {name: 'desiredCapacity', valuePath: 'metadata.desiredCapacity'},
+        ])
+        for (const field of adapter.schema().updateFields ?? []) {
+            expect(field.validation).toBe(autoScalingValidations.capacity)
+        }
+        for (const name of ['minSize', 'maxSize', 'desiredCapacity']) {
+            expect(adapter.schema().fields.find((field) => field.name === name)?.validation).toBe(
+                autoScalingValidations.capacity,
+            )
+        }
     })
 
     test('lists groups and normalizes capacities, launch source, zones, instances, and tags', async () => {
@@ -425,6 +445,98 @@ describe('AwsAutoScalingAdapter', () => {
         }
     })
 
+    test('updates capacity fields partially or together and returns the refreshed group', async () => {
+        let current = sampleGroup({MinSize: 1, MaxSize: 4, DesiredCapacity: 2})
+        const {client, sent} = stubAutoScaling({
+            groups: (cmd) => {
+                const requested = cmd.input.AutoScalingGroupNames
+                if (requested && !requested.includes(current.AutoScalingGroupName!)) return {AutoScalingGroups: []}
+                return {AutoScalingGroups: [current]}
+            },
+            update: (cmd) => {
+                current = {
+                    ...current,
+                    ...(cmd.input.MinSize !== undefined ? {MinSize: cmd.input.MinSize} : {}),
+                    ...(cmd.input.MaxSize !== undefined ? {MaxSize: cmd.input.MaxSize} : {}),
+                    ...(cmd.input.DesiredCapacity !== undefined ? {DesiredCapacity: cmd.input.DesiredCapacity} : {}),
+                }
+            },
+            policies: () => ({
+                ScalingPolicies: [{PolicyName: 'scale-out', PolicyType: 'SimpleScaling'}],
+            }),
+        })
+
+        const adapter = new AwsAutoScalingAdapter(client)
+        const partial = await adapter.update(idFor('web-asg'), {values: {desiredCapacity: '3'}})
+        const partialCmd = sent.find((cmd): cmd is UpdateAutoScalingGroupCommand => cmd instanceof UpdateAutoScalingGroupCommand)
+        expect(partialCmd?.input).toEqual({AutoScalingGroupName: 'web-asg', DesiredCapacity: 3})
+        expect(partial.metadata.minSize).toBe(1)
+        expect(partial.metadata.maxSize).toBe(4)
+        expect(partial.metadata.desiredCapacity).toBe(3)
+        expect((partial.metadata.scalingPolicies as Array<{policyName: string}>).map((p) => p.policyName)).toEqual(['scale-out'])
+
+        const full = await adapter.update(idFor('web-asg'), {
+            values: {minSize: '2', maxSize: '6', desiredCapacity: '4'},
+        })
+        const updates = sent.filter((cmd): cmd is UpdateAutoScalingGroupCommand => cmd instanceof UpdateAutoScalingGroupCommand)
+        expect(updates[1]?.input).toEqual({
+            AutoScalingGroupName: 'web-asg',
+            MinSize: 2,
+            MaxSize: 6,
+            DesiredCapacity: 4,
+        })
+        expect(full.metadata.minSize).toBe(2)
+        expect(full.metadata.maxSize).toBe(6)
+        expect(full.metadata.desiredCapacity).toBe(4)
+    })
+
+    test('validates capacity updates against existing bounds and rejects empty, invalid, overflow, and missing groups', async () => {
+        const {client, sent} = stubAutoScaling({
+            groups: (cmd) => {
+                const requested = cmd.input.AutoScalingGroupNames
+                if (requested?.includes('web-asg')) {
+                    return {AutoScalingGroups: [sampleGroup({MinSize: 2, MaxSize: 5, DesiredCapacity: 3})]}
+                }
+                return {AutoScalingGroups: []}
+            },
+        })
+        const adapter = new AwsAutoScalingAdapter(client)
+
+        await expect(adapter.update(idFor('web-asg'), {values: {}})).rejects.toBeInstanceOf(ValidationError)
+        await expect(adapter.update(idFor('web-asg'), {values: {minSize: '  '}})).rejects.toBeInstanceOf(ValidationError)
+        await expect(adapter.update(idFor('web-asg'), {values: {maxSize: '2147483648'}})).rejects.toBeInstanceOf(ValidationError)
+        await expect(adapter.update(idFor('web-asg'), {values: {desiredCapacity: '-1'}})).rejects.toBeInstanceOf(ValidationError)
+        await expect(adapter.update('', {values: {maxSize: '4'}})).rejects.toBeInstanceOf(ValidationError)
+        await expect(adapter.update('Lg==', {values: {maxSize: '4'}})).rejects.toBeInstanceOf(ValidationError)
+        expect(sent).toHaveLength(0)
+
+        await expect(adapter.update(idFor('web-asg'), {values: {maxSize: '1'}})).rejects.toBeInstanceOf(ValidationError)
+        await expect(adapter.update(idFor('web-asg'), {values: {desiredCapacity: '6'}})).rejects.toBeInstanceOf(ValidationError)
+        await expect(adapter.update(idFor('web-asg'), {values: {desiredCapacity: '1'}})).rejects.toBeInstanceOf(ValidationError)
+        expect(sent.filter((cmd) => cmd instanceof UpdateAutoScalingGroupCommand)).toHaveLength(0)
+
+        await adapter.update(idFor('web-asg'), {values: {maxSize: '2'}})
+        await adapter.update(idFor('web-asg'), {values: {minSize: '4'}})
+        const boundUpdates = sent
+            .filter((cmd): cmd is UpdateAutoScalingGroupCommand => cmd instanceof UpdateAutoScalingGroupCommand)
+            .map((cmd) => cmd.input)
+        expect(boundUpdates).toEqual([
+            {AutoScalingGroupName: 'web-asg', MaxSize: 2},
+            {AutoScalingGroupName: 'web-asg', MinSize: 4},
+        ])
+
+        await expect(adapter.update(idFor('missing-asg'), {values: {maxSize: '4'}})).rejects.toBeInstanceOf(NotFoundError)
+
+        let describeCalls = 0
+        const vanishedStub = stubAutoScaling({
+            groups: () => {
+                describeCalls += 1
+                return describeCalls === 1 ? {AutoScalingGroups: [sampleGroup()]} : {AutoScalingGroups: []}
+            },
+        })
+        await expect(new AwsAutoScalingAdapter(vanishedStub.client).update(idFor('web-asg'), {values: {maxSize: '6'}})).rejects.toBeInstanceOf(RuntimeError)
+    })
+
     test('deletes a group, maps missing ValidationError to NotFoundError, and lets conflict errors propagate', async () => {
         const {client, sent} = stubAutoScaling()
         await new AwsAutoScalingAdapter(client).delete(idFor('web-asg'))
@@ -456,7 +568,18 @@ describe('AwsAutoScalingAdapter', () => {
         const {client, sent} = stubAutoScaling({
             create: (cmd) => {
                 const name = cmd.input.AutoScalingGroupName!
-                store.set(name, sampleGroup({AutoScalingGroupName: name}))
+                store.set(name, sampleGroup({AutoScalingGroupName: name, MinSize: cmd.input.MinSize, MaxSize: cmd.input.MaxSize, DesiredCapacity: cmd.input.DesiredCapacity ?? cmd.input.MinSize}))
+            },
+            update: (cmd) => {
+                const name = cmd.input.AutoScalingGroupName!
+                const existing = store.get(name)
+                if (!existing) return
+                store.set(name, {
+                    ...existing,
+                    ...(cmd.input.MinSize !== undefined ? {MinSize: cmd.input.MinSize} : {}),
+                    ...(cmd.input.MaxSize !== undefined ? {MaxSize: cmd.input.MaxSize} : {}),
+                    ...(cmd.input.DesiredCapacity !== undefined ? {DesiredCapacity: cmd.input.DesiredCapacity} : {}),
+                })
             },
             groups: (cmd) => {
                 const requested = cmd.input.AutoScalingGroupNames
@@ -481,6 +604,12 @@ describe('AwsAutoScalingAdapter', () => {
             const fetched = await adapter.get(created.id)
             expect(fetched?.name).toBe(name)
             expect(fetched?.id).toBe(created.id)
+
+            const updated = await adapter.update(created.id, {values: {maxSize: '5', desiredCapacity: '3'}})
+            expect(updated.name).toBe(name)
+            expect(updated.id).toBe(created.id)
+            expect(updated.metadata.maxSize).toBe(5)
+            expect(updated.metadata.desiredCapacity).toBe(3)
 
             await adapter.delete(created.id)
             expect(await adapter.get(created.id)).toBeNull()

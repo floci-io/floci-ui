@@ -5,6 +5,7 @@ import {
     DescribeAutoScalingGroupsCommand,
     DescribePoliciesCommand,
     DescribeScalingActivitiesCommand,
+    UpdateAutoScalingGroupCommand,
     type AutoScalingClient,
     type AutoScalingGroup,
 } from '@aws-sdk/client-auto-scaling'
@@ -3009,6 +3010,23 @@ describe('Auto Scaling resource routes', () => {
                 if (cmd instanceof DescribePoliciesCommand) {
                     return {ScalingPolicies: []}
                 }
+                if (cmd instanceof UpdateAutoScalingGroupCommand) {
+                    const name = cmd.input.AutoScalingGroupName!
+                    const existing = groups.get(name)
+                    if (!existing) {
+                        throw Object.assign(new Error(`Auto Scaling group '${name}' not found.`), {
+                            name: 'ValidationError',
+                            $metadata: {httpStatusCode: 400},
+                        })
+                    }
+                    groups.set(name, {
+                        ...existing,
+                        ...(cmd.input.MinSize !== undefined ? {MinSize: cmd.input.MinSize} : {}),
+                        ...(cmd.input.MaxSize !== undefined ? {MaxSize: cmd.input.MaxSize} : {}),
+                        ...(cmd.input.DesiredCapacity !== undefined ? {DesiredCapacity: cmd.input.DesiredCapacity} : {}),
+                    })
+                    return {}
+                }
                 if (cmd instanceof DeleteAutoScalingGroupCommand) {
                     const name = cmd.input.AutoScalingGroupName!
                     if (!groups.has(name)) {
@@ -3067,8 +3085,49 @@ describe('Auto Scaling resource routes', () => {
             expect(inspected.name).toBe(groupName)
             expect(inspected.id).toBe(created.id)
 
+            const invalidUpdate = await app.request(
+                new Request(resourceUrl, {
+                    method: 'PATCH',
+                    headers: {'content-type': 'application/json'},
+                    body: JSON.stringify({maxSize: '2147483648'}),
+                }),
+            )
+            expect(invalidUpdate.status).toBe(400)
+
+            const emptyUpdate = await app.request(
+                new Request(resourceUrl, {
+                    method: 'PATCH',
+                    headers: {'content-type': 'application/json'},
+                    body: JSON.stringify({}),
+                }),
+            )
+            expect(emptyUpdate.status).toBe(400)
+
+            const updateRes = await app.request(
+                new Request(resourceUrl, {
+                    method: 'PATCH',
+                    headers: {'content-type': 'application/json'},
+                    body: JSON.stringify({maxSize: '4', desiredCapacity: '2'}),
+                }),
+            )
+            expect(updateRes.status).toBe(200)
+            const updated = (await updateRes.json()) as CloudResource
+            expect(updated.name).toBe(groupName)
+            expect(updated.id).toBe(created.id)
+            expect(updated.metadata.maxSize).toBe(4)
+            expect(updated.metadata.desiredCapacity).toBe(2)
+
             const deleteRes = await app.request(new Request(resourceUrl, {method: 'DELETE'}))
             expect(deleteRes.status).toBe(200)
+
+            const missingUpdate = await app.request(
+                new Request(resourceUrl, {
+                    method: 'PATCH',
+                    headers: {'content-type': 'application/json'},
+                    body: JSON.stringify({maxSize: '3'}),
+                }),
+            )
+            expect(missingUpdate.status).toBe(404)
 
             const missingInspect = await app.request(new Request(resourceUrl))
             expect(missingInspect.status).toBe(404)
