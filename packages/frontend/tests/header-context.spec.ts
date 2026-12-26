@@ -22,6 +22,11 @@ async function mockApi(page: Page) {
             await route.fulfill({json: {cloud, runtime: 'reachable', adapterRegistered: true, region: cloud === 'aws' ? region : undefined}})
         } else if (path.endsWith('/schema')) {
             await route.fulfill({json: {cloud, service, displayName: 'Storage', actions: ['list'], fields: [], filters: [], columns: [{name: 'name', label: 'Name'}]}})
+        } else if (path.endsWith('/resource-counts')) {
+            const serviceFilter = new URL(request.url()).searchParams.get('services')
+            const requested = serviceFilter ? serviceFilter.split(',') : null
+            const items = [{cloud, service: 'storage', count: 1}]
+            await route.fulfill({json: requested ? items.filter((item) => requested.includes(item.service)) : items})
         } else if (path.endsWith('/resources')) {
             const name = region === 'eu-west-3' ? 'paris-bucket' : 'east-bucket'
             await route.fulfill({json: [{id: name, name, cloud, service, type: 'bucket', region}]})

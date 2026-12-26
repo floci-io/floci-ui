@@ -3,6 +3,7 @@ import {useQuery} from '@tanstack/react-query'
 import {
     getCloudServiceStatus,
     getCloudStatus,
+    listCloudResourceCounts,
     listCloudResources,
     listCloudServices,
     listClouds,
@@ -65,6 +66,8 @@ export const cloudQueryKeys = {
     /** One resource's detail; without an id, every resource of the service. */
     explorerResource: (cloud: CloudProvider, service: CloudServiceType, accountId: string, region: string | null, id?: string) =>
         ['cloud-resource', ...cloudQueryScope(cloud, accountId, region), cloud, service, ...(id === undefined ? [] : [id])] as const,
+    resourceCounts: (cloud: CloudProvider, scope: CloudQueryScope = []) =>
+        ['cloud-resource-counts', cloud, ...scope] as const,
 }
 
 export function useCloudsQuery() {
@@ -133,6 +136,18 @@ export function useCloudConsoleResourcesQuery({
         queryKey: cloudQueryKeys.resources(cloud, service, scope),
         queryFn: ({signal}) => listCloudResources(cloud, service, undefined, signal),
         enabled: hasAvailableService(services, service) && status?.runtime === 'reachable',
+    })
+}
+
+export function useCloudResourceCountsQuery(cloud: CloudProvider, enabled = true) {
+    const scope = useCloudQueryScope(cloud)
+    return useQuery({
+        queryKey: cloudQueryKeys.resourceCounts(cloud, scope),
+        queryFn: ({signal}) => listCloudResourceCounts(cloud, signal),
+        enabled,
+        staleTime: 30_000,
+        refetchInterval: 30_000,
+        refetchOnWindowFocus: true,
     })
 }
 
