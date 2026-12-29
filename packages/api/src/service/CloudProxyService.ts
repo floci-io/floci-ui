@@ -9,6 +9,7 @@ import type {
     CloudServiceStatus,
     CloudStatus,
     ComputePowerAction,
+    PowerService,
     CosmosContainer,
     CosmosItem,
     CosmosQueryResult,
@@ -470,11 +471,14 @@ export class CloudProxyService {
         return adapter.decrypt(keyId, input)
     }
 
-    /** Runs a power verb, then reads the instance back so the caller sees the state the runtime now reports. */
-    async powerCompute(cloud: CloudProvider, id: string, action: ComputePowerAction): Promise<CloudResource> {
-        const adapter = this.requireAdapter(cloud, 'compute')
+    /**
+     * Runs a power verb, then reads the instance back so the caller sees the state the runtime now reports.
+     * `compute` is the default; OCI Container Instances take the same verbs under `containers`.
+     */
+    async powerCompute(cloud: CloudProvider, id: string, action: ComputePowerAction, service: PowerService = 'compute'): Promise<CloudResource> {
+        const adapter = this.requireAdapter(cloud, service)
         const run = adapter[action]
-        if (!run) throw new NotSupportedError(`${cloud}/compute ${action} is not supported`)
+        if (!run) throw new NotSupportedError(`${cloud}/${service} ${action} is not supported`)
         await run.call(adapter, id)
         const resource = await adapter.get(id)
         if (!resource) throw new NotFoundError(`Instance ${id} not found`)

@@ -103,9 +103,9 @@ export const SERVICE_CATALOG = {
     },
     containers: {
         displayName: 'Containers',
-        displayNameByCloud: {aws: 'ECS', azure: 'Container Apps', gcp: 'Cloud Run'},
+        displayNameByCloud: {aws: 'ECS', azure: 'Container Apps', gcp: 'Cloud Run', oci: 'Container Instances'},
         description: 'Deploy and run containerized applications.',
-        docsSlugByCloud: {aws: 'ecs', azure: 'container-apps', gcp: 'cloud-run'},
+        docsSlugByCloud: {aws: 'ecs', azure: 'container-apps', gcp: 'cloud-run', oci: 'container-instances'},
         iconKey: 'containers',
         group: 'Compute',
         order: 40,

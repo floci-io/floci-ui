@@ -10,7 +10,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Compute | Auto Scaling | ✅ | – | – | – |
 | Compute | k8s Engine (AWS: EKS, Azure: AKS, GCP: GKE, OCI: OKE) | ✅ | ✅ | ✅ | ✅ |
 | Compute | Serverless (OCI: Functions) | ✅ | ✅ | ✅ | ✅ |
-| Compute | Containers (AWS: ECS, Azure: Container Apps, GCP: Cloud Run) | ✅ | ✅ | ✅ | – |
+| Compute | Containers (AWS: ECS, Azure: Container Apps, GCP: Cloud Run, OCI: Container Instances) | ✅ | ✅ | ✅ | ✅ |
 | Compute | Container Registry (AWS: ECR) | ✅ | ✅ | – | – |
 | Compute | Machine Learning (AWS: SageMaker AI) | ✅ | – | – | – |
 | Storage | Storage | ✅ | ✅ | ✅ | ✅ |
@@ -114,6 +114,8 @@ GCP Cloud Tasks via Floci-GCP latest on 2026-12-16: queues list with their state
 OCI Notifications via Floci-OCI latest on 2026-12-16: topics and their subscriptions list, create, inspect and delete as rows of one view, filtered by type. A subscription picks its topic and is HTTPS, function or email; HTTPS and email subscriptions stay `PENDING` until confirmed, as the runtime reports. Inspecting a topic lists its subscriptions and their state. Verified with adapter tests, live against the runtime, and in the browser with empty and populated views.
 
 OCI Load Balancer via Floci-OCI latest on 2026-12-16: load balancers list with their shape, IP address and state, are created in a subnet (the new id comes from the work request) and deleted, and inspecting one shows its backend sets, each backend with its health, and its listeners. Deleted load balancers, which the runtime keeps listing as `DELETED`, are left out. Backend sets, backends and listeners are read here, not edited. Verified with adapter tests, live against the runtime, and in the browser.
+
+OCI Container Instances via Floci-OCI 0.9.1 on 2026-12-29, with real Docker containers: instances list with their state, shape and container count, are created in a subnet from an image, shape, OCPUs and memory, and are deleted. Create, start, stop, restart and delete return before Docker has finished, so a row can read `CREATING` or `UPDATING` until it is refreshed, and the power buttons stay disabled until the state settles. Inspecting an instance lists its containers with their image and state, and its private IP, which matched the Docker pod. A container's log (its last 1000 lines) is read on demand from the inspector. The VNIC is read, not edited, and volumes, health checks and the other container settings are not offered. Verified with adapter tests, live against the runtime, and in the browser with empty and populated views.
 
 OCI DNS via Floci-OCI latest on 2026-12-16: global and private zones list with their scope and serial, global primary zones are created (a trailing dot is dropped, as the runtime does) and any zone is deleted, and inspecting a zone lists its records with domain, type, TTL and RDATA, including the protected apex SOA and NS. A private zone needs a view, so it is created elsewhere and only listed here. Verified with adapter tests, live against the runtime, and in the browser.
 

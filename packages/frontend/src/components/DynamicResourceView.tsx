@@ -68,6 +68,7 @@ const PaymentCryptographyPanel = lazyPanel(() => import("@/components/PaymentCry
 const AzureKeyVaultPanel = lazyPanel(() => import("@/components/AzureKeyVaultPanel").then((m) => m.AzureKeyVaultPanel));
 const EventGridSubscriptionsPanel = lazyPanel(() => import("@/components/EventGridSubscriptionsPanel").then((m) => m.EventGridSubscriptionsPanel));
 const OciGovernancePanel = lazyPanel(() => import("@/components/OciGovernancePanel").then((m) => m.OciGovernancePanel));
+const OciContainerLogsPanel = lazyPanel(() => import("@/components/OciContainerLogsPanel").then((m) => m.OciContainerLogsPanel));
 const OciParPanel = lazyPanel(() => import("@/components/OciParPanel").then((m) => m.OciParPanel));
 const GcpProjectPanel = lazyPanel(() => import("@/components/GcpProjectPanel").then((m) => m.GcpProjectPanel));
 const OciIdentityPanel = lazyPanel(() => import("@/components/OciIdentityPanel").then((m) => m.OciIdentityPanel));
@@ -1200,6 +1201,9 @@ export function DynamicResourceView({
       {service === "storage" && cloud === "oci" && (
         <OciParPanel resource={selected} runtimeReachable={canUseRuntime} />
       )}
+      {service === "containers" && cloud === "oci" && (
+        <OciContainerLogsPanel resource={activeSelected} runtimeReachable={canUseRuntime} />
+      )}
       {service === "events" && cloud === "azure" && (
         <EventGridSubscriptionsPanel resource={activeSelected} runtimeReachable={canUseRuntime} />
       )}
@@ -1225,7 +1229,7 @@ export function DynamicResourceView({
           }}
         />
       )}
-      {service === "compute" && cloud !== "aws" && (
+      {((service === "compute" && cloud !== "aws") || (service === "containers" && cloud === "oci")) && (
         <ComputePowerPanel
           resource={inspectedResource}
           capabilities={resourceCapabilities}

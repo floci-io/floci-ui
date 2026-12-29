@@ -538,16 +538,20 @@ export async function verifyKmsResource(
 
 export type ComputePowerAction = "start" | "stop" | "reboot";
 
+/** The services whose resources take the power verbs: compute instances and OCI container instances. */
+export type PowerService = "compute" | "containers";
+
 export async function powerComputeResource(
   cloud: CloudProvider,
   id: string,
   action: ComputePowerAction,
   signal?: AbortSignal,
+  service: PowerService = "compute",
 ): Promise<CloudResource> {
   const res = await apiClient.call<CloudResource>(
     apiEndpointKeys.clouds.resources.power,
-    requestOptions(cloud, "compute", {signal}),
-    {cloud, id, action},
+    requestOptions(cloud, service, {signal}),
+    {cloud, service, id, action},
   );
   return res.data;
 }
