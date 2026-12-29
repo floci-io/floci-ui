@@ -79,6 +79,9 @@ importers:
       '@aws-sdk/client-eventbridgev2':
         specifier: ^3.1177.0
         version: 3.1177.0
+      '@aws-sdk/client-firehose':
+        specifier: ^3.1177.0
+        version: 3.1177.0
       '@aws-sdk/client-glue':
         specifier: ^3.1177.0
         version: 3.1185.0
@@ -399,6 +402,10 @@ packages:
 
   '@aws-sdk/client-eventbridgev2@3.1177.0':
     resolution: {integrity: sha512-+P2XAScwU6zl1ls+x26kJPEp1uVs9g4xujQhdYUnPoHEpegXWMTxnb6FMWsOXx0t84rkvbAbVaGqH8OWDE0WxA==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/client-firehose@3.1177.0':
+    resolution: {integrity: sha512-DuuEDq5LM/vB/iDs2ktBvCSW8M0umjmp9wlaqbtW1JoZBwH6bBHvMoVe8++4rOo6nnlEupAmctLF8DUGRSrO9Q==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/client-glue@3.1185.0':
@@ -3422,6 +3429,17 @@ snapshots:
       '@smithy/types': 4.20.0
       tslib: 2.9.1
 
+  '@aws-sdk/client-firehose@3.1177.0':
+    dependencies:
+      '@aws-sdk/core': 3.982.0
+      '@aws-sdk/credential-provider-node': 3.973.0
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
+      '@smithy/types': 4.21.0
+      tslib: 2.9.1
+
   '@aws-sdk/client-glue@3.1185.0':
     dependencies:
       '@aws-sdk/core': 3.981.3
@@ -3786,16 +3804,16 @@ snapshots:
 
   '@aws-sdk/credential-provider-login@3.972.94':
     dependencies:
-      '@aws-sdk/core': 3.981.2
+      '@aws-sdk/core': 3.982.0
       '@aws-sdk/nested-clients': 3.998.5
-      '@aws-sdk/types': 3.975.1
-      '@smithy/core': 3.41.1
-      '@smithy/types': 4.20.0
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
+      '@smithy/types': 4.21.0
       tslib: 2.9.1
 
   '@aws-sdk/credential-provider-login@3.972.95':
     dependencies:
-      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/core': 3.982.0
       '@aws-sdk/nested-clients': 3.998.6
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.42.0
@@ -4013,18 +4031,18 @@ snapshots:
 
   '@aws-sdk/nested-clients@3.998.5':
     dependencies:
-      '@aws-sdk/core': 3.981.2
+      '@aws-sdk/core': 3.982.0
       '@aws-sdk/signature-v4-multi-region': 3.996.52
-      '@aws-sdk/types': 3.975.1
-      '@smithy/core': 3.41.1
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
       '@smithy/fetch-http-handler': 5.8.1
       '@smithy/node-http-handler': 4.14.2
-      '@smithy/types': 4.20.0
+      '@smithy/types': 4.21.0
       tslib: 2.9.1
 
   '@aws-sdk/nested-clients@3.998.6':
     dependencies:
-      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/core': 3.982.0
       '@aws-sdk/signature-v4-multi-region': 3.996.53
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.42.0
@@ -4060,16 +4078,16 @@ snapshots:
 
   '@aws-sdk/token-providers@3.1177.0':
     dependencies:
-      '@aws-sdk/core': 3.981.2
+      '@aws-sdk/core': 3.982.0
       '@aws-sdk/nested-clients': 3.998.5
-      '@aws-sdk/types': 3.975.1
-      '@smithy/core': 3.41.1
-      '@smithy/types': 4.20.0
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
+      '@smithy/types': 4.21.0
       tslib: 2.9.1
 
   '@aws-sdk/token-providers@3.1185.0':
     dependencies:
-      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/core': 3.982.0
       '@aws-sdk/nested-clients': 3.998.6
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.42.0
@@ -4717,8 +4735,8 @@ snapshots:
 
   '@smithy/fetch-http-handler@5.8.1':
     dependencies:
-      '@smithy/core': 3.41.1
-      '@smithy/types': 4.20.0
+      '@smithy/core': 3.42.0
+      '@smithy/types': 4.21.0
       tslib: 2.9.1
 
   '@smithy/middleware-compression@4.6.2':
@@ -4730,8 +4748,8 @@ snapshots:
 
   '@smithy/node-http-handler@4.14.2':
     dependencies:
-      '@smithy/core': 3.41.1
-      '@smithy/types': 4.20.0
+      '@smithy/core': 3.42.0
+      '@smithy/types': 4.21.0
       tslib: 2.9.1
 
   '@smithy/signature-v4@5.7.5':

@@ -32,6 +32,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Integration | Notifications (AWS: SNS) | ✅ | – | – | ✅ |
 | Integration | Storage Queues (Azure: Queue Storage) | – | ✅ | – | – |
 | Integration | Streams (AWS: Kinesis, Azure: Event Hubs, GCP: Managed Kafka, OCI: Streaming) | ✅ | ✅ | ✅ | ✅ |
+| Integration | Data Firehose | ✅ | – | – | – |
 | Integration | Events (AWS: EventBridge, Azure: Event Grid, GCP: Eventarc) | ✅ | ✅ | ✅ | – |
 | Integration | Event Buses (AWS: EventBridge V2) | ✅ | – | – | – |
 | Integration | Email (AWS: SES Mailbox, Azure: Communication Email) | 👁 | 👁 | – | – |
