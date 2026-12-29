@@ -466,7 +466,7 @@ export const SERVICE_CATALOG = {
     },
     backup: {
         displayName: 'Backup',
-        description: 'Keep recovery points in backup vaults and schedule backups with plans.',
+        description: 'Create and delete backup vaults, and browse and delete backup plans.',
         docsSlugByCloud: {aws: 'backup'},
         iconKey: 'storage',
         group: 'Provisioning',

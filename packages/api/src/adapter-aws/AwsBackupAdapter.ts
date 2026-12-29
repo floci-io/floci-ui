@@ -210,6 +210,7 @@ function ruleView(rule: BackupRule) {
         ruleName: rule.RuleName ?? null,
         ruleId: rule.RuleId ?? null,
         targetBackupVaultName: rule.TargetBackupVaultName ?? null,
+        targetLogicallyAirGappedBackupVaultArn: rule.TargetLogicallyAirGappedBackupVaultArn ?? null,
         scheduleExpression: rule.ScheduleExpression ?? null,
         scheduleExpressionTimezone: rule.ScheduleExpressionTimezone ?? null,
         startWindowMinutes: rule.StartWindowMinutes ?? null,
