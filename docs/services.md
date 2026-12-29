@@ -54,7 +54,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Security | Payment Cryptography | ✅ | – | – | – |
 | Security | Parameters (AWS: Parameter Store) | ✅ | – | – | – |
 | Observability | Logs (AWS: CloudWatch Logs, GCP: Cloud Logging) | ✅ | – | ✅ | – |
-| Observability | Monitoring (AWS: CloudWatch, Azure: Azure Monitor, GCP: Cloud Monitoring) | ✅ | ✅ | ✅ | – |
+| Observability | Monitoring (AWS: CloudWatch, Azure: Azure Monitor, GCP: Cloud Monitoring) | ✅ | ✅ | ✅ ✅ |
 | Observability | Tracing (AWS: X-Ray) | 👁 | – | – | – |
 | Observability | Operations (OCI: Work Requests) | – | – | – | 👁 |
 
@@ -91,6 +91,8 @@ OCI Compute instances: list, launch, inspect, terminate and start/stop/restart w
 GCP IAM service accounts can be disabled and enabled from their inspector. The generic update API calls the provider disable or enable action, then reads the account back. List and inspector refresh were verified against Floci-GCP 0.14.0, and the control was verified disabled while that runtime was stopped. Custom roles do not offer this action.
 
 GCP Cloud Monitoring lists metric descriptors beside alert policies, notification channels and uptime checks, and retains time-series inspection. The configuration kinds support create, inspect and delete on Floci-GCP 0.14.0 or newer. Older runtimes list metric descriptors only and keep metric operations; selecting an unsupported kind explains the upgrade requirement. Notification channel credentials, including PagerDuty service keys, and uptime authentication credentials are omitted from resource metadata; non-secret channel labels remain visible.
+
+OCI Monitoring via Floci-OCI 0.9.1 on 2026-12-29: alarms and custom metrics list as rows of one view, filtered by type. An alarm lists with its state (`OK`, `FIRING` or `SUSPENDED`) and severity, is created from a name, a metric namespace, an MQL query with a condition and a Notifications topic OCID, and is deleted; inspecting one shows the query, destinations, history and suppressions. A metric is read only: inspecting it returns the recent points of each of its streams, and it cannot be deleted because the runtime expires posted data points after 14 days. Metric ids are `namespace/name`, with a resource group appended when the metric has one. Verified with adapter tests, live against the runtime with an alarm that fired and cleared, and in the browser.
 
 Azure Service Bus: ARM namespaces, queues, topics and subscriptions support create, list, inspect and delete. Namespace and topic inspection lists their children, with lock duration, delivery count and TTL on entity inspection. Legacy namespaces stay visible and keep their original API for inspect and delete; they are not ARM resources and cannot manage children through ARM. AMQP messaging is not offered.
 

@@ -505,7 +505,7 @@ export const SERVICE_CATALOG = {
         displayNameByCloud: {aws: 'CloudWatch', azure: 'Azure Monitor', gcp: 'Cloud Monitoring'},
         description: 'Watch metrics and manage alarms.',
         descriptionByCloud: {gcp: 'Browse metrics, alert policies, notification channels and uptime checks.'},
-        docsSlugByCloud: {aws: 'cloudwatch', azure: 'monitor', gcp: 'cloud-monitoring'},
+        docsSlugByCloud: {aws: 'cloudwatch', azure: 'monitor', gcp: 'cloud-monitoring', oci: 'monitoring'},
         iconKey: 'monitoring',
         group: 'Observability',
         order: 20,
