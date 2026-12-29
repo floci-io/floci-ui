@@ -62,6 +62,7 @@ import {OciDatabaseAdapter} from './adapter-oci/OciDatabaseAdapter'
 import {OciWorkRequestsAdapter} from './adapter-oci/OciWorkRequestsAdapter'
 import {OciOrganizationsAdapter} from './adapter-oci/OciOrganizationsAdapter'
 import {OciGovernanceRulesAdapter} from './adapter-oci/OciGovernanceRulesAdapter'
+import {OciMonitoringAdapter} from './adapter-oci/OciMonitoringAdapter'
 import {OciNotificationsAdapter} from './adapter-oci/OciNotificationsAdapter'
 import {OciLoadBalancerAdapter} from './adapter-oci/OciLoadBalancerAdapter'
 import {OciDnsAdapter} from './adapter-oci/OciDnsAdapter'
@@ -231,6 +232,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new OciWorkRequestsAdapter(),
         new OciOrganizationsAdapter(),
         new OciGovernanceRulesAdapter(),
+        new OciMonitoringAdapter(),
         new OciNotificationsAdapter(),
         new OciLoadBalancerAdapter(),
         new OciDnsAdapter(),

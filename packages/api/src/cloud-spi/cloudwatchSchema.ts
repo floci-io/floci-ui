@@ -178,3 +178,105 @@ export function gcpMonitoringSchema(): ServiceSchema {
         },
     }
 }
+
+export const OCI_ALARM_SEVERITIES = ['CRITICAL', 'ERROR', 'WARNING', 'INFO'] as const
+/** Metric namespaces start with a letter and hold only letters, digits and underscores. */
+export const OCI_METRIC_NAMESPACE_PATTERN = '^[A-Za-z][A-Za-z0-9_]*$'
+export const OCI_TOPIC_OCID_PATTERN = '^ocid1\\.onstopic\\.\\S+$'
+
+const ociMonitoringKinds = [
+    {value: 'alarm', label: 'Alarms'},
+    {value: 'metric', label: 'Metrics'},
+]
+
+/**
+ * OCI Monitoring alarms and custom metrics. Alarms are created and deleted; a
+ * metric is read only, because the runtime keeps posted data points for 14
+ * days and has no call that deletes a metric.
+ */
+export function ociMonitoringSchema(): ServiceSchema {
+    return {
+        cloud: 'oci',
+        service: 'cloudwatch',
+        displayName: 'Monitoring',
+        resourceName: 'alarms and metrics',
+        fields: [
+            {
+                name: 'name',
+                label: 'Alarm name',
+                type: 'text',
+                required: true,
+                validation: {minLength: 1, maxLength: 255, message: 'Use 1 to 255 characters.'},
+            },
+            {
+                name: 'namespace',
+                label: 'Metric namespace',
+                type: 'text',
+                required: true,
+                description: 'The namespace the metric was posted to, for example my_app.',
+                validation: {
+                    pattern: OCI_METRIC_NAMESPACE_PATTERN,
+                    minLength: 1,
+                    maxLength: 256,
+                    message: 'Start with a letter; use letters, digits and underscores.',
+                },
+            },
+            {
+                name: 'query',
+                label: 'Query (MQL)',
+                type: 'text',
+                required: true,
+                span: true,
+                description: 'A Monitoring Query Language statement with a condition, for example latency[1m].max() > 100, or absent().',
+            },
+            {
+                name: 'severity',
+                label: 'Severity',
+                type: 'select',
+                required: true,
+                defaultValue: 'CRITICAL',
+                options: OCI_ALARM_SEVERITIES.map((value) => ({label: value, value})),
+            },
+            {
+                name: 'destination',
+                label: 'Notifications topic',
+                type: 'text',
+                required: true,
+                span: true,
+                description: 'The OCID of a topic from Notifications, which receives the alarm messages.',
+                validation: {pattern: OCI_TOPIC_OCID_PATTERN, message: 'Use a topic OCID, ocid1.onstopic...'},
+            },
+            {
+                name: 'pendingDuration',
+                label: 'Pending duration',
+                type: 'text',
+                required: false,
+                defaultValue: 'PT1M',
+                description: 'How long the condition has to hold before the alarm fires, from PT1M to PT1H.',
+                validation: {pattern: '^PT([1-9]|[1-5][0-9])M$|^PT1H$', message: 'Use an ISO 8601 duration from PT1M to PT1H.'},
+            },
+        ],
+        actions: ['list', 'create', 'delete', 'inspect'],
+        filters: [
+            {name: 'search', label: 'Search', type: 'text', required: false},
+            {name: 'kind', label: 'Resource type', type: 'select', required: false, options: ociMonitoringKinds},
+        ],
+        columns: [
+            {name: 'name', label: 'Name'},
+            {name: 'type', label: 'Resource type'},
+            {name: 'status', label: 'State', format: 'badge', emptyText: '-'},
+            {name: 'severity', label: 'Severity', path: 'metadata.severity', format: 'badge', emptyText: '-'},
+            {name: 'namespace', label: 'Namespace', path: 'metadata.namespace', emptyText: '-'},
+            {name: 'query', label: 'Query', path: 'metadata.query', format: 'code', emptyText: '-'},
+            {name: 'isEnabled', label: 'Enabled', path: 'metadata.isEnabled', format: 'boolean', emptyText: '-'},
+        ],
+        capabilities: {
+            resourceActions: [
+                {name: 'list', label: 'List alarms and metrics', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'create', label: 'Create alarm', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'inspect', label: 'Inspect alarm or metric', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'delete', label: 'Delete alarm', enabled: true, status: 'available', runtimeRequired: true, excludedTypes: ['metric']},
+            ],
+        },
+    }
+}
