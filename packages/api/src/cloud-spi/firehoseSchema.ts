@@ -7,8 +7,8 @@ const firehoseColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Delivery stream'},
     {name: 'status', label: 'Status', format: 'badge'},
     {name: 'source', label: 'Source', path: 'metadata.deliveryStreamType'},
-    {name: 'destination', label: 'Destination', path: 'metadata.destinationType', emptyText: '—'},
-    {name: 'bucket', label: 'Bucket', path: 'metadata.bucketName', emptyText: '—'},
+    {name: 'destination', label: 'Destination', path: 'metadata.destinationType', emptyText: '-'},
+    {name: 'bucket', label: 'Bucket', path: 'metadata.bucketName', emptyText: '-'},
     {name: 'createdAt', label: 'Created at', format: 'datetime'},
 ]
 
