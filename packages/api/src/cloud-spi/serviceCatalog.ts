@@ -101,6 +101,15 @@ export const SERVICE_CATALOG = {
         group: 'Compute',
         order: 30,
     },
+    webapps: {
+        displayName: 'Web Apps',
+        displayNameByCloud: {azure: 'App Service'},
+        description: 'Host web applications without managing servers.',
+        docsSlugByCloud: {azure: 'app-service'},
+        iconKey: 'containers',
+        group: 'Compute',
+        order: 35,
+    },
     containers: {
         displayName: 'Containers',
         displayNameByCloud: {aws: 'ECS', azure: 'Container Apps', gcp: 'Cloud Run', oci: 'Container Instances'},
