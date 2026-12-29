@@ -304,16 +304,16 @@ const RESOURCE_ACTIONS: Record<ResourceActionName, McpAction | null> = {
     }),
 
     start: action('resourceActions', 'start', 'write', 'Start an instance.', {}, (t) => {
-        requireService(t, ['compute'], 'Start')
-        return t.service.powerCompute(t.cloud, t.id, 'start')
+        requireService(t, ['compute', 'containers'], 'Start')
+        return t.service.powerCompute(t.cloud, t.id, 'start', t.serviceType === 'containers' ? 'containers' : 'compute')
     }),
     stop: action('resourceActions', 'stop', 'write', 'Stop an instance.', {}, (t) => {
-        requireService(t, ['compute'], 'Stop')
-        return t.service.powerCompute(t.cloud, t.id, 'stop')
+        requireService(t, ['compute', 'containers'], 'Stop')
+        return t.service.powerCompute(t.cloud, t.id, 'stop', t.serviceType === 'containers' ? 'containers' : 'compute')
     }),
     reboot: action('resourceActions', 'reboot', 'write', 'Reboot an instance.', {}, (t) => {
-        requireService(t, ['compute'], 'Reboot')
-        return t.service.powerCompute(t.cloud, t.id, 'reboot')
+        requireService(t, ['compute', 'containers'], 'Reboot')
+        return t.service.powerCompute(t.cloud, t.id, 'reboot', t.serviceType === 'containers' ? 'containers' : 'compute')
     }),
 }
 

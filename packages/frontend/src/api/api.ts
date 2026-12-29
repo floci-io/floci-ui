@@ -424,7 +424,7 @@ export const endpointRegistry: EndpointRegistry = new Map([
   [
     apiEndpointKeys.clouds.resources.power,
     {
-      path: "/clouds/:cloud/services/compute/resources/:id/:action",
+      path: "/clouds/:cloud/services/:service/resources/:id/:action",
       method: "POST",
       telemetry: { service: "compute" },
     },

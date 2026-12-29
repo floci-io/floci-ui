@@ -1147,6 +1147,32 @@ describe('KMS crypto routes', () => {
         expect(called).toEqual(['stop:us-central1-a/vm1', 'start:us-central1-a/vm1', 'reboot:us-central1-a/vm1'])
     })
 
+    test('dispatches the power verbs of OCI container instances under their own service', async () => {
+        const called: string[] = []
+        let status = 'ACTIVE'
+        const resource = (): CloudResource => ({id: 'ocid1.computecontainerinstance.oc1.iad.web', name: 'web', cloud: 'oci', service: 'containers', type: 'instance', region: null, createdAt: null, status, metadata: {}})
+        const app = appWithRoutes([mockAdapter('oci', {
+            service: 'containers',
+            get: async () => resource(),
+            start: async (id) => { called.push(`start:${id}`); status = 'ACTIVE' },
+            stop: async (id) => { called.push(`stop:${id}`); status = 'INACTIVE' },
+            reboot: async (id) => { called.push(`reboot:${id}`) },
+        })])
+        const route = '/api/clouds/oci/services/containers/resources/ocid1.computecontainerinstance.oc1.iad.web'
+        const stopped = await app.request(`${route}/stop`, {method: 'POST'})
+        expect(stopped.status).toBe(200)
+        expect(await stopped.json()).toMatchObject({status: 'INACTIVE', service: 'containers'})
+        expect((await app.request(`${route}/start`, {method: 'POST'})).status).toBe(200)
+        expect((await app.request(`${route}/reboot`, {method: 'POST'})).status).toBe(200)
+        expect(called).toEqual(['stop:ocid1.computecontainerinstance.oc1.iad.web', 'start:ocid1.computecontainerinstance.oc1.iad.web', 'reboot:ocid1.computecontainerinstance.oc1.iad.web'])
+    })
+
+    test('a containers adapter without a power verb answers 501, and other services have no power route', async () => {
+        const app = appWithRoutes([mockAdapter('aws', {service: 'containers'}), mockAdapter('aws', {service: 'storage'})])
+        expect((await app.request('/api/clouds/aws/services/containers/resources/c1/start', {method: 'POST'})).status).toBe(501)
+        expect((await app.request('/api/clouds/aws/services/storage/resources/b1/start', {method: 'POST'})).status).toBe(404)
+    })
+
     test('a compute adapter without a power verb answers 501', async () => {
         const app = appWithRoutes([mockAdapter('gcp', {service: 'compute'})])
         const response = await app.request('/api/clouds/gcp/services/compute/resources/vm1/start', {method: 'POST'})

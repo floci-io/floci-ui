@@ -253,3 +253,72 @@ export function containersSchemaFor(cloud: CloudProvider): ServiceSchema | null 
     if (cloud === 'azure') return azureContainersSchema()
     return cloud === 'gcp' ? gcpContainersSchema() : null
 }
+
+/** The shapes Floci-OCI offers in every region. E5 is left out: only some regions list it, and the runtime refuses it elsewhere. */
+export const OCI_CONTAINER_INSTANCE_SHAPES = ['CI.Standard.E4.Flex', 'CI.Standard.A1.Flex'] as const
+
+const ociContainerInstanceColumns: TableColumnSchema[] = [
+    {name: 'name', label: 'Container instance'},
+    {name: 'status', label: 'State', format: 'badge'},
+    {name: 'instanceClass', label: 'Shape'},
+    {name: 'containerCount', label: 'Containers', path: 'metadata.containerCount'},
+    {name: 'availabilityDomain', label: 'Availability domain', path: 'metadata.availabilityDomain', emptyText: '-'},
+    {name: 'createdAt', label: 'Created', format: 'datetime'},
+]
+
+/**
+ * OCI Container Instances. The instance is the row; its containers are the
+ * child collections, and a container's log lines are the items under it.
+ */
+export function ociContainersSchema(): ServiceSchema {
+    return {
+        cloud: 'oci',
+        service: 'containers',
+        displayName: 'Container Instances',
+        resourceName: 'container instances',
+        fields: [
+            {name: 'name', label: 'Name', type: 'text', required: true, validation: {minLength: 1, maxLength: 255, message: 'Use 1 to 255 characters.'}},
+            {
+                name: 'image',
+                label: 'Container image',
+                type: 'text',
+                required: true,
+                span: true,
+                description: 'An image the runtime can pull, for example nginx:1.27 or one pushed to the local Container Registry.',
+            },
+            {name: 'subnetId', label: 'Subnet OCID', type: 'text', required: true, description: 'The subnet of the instance VNIC. Create one in Networking first.'},
+            {
+                name: 'shape',
+                label: 'Shape',
+                type: 'select',
+                required: true,
+                defaultValue: 'CI.Standard.E4.Flex',
+                options: OCI_CONTAINER_INSTANCE_SHAPES.map((value) => ({label: value, value})),
+            },
+            {name: 'ocpus', label: 'OCPUs', type: 'text', required: false, defaultValue: '1', description: 'Within the range of the shape.'},
+            {name: 'memoryInGBs', label: 'Memory (GB)', type: 'text', required: false, description: 'Leave empty to use the shape default.'},
+            {name: 'availabilityDomain', label: 'Availability domain', type: 'text', required: false, description: 'Leave empty to use the first availability domain the runtime returns.'},
+        ],
+        actions: ['list', 'create', 'delete', 'inspect'],
+        capabilities: {
+            resourceActions: [
+                {name: 'list', label: 'List container instances', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'create', label: 'Create container instance', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'inspect', label: 'Inspect container instance', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'delete', label: 'Delete container instance', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'start', label: 'Start', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'stop', label: 'Stop', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'reboot', label: 'Restart', enabled: true, status: 'available', runtimeRequired: true},
+            ],
+            // An instance holds containers, and a container holds its log lines, read only.
+            collectionActions: [
+                {name: 'list', label: 'List containers', enabled: true, status: 'available', runtimeRequired: true},
+            ],
+            itemActions: [
+                {name: 'list', label: 'Read container logs', enabled: true, status: 'available', runtimeRequired: true},
+            ],
+        },
+        filters: containerFilters,
+        columns: ociContainerInstanceColumns,
+    }
+}

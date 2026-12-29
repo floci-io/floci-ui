@@ -143,6 +143,9 @@ export interface FieldSchema {
 /** The power verbs a compute adapter may implement, reached through `/compute/resources/:id/<verb>`. */
 export const COMPUTE_POWER_ACTIONS = ['start', 'stop', 'reboot'] as const
 export type ComputePowerAction = (typeof COMPUTE_POWER_ACTIONS)[number]
+/** The services whose resources take the power verbs: compute instances and OCI container instances. */
+export const POWER_SERVICES = ['compute', 'containers'] as const
+export type PowerService = (typeof POWER_SERVICES)[number]
 
 /**
  * Verbs a service can advertise. `ActionSchema` drives which controls the
