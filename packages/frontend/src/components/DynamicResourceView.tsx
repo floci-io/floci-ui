@@ -69,6 +69,7 @@ const AzureKeyVaultPanel = lazyPanel(() => import("@/components/AzureKeyVaultPan
 const EventGridSubscriptionsPanel = lazyPanel(() => import("@/components/EventGridSubscriptionsPanel").then((m) => m.EventGridSubscriptionsPanel));
 const OciGovernancePanel = lazyPanel(() => import("@/components/OciGovernancePanel").then((m) => m.OciGovernancePanel));
 const OciParPanel = lazyPanel(() => import("@/components/OciParPanel").then((m) => m.OciParPanel));
+const OciRegistryImagesPanel = lazyPanel(() => import("@/components/OciRegistryImagesPanel").then((m) => m.OciRegistryImagesPanel));
 const GcpProjectPanel = lazyPanel(() => import("@/components/GcpProjectPanel").then((m) => m.GcpProjectPanel));
 const OciIdentityPanel = lazyPanel(() => import("@/components/OciIdentityPanel").then((m) => m.OciIdentityPanel));
 const OciKmsActionsPanel = lazyPanel(() => import("@/components/OciKmsActionsPanel").then((m) => m.OciKmsActionsPanel));
@@ -1199,6 +1200,18 @@ export function DynamicResourceView({
       )}
       {service === "storage" && cloud === "oci" && (
         <OciParPanel resource={selected} runtimeReachable={canUseRuntime} />
+      )}
+      {service === "registry" && cloud === "oci" && (
+        <OciRegistryImagesPanel
+          resource={activeSelected}
+          runtimeReachable={canUseRuntime}
+          onChanged={() => {
+            void qc.invalidateQueries({queryKey: cloudQueryKeys.explorer(cloud, service, accountId, region)});
+            if (activeSelected) {
+              void qc.invalidateQueries({queryKey: cloudQueryKeys.explorerResource(cloud, service, accountId, region, activeSelected.id)});
+            }
+          }}
+        />
       )}
       {service === "events" && cloud === "azure" && (
         <EventGridSubscriptionsPanel resource={activeSelected} runtimeReachable={canUseRuntime} />

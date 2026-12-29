@@ -1058,6 +1058,35 @@ export async function listCollectionItems(
   return res.data;
 }
 
+export async function deleteChildCollection(
+  cloud: CloudProvider,
+  service: CloudServiceType,
+  resourceId: string,
+  collectionId: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  await apiClient.call(
+    apiEndpointKeys.clouds.childCollections.delete,
+    requestOptions(cloud, service, { signal }),
+    { cloud, service, id: resourceId, cid: collectionId },
+  );
+}
+
+export async function deleteCollectionItem(
+  cloud: CloudProvider,
+  service: CloudServiceType,
+  resourceId: string,
+  collectionId: string,
+  itemId: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  await apiClient.call(
+    apiEndpointKeys.clouds.childCollections.items.delete,
+    requestOptions(cloud, service, { signal }),
+    { cloud, service, id: resourceId, cid: collectionId, itemId },
+  );
+}
+
 export async function listFlatItems(
   cloud: CloudProvider,
   service: CloudServiceType,
