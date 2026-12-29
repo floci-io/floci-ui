@@ -106,6 +106,7 @@ import {AwsSesAdapter} from './adapter-aws/AwsSesAdapter'
 import {AzureCommunicationEmailAdapter} from './adapter-azure/AzureCommunicationEmailAdapter'
 import {AwsAppConfigAdapter} from './adapter-aws/AwsAppConfigAdapter'
 import {AwsKinesisAdapter} from './adapter-aws/AwsKinesisAdapter'
+import {AwsFirehoseAdapter} from './adapter-aws/AwsFirehoseAdapter'
 import {AwsSageMakerAdapter} from './adapter-aws/AwsSageMakerAdapter'
 import {AwsEcsAdapter} from './adapter-aws/AwsEcsAdapter'
 import {AwsRegistryAdapter} from './adapter-aws/AwsRegistryAdapter'
@@ -167,6 +168,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new AwsSesAdapter(),
         new AwsAppConfigAdapter(clients.appConfig),
         new AwsKinesisAdapter(clients.kinesis),
+        new AwsFirehoseAdapter(clients.firehose),
         new AwsSageMakerAdapter(clients.sagemaker),
         new AwsEcsAdapter(clients.ecs),
         new AwsRegistryAdapter(clients.ecr),

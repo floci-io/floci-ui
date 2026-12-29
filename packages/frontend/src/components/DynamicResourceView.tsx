@@ -80,6 +80,7 @@ const OciKmsActionsPanel = lazyPanel(() => import("@/components/OciKmsActionsPan
 const SecretValuePanel = lazyPanel(() => import("@/components/SecretValuePanel").then((m) => m.SecretValuePanel));
 const SqsMessagingPanel = lazyPanel(() => import("@/components/SqsMessagingPanel").then((m) => m.SqsMessagingPanel));
 const StreamMessagesPanel = lazyPanel(() => import("@/components/StreamMessagesPanel").then((m) => m.StreamMessagesPanel));
+const FirehoseRecordsPanel = lazyPanel(() => import("@/components/FirehoseRecordsPanel").then((m) => m.FirehoseRecordsPanel));
 const LogsQueryPanel = lazyPanel(() => import("@/components/LogsQueryPanel").then((m) => m.LogsQueryPanel));
 const SageMakerDashboardPanel = lazyPanel(() => import("@/components/SageMakerDashboardPanel").then((m) => m.SageMakerDashboardPanel));
 
@@ -1415,6 +1416,13 @@ export function DynamicResourceView({
       )}
       {service === "streams" && cloud === "oci" && (
         <StreamMessagesPanel
+          cloud={cloud}
+          resource={activeSelected}
+          runtimeReachable={canUseRuntime}
+        />
+      )}
+      {service === "firehose" && cloud === "aws" && (
+        <FirehoseRecordsPanel
           cloud={cloud}
           resource={activeSelected}
           runtimeReachable={canUseRuntime}

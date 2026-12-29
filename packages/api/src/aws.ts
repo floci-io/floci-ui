@@ -34,6 +34,7 @@ import { AppConfigClient } from "@aws-sdk/client-appconfig";
 import { CognitoIdentityProviderClient } from "@aws-sdk/client-cognito-identity-provider";
 import { DSQLClient } from "@aws-sdk/client-dsql";
 import { KinesisClient } from "@aws-sdk/client-kinesis";
+import { FirehoseClient } from "@aws-sdk/client-firehose";
 import { SageMakerClient } from "@aws-sdk/client-sagemaker";
 import { ECSClient } from "@aws-sdk/client-ecs";
 import { ECRClient } from "@aws-sdk/client-ecr";
@@ -139,6 +140,7 @@ export type AwsClients = {
   appConfig: AppConfigClient;
   cognito: CognitoIdentityProviderClient;
   kinesis: KinesisClient;
+  firehose: FirehoseClient;
   sagemaker: SageMakerClient;
   ecs: ECSClient;
   ecr: ECRClient;
@@ -196,6 +198,7 @@ function buildClients(accountId: string, region: string): AwsClients {
     appConfig: new AppConfigClient(base),
     cognito: new CognitoIdentityProviderClient(base),
     kinesis: new KinesisClient(base),
+    firehose: new FirehoseClient(base),
     sagemaker: new SageMakerClient(base),
     ecs: new ECSClient(base),
     ecr: new ECRClient(base),
@@ -252,4 +255,5 @@ export const apiGatewayV2 = awsClients.apiGatewayV2;
 export const cloudformation = awsClients.cloudformation;
 export const cognito = awsClients.cognito;
 export const kinesis = awsClients.kinesis;
+export const firehose = awsClients.firehose;
 export const scheduler = awsClients.scheduler;

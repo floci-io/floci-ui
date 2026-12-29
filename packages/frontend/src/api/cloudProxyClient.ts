@@ -716,6 +716,8 @@ export interface PutStreamMessageEntry {
   partition?: string;
   offset?: number;
   timestamp?: string;
+  error?: string;
+  errorMessage?: string;
 }
 
 export interface PutStreamMessagesResult {

@@ -299,6 +299,14 @@ export const SERVICE_CATALOG = {
         group: 'Integration',
         order: 12,
     },
+    firehose: {
+        displayName: 'Data Firehose',
+        description: 'Deliver streaming records to S3 and other destinations.',
+        docsSlugByCloud: {aws: 'firehose'},
+        iconKey: 'streams',
+        group: 'Integration',
+        order: 13,
+    },
     events: {
         displayName: 'Events',
         displayNameByCloud: {aws: 'EventBridge', azure: 'Event Grid', gcp: 'Eventarc'},
