@@ -25,7 +25,8 @@ export function OciContainerLogsPanel({resource, runtimeReachable}: OciContainer
 function LogsPanel({instance, runtimeReachable}: {instance: CloudResource; runtimeReachable: boolean}) {
     const [picked, setPicked] = useState<string | null>(null)
     const containers = useQuery({
-        queryKey: ['oci-container-instance-containers', instance.id],
+        // The state is part of the key so the picker reads the containers again when a power action changes it.
+        queryKey: ['oci-container-instance-containers', instance.id, instance.status],
         queryFn: ({signal}) => listChildCollections('oci', 'containers', instance.id, undefined, signal),
         enabled: runtimeReachable,
     })

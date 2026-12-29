@@ -254,7 +254,8 @@ export function containersSchemaFor(cloud: CloudProvider): ServiceSchema | null 
     return cloud === 'gcp' ? gcpContainersSchema() : null
 }
 
-export const OCI_CONTAINER_INSTANCE_SHAPES = ['CI.Standard.E4.Flex', 'CI.Standard.E5.Flex', 'CI.Standard.A1.Flex'] as const
+/** The shapes Floci-OCI offers in every region. E5 is left out: only some regions list it, and the runtime refuses it elsewhere. */
+export const OCI_CONTAINER_INSTANCE_SHAPES = ['CI.Standard.E4.Flex', 'CI.Standard.A1.Flex'] as const
 
 const ociContainerInstanceColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Container instance'},
@@ -292,7 +293,6 @@ export function ociContainersSchema(): ServiceSchema {
                 type: 'select',
                 required: true,
                 defaultValue: 'CI.Standard.E4.Flex',
-                description: 'The runtime offers the shapes of its region; CI.Standard.E5.Flex is listed only in some.',
                 options: OCI_CONTAINER_INSTANCE_SHAPES.map((value) => ({label: value, value})),
             },
             {name: 'ocpus', label: 'OCPUs', type: 'text', required: false, defaultValue: '1', description: 'Within the range of the shape.'},

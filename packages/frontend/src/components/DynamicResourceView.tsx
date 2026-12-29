@@ -68,6 +68,8 @@ const PaymentCryptographyPanel = lazyPanel(() => import("@/components/PaymentCry
 const AzureKeyVaultPanel = lazyPanel(() => import("@/components/AzureKeyVaultPanel").then((m) => m.AzureKeyVaultPanel));
 const EventGridSubscriptionsPanel = lazyPanel(() => import("@/components/EventGridSubscriptionsPanel").then((m) => m.EventGridSubscriptionsPanel));
 const OciGovernancePanel = lazyPanel(() => import("@/components/OciGovernancePanel").then((m) => m.OciGovernancePanel));
+/** When a container instance is read again after a power action, in milliseconds. */
+const POWER_SETTLE_REFRESH_MS = [3000, 8000];
 const OciContainerLogsPanel = lazyPanel(() => import("@/components/OciContainerLogsPanel").then((m) => m.OciContainerLogsPanel));
 const OciParPanel = lazyPanel(() => import("@/components/OciParPanel").then((m) => m.OciParPanel));
 const GcpProjectPanel = lazyPanel(() => import("@/components/GcpProjectPanel").then((m) => m.GcpProjectPanel));
@@ -1234,10 +1236,16 @@ export function DynamicResourceView({
           resource={inspectedResource}
           capabilities={resourceCapabilities}
           onChanged={() => {
-            void qc.invalidateQueries({queryKey: cloudQueryKeys.explorer(cloud, service, accountId, region)});
-            if (activeSelected) {
-              void qc.invalidateQueries({queryKey: cloudQueryKeys.explorerResource(cloud, service, accountId, region, activeSelected.id)});
-            }
+            const refresh = () => {
+              void qc.invalidateQueries({queryKey: cloudQueryKeys.explorer(cloud, service, accountId, region)});
+              if (activeSelected) {
+                void qc.invalidateQueries({queryKey: cloudQueryKeys.explorerResource(cloud, service, accountId, region, activeSelected.id)});
+              }
+            };
+            refresh();
+            // Container instances answer a power action before Docker has finished, so the first read
+            // still says UPDATING; read again shortly after so the state and the buttons settle.
+            if (service === "containers") POWER_SETTLE_REFRESH_MS.forEach((delay) => window.setTimeout(refresh, delay));
           }}
         />
       )}

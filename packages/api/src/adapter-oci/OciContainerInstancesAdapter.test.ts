@@ -195,6 +195,7 @@ describe('OCI Container Instances create, delete and power', () => {
             {...values, image: 'nginx latest'},
             {...values, subnetId: 'subnet'},
             {...values, shape: 'VM.Standard.E4.Flex'},
+            {...values, shape: 'CI.Standard.E5.Flex'},
             {...values, ocpus: '0'},
             {...values, memoryInGBs: 'lots'},
         ]

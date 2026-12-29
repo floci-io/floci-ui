@@ -86,6 +86,21 @@ describe("OciContainerLogsPanel", () => {
     await waitFor(() => expect(vi.mocked(listCollectionItems)).toHaveBeenCalledTimes(1));
   });
 
+  test("reads the containers again when the instance state changes", async () => {
+    vi.mocked(listChildCollections).mockResolvedValue({items: [container("c1", "nginx")], nextCursor: null});
+    vi.mocked(listCollectionItems).mockResolvedValue({items: [], nextCursor: null});
+    const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
+    const view = (resource: CloudResource) => (
+      <QueryClientProvider client={client}><OciContainerLogsPanel resource={resource} runtimeReachable={true}/></QueryClientProvider>
+    );
+    const {rerender} = render(view({...instance, status: "UPDATING"}));
+    await screen.findByLabelText("Container");
+    expect(vi.mocked(listChildCollections)).toHaveBeenCalledTimes(1);
+
+    rerender(view({...instance, status: "INACTIVE"}));
+    await waitFor(() => expect(vi.mocked(listChildCollections)).toHaveBeenCalledTimes(2));
+  });
+
   test("shows the runtime error when the log cannot be read", async () => {
     vi.mocked(listChildCollections).mockResolvedValue({items: [container("c1", "nginx")], nextCursor: null});
     vi.mocked(listCollectionItems).mockRejectedValue(new Error("Container not found"));
