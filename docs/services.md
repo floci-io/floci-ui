@@ -11,7 +11,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Compute | k8s Engine (AWS: EKS, Azure: AKS, GCP: GKE, OCI: OKE) | ✅ | ✅ | ✅ | ✅ |
 | Compute | Serverless (OCI: Functions) | ✅ | ✅ | ✅ | ✅ |
 | Compute | Containers (AWS: ECS, Azure: Container Apps, GCP: Cloud Run, OCI: Container Instances) | ✅ | ✅ | ✅ | ✅ |
-| Compute | Container Registry (AWS: ECR) | ✅ | ✅ | – | – |
+| Compute | Container Registry (AWS: ECR) | ✅ | ✅ | – | ✅ |
 | Compute | Machine Learning (AWS: SageMaker AI) | ✅ | – | – | – |
 | Storage | Storage | ✅ | ✅ | ✅ | ✅ |
 | Storage | Storage Tables (Azure: Table Storage) | – | ✅ | – | – |
@@ -54,7 +54,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Security | Payment Cryptography | ✅ | – | – | – |
 | Security | Parameters (AWS: Parameter Store) | ✅ | – | – | – |
 | Observability | Logs (AWS: CloudWatch Logs, GCP: Cloud Logging) | ✅ | – | ✅ | – |
-| Observability | Monitoring (AWS: CloudWatch, Azure: Azure Monitor, GCP: Cloud Monitoring) | ✅ | ✅ | ✅ | – |
+| Observability | Monitoring (AWS: CloudWatch, Azure: Azure Monitor, GCP: Cloud Monitoring) | ✅ | ✅ | ✅ ✅ |
 | Observability | Tracing (AWS: X-Ray) | 👁 | – | – | – |
 | Observability | Operations (OCI: Work Requests) | – | – | – | 👁 |
 
@@ -92,6 +92,8 @@ GCP IAM service accounts can be disabled and enabled from their inspector. The g
 
 GCP Cloud Monitoring lists metric descriptors beside alert policies, notification channels and uptime checks, and retains time-series inspection. The configuration kinds support create, inspect and delete on Floci-GCP 0.14.0 or newer. Older runtimes list metric descriptors only and keep metric operations; selecting an unsupported kind explains the upgrade requirement. Notification channel credentials, including PagerDuty service keys, and uptime authentication credentials are omitted from resource metadata; non-secret channel labels remain visible.
 
+OCI Monitoring via Floci-OCI 0.9.1 on 2026-12-29: alarms and custom metrics list as rows of one view, filtered by type. An alarm lists with its state (`OK`, `FIRING` or `SUSPENDED`) and severity, is created from a name, a metric namespace, an MQL query with a condition and a Notifications topic OCID, and is deleted; inspecting one shows the query, destinations, history and suppressions. A metric is read only: inspecting it returns the recent points of each of its streams, and it cannot be deleted because the runtime expires posted data points after 14 days. Metric ids are `namespace/name`, with a resource group appended when the metric has one. Verified with adapter tests, live against the runtime with an alarm that fired and cleared, and in the browser.
+
 Azure Service Bus: ARM namespaces, queues, topics and subscriptions support create, list, inspect and delete. Namespace and topic inspection lists their children, with lock duration, delivery count and TTL on entity inspection. Legacy namespaces stay visible and keep their original API for inspect and delete; they are not ARM resources and cannot manage children through ARM. AMQP messaging is not offered.
 
 GCP Cloud Logging lists project sinks beside logs, with their destination, filter and writer identity. Sinks support create, inspect, enable, disable and delete on Floci-GCP 0.12.0 or newer. Older runtimes retain log listing and entries; unsupported sink listing and creation explain the upgrade requirement. State changes preserve the destination, filter and writer identity. Log rows remain read-only. Log-based metrics are not offered.
@@ -118,6 +120,8 @@ OCI Load Balancer via Floci-OCI latest on 2026-12-16: load balancers list with t
 OCI Container Instances via Floci-OCI 0.9.1 on 2026-12-29, with real Docker containers: instances list with their state, shape and container count, are created in a subnet from an image, shape, OCPUs and memory, and are deleted. Create, start, stop, restart and delete return before Docker has finished, so a row can read `CREATING` or `UPDATING` until it is refreshed, and the power buttons stay disabled until the state settles. Inspecting an instance lists its containers with their image and state, and its private IP, which matched the Docker pod. A container's log (its last 1000 lines) is read on demand from the inspector. The VNIC is read, not edited, and volumes, health checks and the other container settings are not offered. Verified with adapter tests, live against the runtime, and in the browser with empty and populated views.
 
 OCI DNS via Floci-OCI latest on 2026-12-16: global and private zones list with their scope and serial, global primary zones are created (a trailing dot is dropped, as the runtime does) and any zone is deleted, and inspecting a zone lists its records with domain, type, TTL and RDATA, including the protected apex SOA and NS. A private zone needs a view, so it is created elsewhere and only listed here. Verified with adapter tests, live against the runtime, and in the browser.
+
+OCI Container Registry via Floci-OCI 0.9.1 on 2026-12-29: repositories list with their image count, layer count and size, are created (private or public, mutable or immutable) and deleted, and inspecting one lists its images with their versions, layers and size. Each image can be deleted, which the runtime treats as a soft delete, and a single version can be removed, which untags it. Images pushed with `docker push` to the local registry host appear at once. A repository whose images cannot be read stays listed, and the runtime error is shown when its images cannot be deleted. Verified with adapter tests, live against the runtime with a real push, and in the browser with empty and populated views.
 
 Azure Communication Email via Floci-AZ latest on 2026-12-22: captured messages list newest first and open in the email inspector with recipients and text and HTML bodies, a test message is sent through the ACS data plane (`POST /emails:send`), and the mailbox is cleared. The list carries only the recipient count, so search matches subject and sender, not addresses. Deleting a single message is not offered, because the runtime clears the whole mailbox only. Nothing is delivered. Verified with adapter tests, live against the runtime, and in the browser with empty and populated views.
 
