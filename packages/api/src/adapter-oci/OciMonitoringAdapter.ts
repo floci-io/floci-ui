@@ -39,8 +39,9 @@ const LATEST_POINTS = 20
 const MAX_STREAMS = 20
 const ALARM_NAME_MAX_LENGTH = 255
 const PENDING_DURATION_PATTERN = /^PT([1-9]|[1-5][0-9])M$|^PT1H$/
-const METRIC_NAME_PATTERN = /^[A-Za-z0-9_.\-]+$/
-const METRIC_GROUP_PATTERN = /^[A-Za-z0-9_.\-]+$/
+/** Letters, digits and `_ . - $`: what the runtime accepts when a metric is posted. */
+const METRIC_NAME_PATTERN = /^[A-Za-z0-9_.\-$]+$/
+const METRIC_GROUP_PATTERN = /^[A-Za-z0-9_.\-$]+$/
 const KINDS = ['alarm', 'metric'] as const
 
 interface OciAlarm {
@@ -120,12 +121,12 @@ export class OciMonitoringAdapter implements CloudServiceAdapter {
         const compartment = encodeURIComponent(alarm.compartmentId ?? this.client.tenancyId)
         const [statuses, history, suppressions] = await Promise.all([
             this.statuses(),
-            this.client.json<{entries?: unknown[]}>(`${this.alarmPath(id)}/history`, {}, {emptyOnNotFound: true}),
-            this.client.json<{items?: unknown[]}>(`${API}/alarmSuppressions?compartmentId=${compartment}&alarmId=${encodeURIComponent(id)}`, {}, {emptyOnNotFound: true}),
+            this.listObjectPages(`${this.alarmPath(id)}/history`, 'entries'),
+            this.listObjectPages(`${API}/alarmSuppressions?compartmentId=${compartment}&alarmId=${encodeURIComponent(id)}`, 'items'),
         ])
         const resource = this.alarmResource(alarm, statuses.get(id))
-        resource.metadata.history = history?.entries ?? []
-        resource.metadata.suppressions = suppressions?.items ?? []
+        resource.metadata.history = history
+        resource.metadata.suppressions = suppressions
         return resource
     }
 
@@ -247,6 +248,23 @@ export class OciMonitoringAdapter implements CloudServiceAdapter {
             const res = await this.client.fetch(withPage(path, page), init)
             if (!res) break
             items.push(...((await res.json()) as T[]))
+            if (page) seen.add(page)
+            page = res.headers.get('opc-next-page')
+            if (!page || seen.has(page)) break
+        }
+        return items
+    }
+
+    /** History and suppressions answer `{entries}` or `{items}` and page with `opc-next-page`; a missing alarm reads as empty. */
+    private async listObjectPages(path: string, key: 'entries' | 'items'): Promise<unknown[]> {
+        const items: unknown[] = []
+        const seen = new Set<string>()
+        let page: string | null = null
+        for (let hop = 0; ; hop += 1) {
+            if (hop === MAX_PAGES) throw new RuntimeError(`OCI Monitoring kept returning pages after ${MAX_PAGES}; refusing a partial read`)
+            const res = await this.client.fetch(withPage(path, page), {}, {emptyOnNotFound: true})
+            if (!res) break
+            items.push(...(((await res.json()) as Record<string, unknown[] | undefined>)[key] ?? []))
             if (page) seen.add(page)
             page = res.headers.get('opc-next-page')
             if (!page || seen.has(page)) break

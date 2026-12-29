@@ -134,6 +134,30 @@ describe('OCI Monitoring inspect', () => {
         expect(calls.some((call) => call.path.includes(`alarmId=${alarmId}`))).toBe(true)
     })
 
+    test('reads every page of an alarm history and its suppressions', async () => {
+        const entry = (n: number) => ({summary: `change ${n}`, timestamp: `2026-12-29T14:2${n}:00Z`})
+        const sup = (n: number) => ({id: `ocid1.alarmsuppression.oc1.iad.s${n}`})
+        const {adapter, calls} = setup((path) => {
+            if (path.startsWith(`/20180401/alarms/${alarmId}/history`)) {
+                return path.includes('page=h2')
+                    ? Response.json({entries: [entry(2)]})
+                    : Response.json({entries: [entry(1)]}, {headers: {'opc-next-page': 'h2'}})
+            }
+            if (path.startsWith('/20180401/alarmSuppressions')) {
+                return path.includes('page=s2')
+                    ? Response.json({items: [sup(2)]})
+                    : Response.json({items: [sup(1)]}, {headers: {'opc-next-page': 's2'}})
+            }
+            if (path === `/20180401/alarms/${alarmId}`) return Response.json(alarm)
+            return runtime()(path)
+        })
+        const resource = await adapter.get(alarmId)
+
+        expect(resource?.metadata.history).toEqual([entry(1), entry(2)])
+        expect(resource?.metadata.suppressions).toEqual([sup(1), sup(2)])
+        expect(calls.filter((call) => call.path.includes('/history'))).toHaveLength(2)
+    })
+
     test('an alarm with no status yet reads as its lifecycle state', async () => {
         const {adapter} = setup((path) => path === `/20180401/alarms/${alarmId}` ? Response.json(alarm) : runtime({statuses: []})(path))
         expect((await adapter.get(alarmId))?.status).toBe('ACTIVE')
@@ -161,6 +185,15 @@ describe('OCI Monitoring inspect', () => {
         expect(series[0].datapoints).toHaveLength(20)
         expect(series[0].datapoints[0].value).toBe(24)
         expect(resource?.unavailableActions?.delete).toBeDefined()
+    })
+
+    test('a metric whose name or resource group holds a dollar sign is inspectable', async () => {
+        const {adapter, calls} = setup(runtime({metrics: [{name: 'cost$total', namespace: 'my_app', resourceGroup: 'rg$1'}]}))
+        const resource = await adapter.get('my_app/cost$total/rg$1')
+
+        expect(resource?.id).toBe('my_app/cost$total/rg$1')
+        const summarize = calls.find((call) => call.path.includes('summarizeMetricsData'))!
+        expect(JSON.parse(String(summarize.init.body))).toMatchObject({query: 'cost$total[1m].mean()', resourceGroup: 'rg$1'})
     })
 
     test('a metric the runtime does not know is null, and a bad id never reaches it', async () => {
