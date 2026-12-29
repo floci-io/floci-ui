@@ -1209,7 +1209,11 @@ export function DynamicResourceView({
         <OciContainerLogsPanel resource={activeSelected} runtimeReachable={canUseRuntime} />
       )}
       {service === "webapps" && cloud === "azure" && (
-        <AzureWebAppPanel resource={inspectedDetail} />
+        <AzureWebAppPanel
+          resource={inspectedDetail}
+          selected={activeSelected}
+          detailError={resourceDetailQuery.error as Error | null}
+        />
       )}
       {service === "registry" && cloud === "oci" && (
         <OciRegistryImagesPanel

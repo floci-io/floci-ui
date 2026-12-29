@@ -47,4 +47,15 @@ describe("AzureWebAppPanel", () => {
     render(<AzureWebAppPanel resource={app({})}/>);
     expect(screen.queryByText(/^Host:/)).toBeNull();
   });
+
+  test("says so when the detail could not be read, instead of vanishing", () => {
+    render(<AzureWebAppPanel selected={app({})} detailError={new Error("runtime down")}/>);
+    expect(screen.getByRole("alert")).toHaveTextContent("runtime down");
+    expect(screen.getByText("shop")).toBeInTheDocument();
+  });
+
+  test("shows nothing while the detail is still being read", () => {
+    const {container} = render(<AzureWebAppPanel selected={app({})} detailError={null}/>);
+    expect(container).toBeEmptyDOMElement();
+  });
 });

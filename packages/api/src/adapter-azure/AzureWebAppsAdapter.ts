@@ -1,5 +1,5 @@
 import {azure, azureLocationIn, type AzureRuntimeClient} from '../azure'
-import {ConflictError, RuntimeError, ValidationError} from '../cloud-spi/errors'
+import {ConflictError, NotFoundError, RuntimeError, ValidationError} from '../cloud-spi/errors'
 import type {
     CloudResource,
     CloudServiceAdapter,
@@ -52,6 +52,15 @@ interface ArmSite {
         siteConfig?: {linuxFxVersion?: string; appCommandLine?: string}
     }
 }
+
+/**
+ * The runtime answers 200 and replaces a site that already exists, so the
+ * existence check before the PUT is the only conflict signal and two creates of
+ * one name racing past it would overwrite each other. Creates for the same
+ * site are chained instead. Module-level because `cloudProxy.ts` builds one
+ * adapter per account over one shared runtime.
+ */
+const createLocks = new Map<string, Promise<unknown>>()
 
 type HostStatus = 'serving' | 'mocked' | 'starting' | 'unavailable' | 'not-probed'
 
@@ -114,35 +123,42 @@ export class AzureWebAppsAdapter implements CloudServiceAdapter {
         const plan = optionalString(input.values.plan)
 
         const path = await this.sitePath(resourceGroup, name)
-        // The runtime answers 200 and replaces a site that already exists, so the check lives here.
-        const existing = await this.json<ArmSite>(`${path}?api-version=${API_VERSION}`, {}, {emptyOnNotFound: true})
-        if (existing) throw new ConflictError(`web app ${name} already exists in resource group ${resourceGroup}`)
+        return await withCreateLock(path.toLowerCase(), async () => {
+            // The runtime answers 200 and replaces a site that already exists, so the check lives here.
+            const existing = await this.json<ArmSite>(`${path}?api-version=${API_VERSION}`, {}, {emptyOnNotFound: true})
+            if (existing) throw new ConflictError(`web app ${name} already exists in resource group ${resourceGroup}`)
 
-        const serverFarmId = plan ? await this.planId(resourceGroup, plan) : undefined
+            const serverFarmId = plan ? await this.planId(resourceGroup, plan) : undefined
 
-        await this.json(
-            `${path}?api-version=${API_VERSION}`,
-            putJson({
-                location,
-                kind: 'app,linux,container',
-                properties: {
-                    ...(serverFarmId ? {serverFarmId} : {}),
-                    siteConfig: {
-                        linuxFxVersion: `DOCKER|${image}`,
-                        ...(port ? {appSettings: [{name: WEBSITES_PORT, value: String(port)}]} : {}),
+            await this.json(
+                `${path}?api-version=${API_VERSION}`,
+                putJson({
+                    location,
+                    kind: 'app,linux,container',
+                    properties: {
+                        ...(serverFarmId ? {serverFarmId} : {}),
+                        siteConfig: {
+                            linuxFxVersion: `DOCKER|${image}`,
+                            ...(port ? {appSettings: [{name: WEBSITES_PORT, value: String(port)}]} : {}),
+                        },
                     },
-                },
-            }),
-        )
+                }),
+            )
 
-        const created = await this.get(`${resourceGroup}/${name}`)
-        if (!created) throw new RuntimeError(`${name} was created but could not be read back`)
-        return created
+            const created = await this.get(`${resourceGroup}/${name}`)
+            if (!created) throw new RuntimeError(`${name} was created but could not be read back`)
+            return created
+        })
     }
 
     async delete(id: string): Promise<void> {
         const {resourceGroup, name} = parseId(id)
         const path = await this.sitePath(resourceGroup, name)
+        // The sites path is shared with Function Apps, which this row never lists, so one must not be deleted through it.
+        const site = await this.json<ArmSite>(`${path}?api-version=${API_VERSION}`, {}, {emptyOnNotFound: true})
+        if (site && !isWebApp(site)) throw new NotFoundError(`${name} is a Function App, not a web app`)
+        // A site that is already gone is left alone: the runtime answers 200 for it.
+        if (!site) return
         await this.client.fetch(`${path}?api-version=${API_VERSION}`, {method: 'DELETE'}, {emptyOnNotFound: true})
     }
 
@@ -233,6 +249,20 @@ export class AzureWebAppsAdapter implements CloudServiceAdapter {
         if (!text) return null
         return JSON.parse(text) as T
     }
+}
+
+/**
+ * Runs each caller of the same key after the previous one settles, and drops
+ * the entry once nothing is queued behind it so the map does not grow.
+ */
+function withCreateLock<T>(key: string, action: () => Promise<T>): Promise<T> {
+    const run = (createLocks.get(key) ?? Promise.resolve()).catch(() => undefined).then(action)
+    const tracked = run.catch(() => undefined)
+    createLocks.set(key, tracked)
+    void tracked.then(() => {
+        if (createLocks.get(key) === tracked) createLocks.delete(key)
+    })
+    return run
 }
 
 function putJson(body: unknown): RequestInit {

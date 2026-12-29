@@ -5,6 +5,10 @@ import type {CloudResource} from '@/types/resource'
 interface AzureWebAppPanelProps {
     /** The detail the console read for the web app: the list row carries neither slots nor settings. */
     resource?: CloudResource
+    /** The detail read of the selected web app failed, so the panel has nothing to show but that. */
+    detailError?: Error | null
+    /** The selected web app, for naming it when its detail could not be read. */
+    selected?: CloudResource
 }
 
 interface Slot {
@@ -25,7 +29,22 @@ const HOST_STATUS_LABEL: Record<string, string> = {
  * its host answers (mocked mode is stated as what it is, not as a failure), the
  * names of its app settings (never the values) and its deployment slots.
  */
-export function AzureWebAppPanel({resource}: AzureWebAppPanelProps) {
+export function AzureWebAppPanel({resource, detailError, selected}: AzureWebAppPanelProps) {
+    if (!resource && detailError && selected?.cloud === 'azure' && selected.service === 'webapps') {
+        return (
+            <section className="table-panel">
+                <div className="dynamic-stage-header">
+                    <div>
+                        <p className="eyebrow">Web app</p>
+                        <h2>{selected.name}</h2>
+                    </div>
+                </div>
+                <p className="error-text compact-text" role="alert">
+                    Could not read the settings, slots and host status of this web app: {detailError.message}
+                </p>
+            </section>
+        )
+    }
     if (!resource || resource.cloud !== 'azure' || resource.service !== 'webapps') return null
 
     const metadata = resource.metadata

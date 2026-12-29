@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, test} from 'bun:test'
 import {AzureWebAppsAdapter} from './AzureWebAppsAdapter'
 import {AzureRestRuntimeClient} from '../azure'
-import {ConflictError, ValidationError} from '../cloud-spi/errors'
+import {ConflictError, NotFoundError, ValidationError} from '../cloud-spi/errors'
 
 const originalFetch = globalThis.fetch
 const ENDPOINT = 'http://localhost:4577'
@@ -318,5 +318,54 @@ describe('AzureWebAppsAdapter delete', () => {
 
         const call = calls.find((c) => c.method === 'DELETE')
         expect(call?.url).toContain('/resourceGroups/rg-web/providers/Microsoft.Web/sites/shop?')
+    })
+
+    test('refuses to delete a Function App through the web apps row', async () => {
+        const calls = mockRuntime({site: site('fn', {kind: 'functionapp,linux'})})
+
+        await expect(adapter().delete('rg-web/fn')).rejects.toBeInstanceOf(NotFoundError)
+        expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
+    })
+
+    test('leaves a site that is already gone alone', async () => {
+        const calls = mockRuntime({site: null})
+
+        await adapter().delete('rg-web/gone')
+
+        expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
+    })
+})
+
+describe('AzureWebAppsAdapter concurrent creates', () => {
+    test('two creates of one name cannot both pass the existence check', async () => {
+        const store = new Set<string>()
+        let puts = 0
+        globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+            const path = String(input).replace(ENDPOINT, '')
+            const method = init?.method ?? 'GET'
+            if (path === '/subscriptions') return json({value: [{subscriptionId: SUB}]})
+            if (path.includes('/resourceGroups?')) return json({value: [{name: 'rg-web'}]})
+            if (path.includes('/config/appsettings/list')) return json({properties: {}})
+            if (path.includes('/slots?')) return json({value: []})
+            if (path === '/') return new Response('ok')
+            if (path.includes('/Microsoft.Web/sites/shop')) {
+                await new Promise((resolve) => setTimeout(resolve, 5))
+                if (method === 'PUT') {
+                    puts += 1
+                    store.add('shop')
+                    return json(site())
+                }
+                return store.has('shop') ? json(site()) : new Response('', {status: 404})
+            }
+            throw new Error(`unexpected request ${method} ${path}`)
+        }) as typeof fetch
+
+        const values = {name: 'shop', resourceGroup: 'rg-web', image: 'nginx'}
+        const results = await Promise.allSettled([adapter().create({values}), adapter().create({values})])
+
+        expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+        expect(results.filter((r) => r.status === 'rejected')).toHaveLength(1)
+        expect((results.find((r) => r.status === 'rejected') as PromiseRejectedResult).reason).toBeInstanceOf(ConflictError)
+        expect(puts).toBe(1)
     })
 })
