@@ -26,6 +26,7 @@ import {AzureCacheAdapter} from './adapter-azure/AzureCacheAdapter'
 import {AzureApiManagementAdapter} from './adapter-azure/AzureApiManagementAdapter'
 import {AzureEventGridAdapter} from './adapter-azure/AzureEventGridAdapter'
 import {AzureContainerAppsAdapter} from './adapter-azure/AzureContainerAppsAdapter'
+import {AzureWebAppsAdapter} from './adapter-azure/AzureWebAppsAdapter'
 import {AzureComputeAdapter} from './adapter-azure/AzureComputeAdapter'
 import {AzureNetworkingAdapter} from './adapter-azure/AzureNetworkingAdapter'
 import {GcpStorageAdapter} from './adapter-gcp/GcpStorageAdapter'
@@ -186,6 +187,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new AzureDatabaseAdapter(),
         new AzureAksAdapter(),
         new AzureContainerAppsAdapter(),
+        new AzureWebAppsAdapter(),
         new AzureRegistryAdapter(),
         new AzureCacheAdapter(),
         new AzureMonitorAdapter(),

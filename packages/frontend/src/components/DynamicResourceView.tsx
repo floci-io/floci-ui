@@ -71,6 +71,7 @@ const OciGovernancePanel = lazyPanel(() => import("@/components/OciGovernancePan
 /** When a container instance is read again after a power action, in milliseconds. */
 const POWER_SETTLE_REFRESH_MS = [3000, 8000];
 const OciContainerLogsPanel = lazyPanel(() => import("@/components/OciContainerLogsPanel").then((m) => m.OciContainerLogsPanel));
+const AzureWebAppPanel = lazyPanel(() => import("@/components/AzureWebAppPanel").then((m) => m.AzureWebAppPanel));
 const OciParPanel = lazyPanel(() => import("@/components/OciParPanel").then((m) => m.OciParPanel));
 const OciRegistryImagesPanel = lazyPanel(() => import("@/components/OciRegistryImagesPanel").then((m) => m.OciRegistryImagesPanel));
 const GcpProjectPanel = lazyPanel(() => import("@/components/GcpProjectPanel").then((m) => m.GcpProjectPanel));
@@ -1206,6 +1207,9 @@ export function DynamicResourceView({
       )}
       {service === "containers" && cloud === "oci" && (
         <OciContainerLogsPanel resource={activeSelected} runtimeReachable={canUseRuntime} />
+      )}
+      {service === "webapps" && cloud === "azure" && (
+        <AzureWebAppPanel resource={inspectedDetail} />
       )}
       {service === "registry" && cloud === "oci" && (
         <OciRegistryImagesPanel
