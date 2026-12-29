@@ -39,6 +39,15 @@ describe('AzureStorageAdapter', () => {
         expect(download.contentLength).toBe(5)
     })
 
+    test('leaves out the length of an encoded object, which fetch decodes', async () => {
+        globalThis.fetch = (async () => new Response('hello', {
+            status: 200,
+            headers: {'content-encoding': 'gzip', 'content-length': '25'},
+        })) as unknown as typeof fetch
+        const download = await new AzureStorageAdapter(testClient()).getObject('container', 'a.txt')
+        expect(download.contentLength).toBeNull()
+    })
+
     test('creates folder placeholders with an internal marker blob', async () => {
         const paths: string[] = []
         globalThis.fetch = (async (path: RequestInfo | URL) => {
