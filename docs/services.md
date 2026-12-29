@@ -32,6 +32,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Integration | Notifications (AWS: SNS) | ✅ | – | – | ✅ |
 | Integration | Storage Queues (Azure: Queue Storage) | – | ✅ | – | – |
 | Integration | Streams (AWS: Kinesis, Azure: Event Hubs, GCP: Managed Kafka, OCI: Streaming) | ✅ | ✅ | ✅ | ✅ |
+| Integration | Managed Kafka (AWS: MSK) | ✅ | – | – | – |
 | Integration | Events (AWS: EventBridge, Azure: Event Grid, GCP: Eventarc) | ✅ | ✅ | ✅ | – |
 | Integration | Event Buses (AWS: EventBridge V2) | ✅ | – | – | – |
 | Integration | Email (AWS: SES Mailbox, Azure: Communication Email) | 👁 | 👁 | – | – |
@@ -65,6 +66,8 @@ AWS X-Ray lists the traces of the last hour, filtered by a search box, and inspe
 AWS EventBridge Scheduler list, inspect, create, and delete are verified with SDK-mocked adapter tests. Live Floci runtime integration has not been exercised.
 
 AWS EventBridge V2 event buses and SQS subscribers: list, inspect, create, and delete are verified with SDK-mocked adapter tests. Live Floci runtime integration has not been exercised.
+
+AWS MSK (Managed Kafka) lists clusters and broker configurations in one table, creates and deletes a provisioned cluster and a configuration, and inspects a cluster's state, bootstrap brokers, broker nodes and associated SCRAM secrets, and a configuration's revisions. It wires `CreateClusterV2`, `ListClustersV2`, `DescribeClusterV2`, `DeleteCluster`, `GetBootstrapBrokers`, `ListNodes`, `ListScramSecrets`, `CreateConfiguration`, `ListConfigurations`, `DescribeConfiguration`, `DeleteConfiguration` and `ListConfigurationRevisions`. GetBootstrapBrokers fails (500) while Floci has no bootstrap string, which happens before a cluster is ACTIVE, so the three inspect reads are tolerated as absent when they fail on a non-ACTIVE cluster and surfaced off an ACTIVE one. ListNodes and ListScramSecrets are skipped for a serverless cluster, which Floci does not serve them for. Serverless clusters are listed but not created, and topics, records, SCRAM mutation and cluster policies are not offered. GCP's Managed Kafka is served separately under the Streams row, because the `streams` service for AWS is Kinesis. Verified with SDK-mocked adapter tests covering list, inspect (including a still-creating and a serverless cluster, and a missing configuration), create, delete, pagination and validation. The live AWS CLI check against a local Floci was not run here, because Docker is not available in this environment.
 
 Azure Resource Groups list, inspect, create, and delete are verified with adapter tests and against Floci-AZ `latest` and `nightly`. Create refuses a name that is taken, in any case, instead of updating that group. Deleting a group removes the resources inside it only when the runtime is configured to cascade, as Azure does.
 

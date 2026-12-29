@@ -290,6 +290,15 @@ export const SERVICE_CATALOG = {
         group: 'Integration',
         order: 12,
     },
+    managedkafka: {
+        displayName: 'Managed Kafka',
+        displayNameByCloud: {aws: 'MSK'},
+        description: 'Run managed Apache Kafka clusters and their broker configurations.',
+        docsSlugByCloud: {aws: 'msk'},
+        iconKey: 'streams',
+        group: 'Integration',
+        order: 13,
+    },
     events: {
         displayName: 'Events',
         displayNameByCloud: {aws: 'EventBridge', azure: 'Event Grid', gcp: 'Eventarc'},

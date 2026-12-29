@@ -35,6 +35,7 @@
     "@aws-sdk/client-eventbridgev2": "^3.1177.0",
     "@aws-sdk/client-glue": "^3.1177.0",
     "@aws-sdk/client-iam": "^3.1177.0",
+    "@aws-sdk/client-kafka": "^3.1177.0",
     "@aws-sdk/client-kinesis": "^3.1177.0",
     "@aws-sdk/client-kms": "^3.1177.0",
     "@aws-sdk/client-lambda": "^3.1177.0",
