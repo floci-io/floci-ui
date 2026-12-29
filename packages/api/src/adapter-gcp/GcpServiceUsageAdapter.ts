@@ -24,7 +24,8 @@ import {gcp, type GcpRuntimeClient} from '../gcp'
  *   enable   POST /v1/projects/{p}/services/{service}:enable    -> an Operation that is already done
  *   disable  POST /v1/projects/{p}/services/{service}:disable   -> 400 FAILED_PRECONDITION when not enabled
  *
- * The list holds only the services the runtime has tracked, and `config` carries only the
+ * The list holds only the services the runtime has tracked (and, with enforcement on, its
+ * default-enabled set), and `config` carries only the
  * name, so a title is shown when the runtime sends one and never made up. Everything is
  * scoped to the runtime's default project.
  */

@@ -14,7 +14,8 @@ const gcpServiceUsageColumns: TableColumnSchema[] = [
 
 /**
  * Service Usage: the APIs a project has enabled. Floci-GCP lists only the APIs it
- * has tracked (enabled, or disabled after being enabled), not Google's whole catalog.
+ * has tracked (enabled, or disabled after being enabled), plus its default-enabled set when
+ * enforcement is on, not Google's whole catalog.
  */
 export function gcpServiceUsageSchema(): ServiceSchema {
     return {
