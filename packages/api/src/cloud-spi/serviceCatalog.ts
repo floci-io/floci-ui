@@ -114,7 +114,7 @@ export const SERVICE_CATALOG = {
         displayName: 'Container Registry',
         displayNameByCloud: {aws: 'ECR', azure: 'Container Registry'},
         description: 'Store and manage container images.',
-        docsSlugByCloud: {aws: 'ecr', azure: 'acr'},
+        docsSlugByCloud: {aws: 'ecr', azure: 'acr', oci: 'artifacts'},
         iconKey: 'registry',
         group: 'Compute',
         order: 45,

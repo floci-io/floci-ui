@@ -11,7 +11,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Compute | k8s Engine (AWS: EKS, Azure: AKS, GCP: GKE, OCI: OKE) | ✅ | ✅ | ✅ | ✅ |
 | Compute | Serverless (OCI: Functions) | ✅ | ✅ | ✅ | ✅ |
 | Compute | Containers (AWS: ECS, Azure: Container Apps, GCP: Cloud Run) | ✅ | ✅ | ✅ | – |
-| Compute | Container Registry (AWS: ECR) | ✅ | ✅ | – | – |
+| Compute | Container Registry (AWS: ECR) | ✅ | ✅ | – | ✅ |
 | Compute | Machine Learning (AWS: SageMaker AI) | ✅ | – | – | – |
 | Storage | Storage | ✅ | ✅ | ✅ | ✅ |
 | Storage | Storage Tables (Azure: Table Storage) | – | ✅ | – | – |
@@ -116,6 +116,8 @@ OCI Notifications via Floci-OCI latest on 2026-12-16: topics and their subscript
 OCI Load Balancer via Floci-OCI latest on 2026-12-16: load balancers list with their shape, IP address and state, are created in a subnet (the new id comes from the work request) and deleted, and inspecting one shows its backend sets, each backend with its health, and its listeners. Deleted load balancers, which the runtime keeps listing as `DELETED`, are left out. Backend sets, backends and listeners are read here, not edited. Verified with adapter tests, live against the runtime, and in the browser.
 
 OCI DNS via Floci-OCI latest on 2026-12-16: global and private zones list with their scope and serial, global primary zones are created (a trailing dot is dropped, as the runtime does) and any zone is deleted, and inspecting a zone lists its records with domain, type, TTL and RDATA, including the protected apex SOA and NS. A private zone needs a view, so it is created elsewhere and only listed here. Verified with adapter tests, live against the runtime, and in the browser.
+
+OCI Container Registry via Floci-OCI 0.9.1 on 2026-12-29: repositories list with their image count, layer count and size, are created (private or public, mutable or immutable) and deleted, and inspecting one lists its images with their versions, layers and size. Each image can be deleted, which the runtime treats as a soft delete, and a single version can be removed, which untags it. Images pushed with `docker push` to the local registry host appear at once. A repository whose images cannot be read stays listed, and the runtime error is shown when its images cannot be deleted. Verified with adapter tests, live against the runtime with a real push, and in the browser with empty and populated views.
 
 Azure Communication Email via Floci-AZ latest on 2026-12-22: captured messages list newest first and open in the email inspector with recipients and text and HTML bodies, a test message is sent through the ACS data plane (`POST /emails:send`), and the mailbox is cleared. The list carries only the recipient count, so search matches subject and sender, not addresses. Deleting a single message is not offered, because the runtime clears the whole mailbox only. Nothing is delivered. Verified with adapter tests, live against the runtime, and in the browser with empty and populated views.
 
