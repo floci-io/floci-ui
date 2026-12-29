@@ -236,7 +236,12 @@ export class GcpComputeAdapter implements CloudServiceAdapter {
     async delete(id: string): Promise<void> {
         if (id.startsWith(DISK_ID_PREFIX)) throw new NotSupportedError('Disks are read-only in the console; delete the instance to remove its boot disk')
         const {zone, name} = parseId(id)
-        await this.client.fetch(this.instancePath(zone, name), {method: 'DELETE'}, {emptyOnNotFound: true})
+        const operation = await this.client.json<GceOperation>(
+            this.instancePath(zone, name),
+            {method: 'DELETE'},
+            {emptyOnNotFound: true},
+        )
+        await this.waitForOperation(this.zonePath(zone), operation)
     }
 
     async start(id: string): Promise<void> {
