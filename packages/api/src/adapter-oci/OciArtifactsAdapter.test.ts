@@ -2,6 +2,7 @@ import {afterEach, describe, expect, test} from 'bun:test'
 import {OciArtifactsAdapter} from './OciArtifactsAdapter'
 import {OciRestRuntimeClient} from '../oci'
 import {ConflictError, NotFoundError, ValidationError} from '../cloud-spi/errors'
+import {OCIR_REPOSITORY_NAME_PATTERN} from '../cloud-spi/registrySchema'
 
 const originalFetch = globalThis.fetch
 afterEach(() => {
@@ -65,12 +66,15 @@ const collection = (items: unknown[]) => ({items, repositoryCount: items.length,
 
 describe('OCI Container Registry repositories', () => {
     test('lists repositories with their image counts and size', async () => {
-        const {adapter, calls} = setup(() => Response.json(collection([repository])))
+        const {isImmutable: _omitted, ...summary} = repository
+        const {adapter, calls} = setup(() => Response.json(collection([summary])))
         const [row] = await adapter.list()
 
         expect(calls[0].path).toBe(`/20160918/container/repositories?compartmentId=${encodeURIComponent(compartment)}`)
         expect(row).toMatchObject({id: repoId, name: 'demo/app', type: 'repository', status: 'AVAILABLE', region: 'us-ashburn-1'})
-        expect(row.metadata).toMatchObject({imageCount: 1, layerCount: 1, layersSizeInBytes: 4092319, isPublic: false, isImmutable: false})
+        expect(row.metadata).toMatchObject({imageCount: 1, layerCount: 1, layersSizeInBytes: 4092319, isPublic: false})
+        // The list summary has no isImmutable, so it must not read as mutable.
+        expect(row.metadata.isImmutable).toBeNull()
     })
 
     test('follows opc-next-page and stops on a repeated token', async () => {
@@ -214,25 +218,46 @@ describe('OCI Container Registry images', () => {
         await expect(adapter.documents.listItems(repoId, imageId)).rejects.toBeInstanceOf(NotFoundError)
     })
 
-    test('deletes an image through DeleteContainerImage', async () => {
-        const {adapter, calls} = setup(() => new Response(null, {status: 204}))
+    test('deletes an image through DeleteContainerImage after checking its repository', async () => {
+        const {adapter, calls} = setup((_path, init) => init.method === 'DELETE' ? new Response(null, {status: 204}) : Response.json(image))
         await adapter.documents.deleteCollection!(repoId, imageId)
 
-        expect(calls[0].path).toBe(`/20160918/container/images/${imageId}`)
-        expect(calls[0].init.method).toBe('DELETE')
+        expect(calls.map((call) => `${call.init.method ?? 'GET'} ${call.path}`)).toEqual([
+            `GET /20160918/container/images/${imageId}`,
+            `DELETE /20160918/container/images/${imageId}`,
+        ])
     })
 
-    test('removes a version through RemoveContainerVersion', async () => {
+    test('removes a version through RemoveContainerVersion after checking its repository', async () => {
         const {adapter, calls} = setup(() => Response.json(image))
         await adapter.documents.deleteItem!(repoId, imageId, 'v1')
 
-        expect(calls[0].path).toBe(`/20160918/container/images/${imageId}/actions/removeVersion`)
-        expect(calls[0].init.method).toBe('POST')
-        expect(JSON.parse(String(calls[0].init.body))).toEqual({version: 'v1'})
+        const post = calls.find((call) => call.init.method === 'POST')!
+        expect(post.path).toBe(`/20160918/container/images/${imageId}/actions/removeVersion`)
+        expect(JSON.parse(String(post.init.body))).toEqual({version: 'v1'})
+        expect(calls[0].init.method ?? 'GET').toBe('GET')
+    })
+
+    test('never writes to an image of another repository, or one that is gone', async () => {
+        const other = setup(() => Response.json({...image, repositoryId: 'ocid1.containerrepo.oc1.iad.other'}))
+        await expect(other.adapter.documents.deleteCollection!(repoId, imageId)).rejects.toBeInstanceOf(NotFoundError)
+        await expect(other.adapter.documents.deleteItem!(repoId, imageId, 'v1')).rejects.toBeInstanceOf(NotFoundError)
+        expect(other.calls.every((call) => (call.init.method ?? 'GET') === 'GET')).toBe(true)
+
+        const gone = setup(() => new Response('{}', {status: 404}))
+        await expect(gone.adapter.documents.deleteCollection!(repoId, imageId)).rejects.toBeInstanceOf(NotFoundError)
+    })
+
+    test('accepts the repository names the runtime accepts', () => {
+        const pattern = new RegExp(OCIR_REPOSITORY_NAME_PATTERN)
+        for (const name of ['a', 'demo/app', 'a--b', 'a__b', 'a-b/c--d', 'a.b', 'team/app-1.2_x']) expect(pattern.test(name), name).toBe(true)
+        for (const name of ['A_b', 'a b', '-a', 'a-', 'a//b', '/a', 'a/', 'a___b', 'a._b']) expect(pattern.test(name), name).toBe(false)
     })
 
     test('an unknown version is not found, and a bad id or version never reaches the runtime', async () => {
-        const {adapter, calls} = setup(() => Response.json({code: 'NotAuthorizedOrNotFound', message: 'version nope of image'}, {status: 404}))
+        const {adapter, calls} = setup((_path, init) => init.method === 'POST'
+            ? Response.json({code: 'NotAuthorizedOrNotFound', message: 'version nope of image'}, {status: 404})
+            : Response.json(image))
 
         await expect(adapter.documents.deleteItem!(repoId, imageId, 'nope')).rejects.toBeInstanceOf(NotFoundError)
         calls.length = 0

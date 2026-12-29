@@ -1,5 +1,5 @@
-import {Boxes, Trash2, X} from 'lucide-react'
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
+import {Boxes, Loader2, Trash2, X} from 'lucide-react'
+import {useInfiniteQuery, useMutation, useQueryClient} from '@tanstack/react-query'
 import {deleteChildCollection, deleteCollectionItem, listChildCollections} from '@/api/cloudProxyClient'
 import {EmptyState} from '@/components/EmptyState'
 import {formatBytes} from '@/lib/format'
@@ -36,9 +36,11 @@ export function OciRegistryImagesPanel({resource, runtimeReachable, onChanged}: 
 function ImagesPanel({repository, runtimeReachable, onChanged}: {repository: CloudResource; runtimeReachable: boolean; onChanged?: () => void}) {
     const qc = useQueryClient()
     const queryKey = ['oci-registry-images', repository.id]
-    const images = useQuery({
+    const images = useInfiniteQuery({
         queryKey,
-        queryFn: ({signal}) => listChildCollections('oci', 'registry', repository.id, undefined, signal),
+        queryFn: ({signal, pageParam}) => listChildCollections('oci', 'registry', repository.id, pageParam, signal),
+        initialPageParam: undefined as string | undefined,
+        getNextPageParam: (last) => last.nextCursor ?? undefined,
         enabled: runtimeReachable,
     })
     const refresh = () => {
@@ -55,7 +57,17 @@ function ImagesPanel({repository, runtimeReachable, onChanged}: {repository: Clo
         onSuccess: refresh,
     })
 
-    const rows = images.data?.items ?? []
+    // Each action clears the other's last error, so only the latest outcome is shown.
+    const runDeleteImage = (imageId: string) => {
+        removeVersion.reset()
+        deleteImage.mutate(imageId)
+    }
+    const runRemoveVersion = (imageId: string, version: string) => {
+        deleteImage.reset()
+        removeVersion.mutate({imageId, version})
+    }
+
+    const rows = images.data?.pages.flatMap((page) => page.items) ?? []
     const busy = !runtimeReachable || deleteImage.isPending || removeVersion.isPending
     const error = (deleteImage.error ?? removeVersion.error) as Error | null
 
@@ -96,7 +108,7 @@ function ImagesPanel({repository, runtimeReachable, onChanged}: {repository: Clo
                                             {version}
                                             <button className="button" type="button" aria-label={`Remove version ${version}`}
                                                     disabled={busy}
-                                                    onClick={() => removeVersion.mutate({imageId: image.id, version})}>
+                                                    onClick={() => runRemoveVersion(image.id, version)}>
                                                 <X size={11}/>
                                             </button>
                                         </span>
@@ -106,7 +118,7 @@ function ImagesPanel({repository, runtimeReachable, onChanged}: {repository: Clo
                                 <td>{numberOf(image.metadata.layersSizeInBytes) === null ? '-' : formatBytes(numberOf(image.metadata.layersSizeInBytes)!)}</td>
                                 <td>
                                     <button className="button" type="button" aria-label={`Delete image ${image.name}`}
-                                            disabled={busy} onClick={() => deleteImage.mutate(image.id)}>
+                                            disabled={busy} onClick={() => runDeleteImage(image.id)}>
                                         <Trash2 size={13}/>
                                     </button>
                                 </td>
@@ -115,6 +127,12 @@ function ImagesPanel({repository, runtimeReachable, onChanged}: {repository: Clo
                         </tbody>
                     </table>
                 </div>
+            )}
+            {images.hasNextPage && (
+                <button className="button" type="button" disabled={!runtimeReachable || images.isFetchingNextPage}
+                        onClick={() => void images.fetchNextPage()}>
+                    {images.isFetchingNextPage ? <Loader2 size={13} className="spin"/> : null} Load more images
+                </button>
             )}
         </section>
     )

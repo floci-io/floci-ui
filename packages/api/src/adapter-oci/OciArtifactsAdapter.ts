@@ -184,7 +184,8 @@ export class OciArtifactsAdapter implements CloudServiceAdapter {
                 layerCount: repository.layerCount ?? 0,
                 layersSizeInBytes: repository.layersSizeInBytes ?? 0,
                 isPublic: repository.isPublic ?? false,
-                isImmutable: repository.isImmutable ?? false,
+                // The list summary leaves isImmutable out, so an unknown value stays null instead of reading as mutable.
+                isImmutable: repository.isImmutable ?? null,
                 timeLastPushed: repository.timeLastPushed ?? null,
                 readme: repository.readme?.content ?? null,
                 tags: repository.freeformTags ?? {},
@@ -223,7 +224,8 @@ class OciImageStore implements DocumentStoreAdapter {
     }
 
     /** DeleteContainerImage is a soft delete: the runtime hides the image and its tags. */
-    async deleteCollection(_repositoryId: string, imageId: string): Promise<void> {
+    async deleteCollection(repositoryId: string, imageId: string): Promise<void> {
+        await this.requireImageIn(repositoryId, imageId)
         await this.client.fetch(this.imagePath(imageId), {method: 'DELETE'})
     }
 
@@ -245,13 +247,20 @@ class OciImageStore implements DocumentStoreAdapter {
     }
 
     /** RemoveContainerVersion untags one version; the image stays while the runtime holds the digest. */
-    async deleteItem(_repositoryId: string, imageId: string, version: string): Promise<void> {
+    async deleteItem(repositoryId: string, imageId: string, version: string): Promise<void> {
         if (!VERSION_PATTERN.test(version)) throw new ValidationError('version must be a valid image tag')
+        await this.requireImageIn(repositoryId, imageId)
         await this.client.fetch(`${this.imagePath(imageId)}/actions/removeVersion`, {
             method: 'POST',
             headers: {'content-type': 'application/json'},
             body: JSON.stringify({version}),
         })
+    }
+
+    /** The image ids are global, so a write names its repository and the image has to belong to it. */
+    private async requireImageIn(repositoryId: string, imageId: string): Promise<void> {
+        const image = await this.client.json<OciImage>(this.imagePath(imageId), {}, {emptyOnNotFound: true})
+        if (!image || image.repositoryId !== repositoryId) throw new NotFoundError('That image is not in this repository')
     }
 
     private imagePath(imageId: string): string {

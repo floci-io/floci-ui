@@ -83,6 +83,36 @@ describe("OciRegistryImagesPanel", () => {
     await waitFor(() => expect(vi.mocked(deleteChildCollection)).toHaveBeenCalledWith("oci", "registry", repository.id, image.id));
   });
 
+  test("loads the next page of images on request", async () => {
+    const user = userEvent.setup();
+    const second: ChildCollection = {...image, id: "ocid1.containerimage.oc1.iad.0.def", name: "demo/app:v9"};
+    vi.mocked(listChildCollections).mockImplementation(async (_cloud, _service, _id, cursor) =>
+      cursor ? {items: [second], nextCursor: null} : {items: [image], nextCursor: "p2"});
+    renderPanel();
+
+    expect(await screen.findByText("demo/app:v2")).toBeInTheDocument();
+    expect(screen.queryByText("demo/app:v9")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", {name: /Load more images/}));
+
+    expect(await screen.findByText("demo/app:v9")).toBeInTheDocument();
+    expect(screen.getByText("demo/app:v2")).toBeInTheDocument();
+    expect(screen.queryByRole("button", {name: /Load more images/})).not.toBeInTheDocument();
+  });
+
+  test("a later success clears the error of the earlier failed action", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listChildCollections).mockResolvedValue({items: [image], nextCursor: null});
+    vi.mocked(deleteChildCollection).mockRejectedValue(new Error("registry down"));
+    vi.mocked(deleteCollectionItem).mockResolvedValue(undefined);
+    renderPanel();
+
+    await user.click(await screen.findByRole("button", {name: "Delete image demo/app:v2"}));
+    expect(await screen.findByRole("alert")).toHaveTextContent("registry down");
+    await user.click(screen.getByRole("button", {name: "Remove version v1"}));
+
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
   test("shows the runtime error when a delete fails", async () => {
     const user = userEvent.setup();
     vi.mocked(listChildCollections).mockResolvedValue({items: [image], nextCursor: null});

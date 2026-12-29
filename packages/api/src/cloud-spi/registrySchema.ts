@@ -179,8 +179,8 @@ export function azureRegistrySchema(): ServiceSchema {
     }
 }
 
-/** OCIR repository names follow the registry grammar: lowercase segments joined by `.`, `_`, `-` and `/`. */
-export const OCIR_REPOSITORY_NAME_PATTERN = '^[a-z0-9]+(?:(?:[._\\-]|/)[a-z0-9]+)*$'
+/** OCIR repository names follow the registry grammar: lowercase runs joined by `.`, `_`, `__` or hyphens, and `/` between path components. */
+export const OCIR_REPOSITORY_NAME_PATTERN = '^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*(?:/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*)*$'
 export const OCIR_REPOSITORY_NAME_MAX_LENGTH = 255
 
 const ociRegistryColumns: TableColumnSchema[] = [
@@ -189,7 +189,7 @@ const ociRegistryColumns: TableColumnSchema[] = [
     {name: 'layerCount', label: 'Layers', path: 'metadata.layerCount'},
     {name: 'layersSizeInBytes', label: 'Size', path: 'metadata.layersSizeInBytes', format: 'bytes'},
     {name: 'isPublic', label: 'Public', path: 'metadata.isPublic', format: 'boolean'},
-    {name: 'isImmutable', label: 'Immutable', path: 'metadata.isImmutable', format: 'boolean'},
+    {name: 'isImmutable', label: 'Immutable', path: 'metadata.isImmutable', format: 'boolean', emptyText: '-'},
     {name: 'createdAt', label: 'Created', format: 'datetime'},
 ]
 
