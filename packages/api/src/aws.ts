@@ -41,6 +41,7 @@ import { CloudFrontClient } from "@aws-sdk/client-cloudfront";
 import { Route53Client } from "@aws-sdk/client-route-53";
 import { SchedulerClient } from "@aws-sdk/client-scheduler";
 import { XRayClient } from "@aws-sdk/client-xray";
+import { BackupClient } from "@aws-sdk/client-backup";
 import { STSClient } from "@aws-sdk/client-sts";
 import { cloudEndpoint } from "./service/endpoints";
 
@@ -152,6 +153,7 @@ export type AwsClients = {
   organizations: OrganizationsClient;
   xray: XRayClient;
   dsql: DSQLClient;
+  backup: BackupClient;
   sts: STSClient;
 };
 
@@ -210,6 +212,7 @@ function buildClients(accountId: string, region: string): AwsClients {
     organizations: new OrganizationsClient(base),
     xray: new XRayClient(base),
     dsql: new DSQLClient(base),
+    backup: new BackupClient(base),
     sts: new STSClient(base),
   };
 }

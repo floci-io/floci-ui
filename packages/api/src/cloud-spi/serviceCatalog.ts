@@ -464,6 +464,14 @@ export const SERVICE_CATALOG = {
         group: 'Provisioning',
         order: 60,
     },
+    backup: {
+        displayName: 'Backup',
+        description: 'Keep recovery points in backup vaults and schedule backups with plans.',
+        docsSlugByCloud: {aws: 'backup'},
+        iconKey: 'storage',
+        group: 'Provisioning',
+        order: 70,
+    },
     cicd: {
         displayName: 'CI/CD',
         displayNameByCloud: {aws: 'CodeBuild'},
