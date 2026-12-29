@@ -464,6 +464,16 @@ export const SERVICE_CATALOG = {
         group: 'Provisioning',
         order: 50,
     },
+    serviceusage: {
+        displayName: 'Service Usage',
+        displayNameByCloud: {gcp: 'Enabled APIs'},
+        description: 'See which APIs a project has enabled.',
+        descriptionByCloud: {gcp: 'See, enable and disable the APIs of the default project.'},
+        docsSlugByCloud: {gcp: 'service-usage'},
+        iconKey: 'configuration',
+        group: 'Provisioning',
+        order: 70,
+    },
     budgets: {
         displayName: 'Budgets',
         displayNameByCloud: {gcp: 'Billing Budgets'},
