@@ -19,6 +19,7 @@
     "@aws-sdk/client-backup": "^3.1177.0",
     "@aws-sdk/client-cloudformation": "^3.1177.0",
     "@aws-sdk/client-cloudfront": "^3.1177.0",
+    "@aws-sdk/client-cloudtrail": "^3.1177.0",
     "@aws-sdk/client-cloudwatch": "^3.1177.0",
     "@aws-sdk/client-cloudwatch-logs": "^3.1177.0",
     "@aws-sdk/client-codebuild": "^3.1177.0",
