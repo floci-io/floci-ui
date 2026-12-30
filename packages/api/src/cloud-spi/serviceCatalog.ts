@@ -299,6 +299,15 @@ export const SERVICE_CATALOG = {
         group: 'Integration',
         order: 12,
     },
+    managedkafka: {
+        displayName: 'Managed Kafka',
+        displayNameByCloud: {aws: 'MSK'},
+        description: 'Run managed Apache Kafka clusters and their broker configurations.',
+        docsSlugByCloud: {aws: 'msk'},
+        iconKey: 'streams',
+        group: 'Integration',
+        order: 14,
+    },
     firehose: {
         displayName: 'Data Firehose',
         description: 'Deliver streaming records to S3 and other destinations.',
