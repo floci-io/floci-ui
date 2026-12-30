@@ -27,6 +27,14 @@ function notFound() {
     return new NotFoundException({message: 'The resource group was not found.', $metadata: {httpStatusCode: 404}})
 }
 
+/**
+ * A 404 that names no error type, as a server that does not know the path answers it. The SDK
+ * raises the service's base exception named Unknown for a JSON body of {"message":"Not Found"}.
+ */
+function untypedNotFound() {
+    return new ResourceGroupsServiceException({name: 'Unknown', $fault: 'client', $metadata: {httpStatusCode: 404}, message: 'Not Found'})
+}
+
 /** Floci refuses a request it cannot serve with BadRequestException and status 400. */
 function badRequest(message: string) {
     return new BadRequestException({message, $metadata: {httpStatusCode: 400}})
@@ -232,6 +240,14 @@ describe('AwsResourceGroupsAdapter get', () => {
         expect(sent).toHaveLength(1)
     })
 
+    test('is null for a 404 that names no error type', async () => {
+        const adapter = createAdapter(async () => {
+            throw untypedNotFound()
+        })
+
+        expect(await adapter.get('gone')).toBeNull()
+    })
+
     test('a denied read fails the inspect instead of reading as a missing group, query or member list', async () => {
         const group = {Group: {GroupArn: GROUP_ARN, Name: 'dev'}}
         const query = {GroupQuery: {GroupName: 'dev', ResourceQuery: {Type: 'TAG_FILTERS_1_0', Query: QUERY}}}
@@ -337,6 +353,16 @@ describe('AwsResourceGroupsAdapter create', () => {
         const adapter = createAdapter(async () => ({Group: {Name: 'dev'}}))
 
         await expect(adapter.create({values: {name: 'dev', tagKey: 'env'}})).rejects.toBeInstanceOf(RuntimeError)
+    })
+
+    test('names the created group as requested when the runtime answers with an ARN and no name', async () => {
+        // The model lets a group ARN end in the name and a 26-character suffix, so the ARN is no source for the name.
+        const arn = `${GROUP_ARN}/0123456789abcdefghijklmnop`
+        const adapter = createAdapter(async () => ({Group: {GroupArn: arn}}))
+
+        const resource = await adapter.create({values: {name: ' dev ', tagKey: 'env'}})
+
+        expect(resource).toMatchObject({id: 'dev', name: 'dev', region: 'us-east-1', metadata: {arn}})
     })
 
     test('refuses a name of only one or two periods, which a URL path drops, before any request', async () => {
