@@ -27,6 +27,12 @@ export const AWS_RESOURCE_GROUP_DESCRIPTION_MESSAGE =
 /** The longest tag key and tag value AWS allows. */
 export const AWS_TAG_KEY_MAX_LENGTH = 128
 export const AWS_TAG_VALUE_MAX_LENGTH = 256
+/**
+ * The longest query CreateGroup accepts, in characters: the length limit of
+ * ResourceQuery.Query in the AWS API model, which Floci checks too. It caps the
+ * serialized tag query, so tag values that are each valid can exceed it together.
+ */
+export const AWS_RESOURCE_GROUP_QUERY_MAX_LENGTH = 4096
 
 const columns: TableColumnSchema[] = [
     {name: 'name', label: 'Name'},
@@ -137,7 +143,8 @@ export function awsResourceGroupsSchema(): ServiceSchema {
                 type: 'text',
                 required: false,
                 group: 'Optional',
-                description: 'Comma-separated. A resource matches when its tag has one of them. Leave empty to match any value.',
+                description: 'Comma-separated. A resource matches when its tag has one of them. Leave empty to match any value. '
+                    + `The key and values must fit in a query of ${AWS_RESOURCE_GROUP_QUERY_MAX_LENGTH} characters.`,
             },
             {
                 name: 'description',

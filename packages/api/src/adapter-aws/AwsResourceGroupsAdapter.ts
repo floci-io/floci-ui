@@ -16,6 +16,7 @@ import {
     AWS_RESOURCE_GROUP_DESCRIPTION_PATTERN,
     AWS_RESOURCE_GROUP_NAME_MESSAGE,
     AWS_RESOURCE_GROUP_NAME_PATTERN,
+    AWS_RESOURCE_GROUP_QUERY_MAX_LENGTH,
     AWS_TAG_KEY_MAX_LENGTH,
     AWS_TAG_VALUE_MAX_LENGTH,
     awsResourceGroupsSchema,
@@ -186,13 +187,19 @@ function tagQuery(keyValue: unknown, valuesValue: unknown): GroupResourceQuery {
     if (values.some((value) => value.length > AWS_TAG_VALUE_MAX_LENGTH)) {
         throw new ValidationError(`Each tag value must be at most ${AWS_TAG_VALUE_MAX_LENGTH} characters`)
     }
-    return {
-        Type: TAG_QUERY_TYPE,
-        Query: JSON.stringify({
-            ResourceTypeFilters: [ALL_SUPPORTED],
-            TagFilters: [values.length ? {Key: key, Values: values} : {Key: key}],
-        }),
+    const query = JSON.stringify({
+        ResourceTypeFilters: [ALL_SUPPORTED],
+        TagFilters: [values.length ? {Key: key, Values: values} : {Key: key}],
+    })
+    // Floci counts the limit in Unicode characters, not UTF-16 units, so count the same way.
+    const length = [...query].length
+    if (length > AWS_RESOURCE_GROUP_QUERY_MAX_LENGTH) {
+        throw new ValidationError(
+            `tagValues make the tag query ${length} characters long, and CreateGroup accepts at most `
+            + `${AWS_RESOURCE_GROUP_QUERY_MAX_LENGTH}. Shorten the list of tag values.`,
+        )
     }
+    return {Type: TAG_QUERY_TYPE, Query: query}
 }
 
 function groupName(value: unknown): string {

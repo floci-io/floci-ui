@@ -58,6 +58,11 @@ const QUERY = '{"ResourceTypeFilters":["AWS::AllSupported"],"TagFilters":[{"Key"
 const QUEUE_ARN = 'arn:aws:sqs:us-east-1:000000000000:orders'
 const BUCKET_ARN = 'arn:aws:s3:::dev-assets'
 
+/** The length CreateGroup measures: the tag query the console sends, in characters. */
+function queryLength(key: string, values: string[]): number {
+    return [...JSON.stringify({ResourceTypeFilters: ['AWS::AllSupported'], TagFilters: [{Key: key, Values: values}]})].length
+}
+
 /** The inputs each command was sent with, in order. */
 function inputsOf<T>(sent: unknown[], type: new (...args: never[]) => T): unknown[] {
     return sent.filter((command) => command instanceof type).map((command) => (command as {input: unknown}).input)
@@ -384,6 +389,62 @@ describe('AwsResourceGroupsAdapter create', () => {
             expect((failure as Error).message).toBe('description must be a string')
         }
         expect(sent).toEqual([])
+    })
+
+    test('refuses tag values that are each valid but together make a query longer than CreateGroup accepts', async () => {
+        const sent: unknown[] = []
+        const adapter = createAdapter(async (command) => {
+            sent.push(command)
+            return {Group: {GroupArn: GROUP_ARN, Name: 'dev'}}
+        })
+        // Sixteen distinct values of 256 characters, the longest one tag value can be.
+        const values = Array.from({length: 16}, (_, index) => `${index}-`.padEnd(256, 'v'))
+
+        const failure = await adapter.create({values: {name: 'dev', tagKey: 'env', tagValues: values.join(',')}})
+            .catch((error: unknown) => error)
+
+        expect(queryLength('env', values)).toBe(4229)
+        expect(failure).toBeInstanceOf(ValidationError)
+        expect((failure as Error).message).toBe(
+            'tagValues make the tag query 4229 characters long, and CreateGroup accepts at most 4096. Shorten the list of tag values.',
+        )
+        expect(sent).toEqual([])
+    })
+
+    test('sends a tag query of exactly 4096 characters and refuses one of 4097', async () => {
+        const queries: string[] = []
+        const adapter = createAdapter(async (command) => {
+            queries.push((command as CreateGroupCommand).input.ResourceQuery?.Query ?? '')
+            return {Group: {GroupArn: GROUP_ARN, Name: 'dev'}}
+        })
+        const values = Array.from({length: 15}, (_, index) => `${index}-`.padEnd(256, 'v'))
+        // The last value takes what is left of the 4096 characters.
+        const last = 'v'.repeat(4096 - queryLength('env', [...values, '']))
+
+        await adapter.create({values: {name: 'dev', tagKey: 'env', tagValues: [...values, last].join(',')}})
+        const failure = await adapter.create({values: {name: 'dev', tagKey: 'env', tagValues: [...values, `${last}v`].join(',')}})
+            .catch((error: unknown) => error)
+
+        expect(queries).toHaveLength(1)
+        expect([...queries[0]].length).toBe(4096)
+        expect(failure).toBeInstanceOf(ValidationError)
+        expect((failure as Error).message).toContain('tag query 4097 characters long')
+    })
+
+    test('counts the query in characters as Floci does, so a letter outside the Basic Multilingual Plane counts once', async () => {
+        const queries: string[] = []
+        const adapter = createAdapter(async (command) => {
+            queries.push((command as CreateGroupCommand).input.ResourceQuery?.Query ?? '')
+            return {Group: {GroupArn: GROUP_ARN, Name: 'dev'}}
+        })
+        // Each value is 128 characters, two UTF-16 units apiece: 256 units, still one valid tag value.
+        const values = Array.from({length: 16}, () => '𝒜'.repeat(128))
+
+        await adapter.create({values: {name: 'dev', tagKey: 'env', tagValues: values.join(',')}})
+
+        expect(queries).toHaveLength(1)
+        expect(queries[0].length).toBeGreaterThan(4096)
+        expect([...queries[0]].length).toBeLessThanOrEqual(4096)
     })
 
     test('fails instead of inventing a group when the runtime returns no ARN', async () => {
