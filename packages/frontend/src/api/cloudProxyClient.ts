@@ -538,8 +538,8 @@ export async function verifyKmsResource(
 
 export type ComputePowerAction = "start" | "stop" | "reboot";
 
-/** The services whose resources take the power verbs: compute instances and OCI container instances. */
-export type PowerService = "compute" | "containers";
+/** The services whose resources take the power verbs: compute instances, OCI container instances and EventBridge pipes. */
+export type PowerService = "compute" | "containers" | "pipes";
 
 export async function powerComputeResource(
   cloud: CloudProvider,

@@ -1253,7 +1253,7 @@ export function DynamicResourceView({
           }}
         />
       )}
-      {((service === "compute" && cloud !== "aws") || (service === "containers" && cloud === "oci")) && (
+      {((service === "compute" && cloud !== "aws") || (service === "containers" && cloud === "oci") || (service === "pipes" && cloud === "aws")) && (
         <ComputePowerPanel
           resource={inspectedResource}
           capabilities={resourceCapabilities}

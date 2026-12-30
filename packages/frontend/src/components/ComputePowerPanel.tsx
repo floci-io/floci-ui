@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from "react";
 import {Loader2, Power} from "lucide-react";
-import {powerComputeResource, type ComputePowerAction} from "@/api/cloudProxyClient";
+import {powerComputeResource, type ComputePowerAction, type PowerService} from "@/api/cloudProxyClient";
 import {capabilityEnabled, capabilityFor} from "@/lib/capabilities";
 import type {CloudResource} from "@/types/resource";
 import type {CapabilitySchema, ResourceActionName} from "@/types/schema";
@@ -36,7 +36,8 @@ export function ComputePowerPanel({resource, capabilities, onChanged}: ComputePo
 
   const offered = ACTIONS.map((entry) => ({...entry, capability: capabilityFor(capabilities, entry.action)}))
     .filter((entry) => entry.capability);
-  if (!resource || resource.type !== "instance" || offered.length === 0) return null;
+  const isPipe = resource?.service === "pipes";
+  if (!resource || (resource.type !== "instance" && resource.type !== "pipe") || offered.length === 0) return null;
 
   const stateKnown = resource.status != null;
   const running = isRunning(resource);
@@ -49,8 +50,10 @@ export function ComputePowerPanel({resource, capabilities, onChanged}: ComputePo
     setPending(action);
     setError(null);
     try {
-      await (resource.service === "containers"
-        ? powerComputeResource(resource.cloud, id, action, undefined, "containers")
+      const powerService: PowerService | undefined =
+        resource.service === "containers" ? "containers" : resource.service === "pipes" ? "pipes" : undefined;
+      await (powerService
+        ? powerComputeResource(resource.cloud, id, action, undefined, powerService)
         : powerComputeResource(resource.cloud, id, action));
       onChanged();
     } catch (err) {
@@ -64,8 +67,8 @@ export function ComputePowerPanel({resource, capabilities, onChanged}: ComputePo
     <section className="table-panel">
       <div className="dynamic-stage-header">
         <div>
-          <p className="eyebrow">Instance actions</p>
-          <h2><Power size={15}/> Power state</h2>
+          <p className="eyebrow">{isPipe ? "Pipe actions" : "Instance actions"}</p>
+          <h2><Power size={15}/> {isPipe ? "Pipe state" : "Power state"}</h2>
           <p className="muted compact-text">Current state: {resource.status ?? "unknown"}</p>
         </div>
       </div>
