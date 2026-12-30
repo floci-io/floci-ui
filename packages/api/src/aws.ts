@@ -33,6 +33,7 @@ import { CloudFormationClient } from "@aws-sdk/client-cloudformation";
 import { AppConfigClient } from "@aws-sdk/client-appconfig";
 import { CognitoIdentityProviderClient } from "@aws-sdk/client-cognito-identity-provider";
 import { DSQLClient } from "@aws-sdk/client-dsql";
+import { KafkaClient } from "@aws-sdk/client-kafka";
 import { KinesisClient } from "@aws-sdk/client-kinesis";
 import { FirehoseClient } from "@aws-sdk/client-firehose";
 import { SageMakerClient } from "@aws-sdk/client-sagemaker";
@@ -140,6 +141,7 @@ export type AwsClients = {
   cloudformation: CloudFormationClient;
   appConfig: AppConfigClient;
   cognito: CognitoIdentityProviderClient;
+  kafka: KafkaClient;
   kinesis: KinesisClient;
   firehose: FirehoseClient;
   sagemaker: SageMakerClient;
@@ -199,6 +201,7 @@ function buildClients(accountId: string, region: string): AwsClients {
     cloudformation: new CloudFormationClient(base),
     appConfig: new AppConfigClient(base),
     cognito: new CognitoIdentityProviderClient(base),
+    kafka: new KafkaClient(base),
     kinesis: new KinesisClient(base),
     firehose: new FirehoseClient(base),
     sagemaker: new SageMakerClient(base),
