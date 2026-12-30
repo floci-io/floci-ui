@@ -115,6 +115,9 @@ importers:
       '@aws-sdk/client-rds':
         specifier: ^3.1177.0
         version: 3.1177.0
+      '@aws-sdk/client-resource-groups':
+        specifier: ^3.1177.0
+        version: 3.1177.0
       '@aws-sdk/client-route-53':
         specifier: ^3.1177.0
         version: 3.1177.0
@@ -456,6 +459,10 @@ packages:
 
   '@aws-sdk/client-rds@3.1177.0':
     resolution: {integrity: sha512-tqCDPmlZkaDQHGuVpHWDhHt3us3zHmSTcAQm0LXyKxd3nH9fDqIqyKQMpJI7+qy3D9TT367PqK43aPeL+B5xMQ==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/client-resource-groups@3.1177.0':
+    resolution: {integrity: sha512-xMOj4VnsBJ2aThjJ4FKC6wgn4XBLPQ5OZ+Z3timqcVJZY+77XLrHax8OGuda1CmBbhPYxx80s1GplGx7kWOBGQ==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/client-route-53@3.1177.0':
@@ -3642,6 +3649,17 @@ snapshots:
       '@smithy/fetch-http-handler': 5.8.1
       '@smithy/node-http-handler': 4.14.2
       '@smithy/types': 4.20.0
+      tslib: 2.9.1
+
+  '@aws-sdk/client-resource-groups@3.1177.0':
+    dependencies:
+      '@aws-sdk/core': 3.982.3
+      '@aws-sdk/credential-provider-node': 3.973.3
+      '@aws-sdk/types': 3.975.3
+      '@smithy/core': 3.44.0
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
+      '@smithy/types': 4.22.0
       tslib: 2.9.1
 
   '@aws-sdk/client-route-53@3.1177.0':

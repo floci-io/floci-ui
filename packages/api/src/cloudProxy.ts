@@ -118,6 +118,7 @@ import {AwsAthenaAdapter} from './adapter-aws/AwsAthenaAdapter'
 import {AwsGlueAdapter} from './adapter-aws/AwsGlueAdapter'
 import {AwsEfsAdapter} from './adapter-aws/AwsEfsAdapter'
 import {AwsAutoScalingAdapter} from './adapter-aws/AwsAutoScalingAdapter'
+import {AwsResourceGroupsAdapter} from './adapter-aws/AwsResourceGroupsAdapter'
 import {AwsOrganizationsAdapter} from './adapter-aws/AwsOrganizationsAdapter'
 import {AwsXrayAdapter} from './adapter-aws/AwsXrayAdapter'
 import {AwsBackupAdapter} from './adapter-aws/AwsBackupAdapter'
@@ -182,6 +183,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new AwsGlueAdapter(clients.glue),
         new AwsEfsAdapter(clients.efs),
         new AwsAutoScalingAdapter(clients.autoScaling, awsRegion),
+        new AwsResourceGroupsAdapter(clients.resourceGroups),
         new AwsOrganizationsAdapter(clients.organizations),
         new AwsXrayAdapter(clients.xray, awsRegion),
         new AwsBackupAdapter(clients.backup),
