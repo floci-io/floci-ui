@@ -21,7 +21,7 @@ import {
 } from '@aws-sdk/client-servicediscovery'
 import {mapWithLimit} from '../concurrency'
 import {regionFromArn} from './arnRegion'
-import {RuntimeError, ValidationError} from '../cloud-spi/errors'
+import {NotFoundError, RuntimeError, ValidationError} from '../cloud-spi/errors'
 import {
     AWS_CLOUD_MAP_DESCRIPTION_MAX_LENGTH,
     AWS_CLOUD_MAP_HTTP_NAMESPACE_NAME_MESSAGE,
@@ -54,9 +54,11 @@ import type {CloudResource, CloudServiceAdapter, CreateResourceInput, ResourceQu
  * Creating or deleting a namespace returns an operation id, not a namespace. The
  * operation is read once with GetOperation and not polled. On SUCCESS the
  * namespace is read with GetNamespace; while it is SUBMITTED or PENDING the row
- * is built from the request and the operation's target; on FAIL the operation's
- * error is raised. Floci completes an operation at once unless
- * FLOCI_SERVICES_CLOUDMAP_OPERATION_COMPLETION_DELAY_SECONDS is set; AWS does not.
+ * is built from the request and the operation's target, and offers no delete; on
+ * FAIL the operation's error is raised. Floci completes an operation at once
+ * unless FLOCI_SERVICES_CLOUDMAP_OPERATION_COMPLETION_DELAY_SECONDS is set; AWS
+ * does not. An operation id that stands in for a pending namespace's id is never
+ * sent to GetNamespace or DeleteNamespace.
  *
  * ListServices filters a page after picking it, so a filtered page can be empty
  * and still carry a NextToken: every list follows the token until it is absent.
@@ -87,6 +89,7 @@ const NAMESPACE_NAME_RULES: Record<NamespaceType, {pattern: RegExp; message: str
 const SERVICE_NAME = new RegExp(AWS_CLOUD_MAP_SERVICE_NAME_PATTERN)
 
 const SERVICE_HAS_INSTANCES = 'Deregister its instances first: this console does not deregister instances.'
+const NAMESPACE_PENDING = 'Cloud Map is still creating this namespace.'
 
 /** What a service row says about its namespace. */
 interface NamespaceRef {
@@ -131,7 +134,9 @@ export class AwsCloudMapAdapter implements CloudServiceAdapter {
     }
 
     async get(id: string): Promise<CloudResource | null> {
-        return isServiceId(id) ? this.getService(id) : this.getNamespace(id)
+        if (isServiceId(id)) return this.getService(id)
+        // Any other id, such as the operation id a pending create answers with, names no namespace.
+        return isNamespaceId(id) ? this.getNamespace(id) : null
     }
 
     async create(input: CreateResourceInput): Promise<CloudResource> {
@@ -145,6 +150,9 @@ export class AwsCloudMapAdapter implements CloudServiceAdapter {
         if (isServiceId(id)) {
             await this.serviceDiscovery.send(new DeleteServiceCommand({Id: id}))
             return
+        }
+        if (!isNamespaceId(id)) {
+            throw new NotFoundError(`Cloud Map has no namespace or service ${id}: a namespace it is still creating can be deleted once it is listed`)
         }
         const deleted = await this.serviceDiscovery.send(new DeleteNamespaceCommand({Id: id}))
         const action = `delete namespace ${id}`
@@ -325,7 +333,9 @@ function namespaceResource(namespace: NamespaceSummary): CloudResource {
 /**
  * The row of a namespace Cloud Map is still creating, built from the request and
  * the operation. Until the operation names its target, the operation id is the
- * only handle on the namespace.
+ * only handle on the namespace: get() answers null for it and delete() refuses
+ * it, so it never reaches GetNamespace or DeleteNamespace. The row offers no
+ * delete; the namespace's own row, once it is listed, does.
  */
 function pendingNamespaceResource(request: NamespaceRequest, operation: Operation): CloudResource {
     return {
@@ -337,6 +347,7 @@ function pendingNamespaceResource(request: NamespaceRequest, operation: Operatio
         region: null,
         createdAt: null,
         status: operation.Status ?? null,
+        unavailableActions: {delete: NAMESPACE_PENDING},
         metadata: {
             provider: 'aws',
             arn: null,
@@ -406,6 +417,11 @@ function operationFailed(operation: Operation, action: string): RuntimeError {
 
 function isServiceId(id: string): boolean {
     return id.startsWith('srv-')
+}
+
+/** A namespace id, or its ARN, which Cloud Map also takes. */
+function isNamespaceId(id: string): boolean {
+    return id.startsWith('ns-') || id.includes(':namespace/')
 }
 
 function listKind(value: string | undefined): Kind | undefined {

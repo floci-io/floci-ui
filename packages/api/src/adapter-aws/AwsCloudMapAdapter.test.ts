@@ -16,7 +16,7 @@ import {
     type ServiceDiscoveryClient,
 } from '@aws-sdk/client-servicediscovery'
 import {AwsCloudMapAdapter} from './AwsCloudMapAdapter'
-import {RuntimeError, ValidationError} from '../cloud-spi/errors'
+import {NotFoundError, RuntimeError, ValidationError} from '../cloud-spi/errors'
 
 type SendHandler = (command: unknown) => Promise<unknown>
 
@@ -387,6 +387,72 @@ describe('AwsCloudMapAdapter create namespace', () => {
         const accepted = namespaceCreate({Status: 'PENDING'})
         await accepted.adapter.create({values: {resourceType: 'privateDnsNamespace', namespaceName: 'Internal_Zone.local', vpc: 'vpc-1'}})
         expect(accepted.count(CreatePrivateDnsNamespaceCommand)).toBe(1)
+    })
+})
+
+/**
+ * A runtime that is still creating a namespace: the create answers op-1 in the
+ * status given, GetNamespace answers NamespaceNotFound as AWS does until the
+ * create completes, and a namespace delete answers op-del, still pending.
+ */
+function pendingRuntime(operation: Record<string, unknown>) {
+    return recordingAdapter(async (command) => {
+        if (command instanceof CreateHttpNamespaceCommand) return {OperationId: 'op-1'}
+        if (command instanceof DeleteNamespaceCommand) return {OperationId: 'op-del'}
+        if (command instanceof GetOperationCommand) {
+            return (command as GetOperationCommand).input.OperationId === 'op-del'
+                ? {Operation: {Id: 'op-del', Type: 'DELETE_NAMESPACE', Status: 'PENDING'}}
+                : {Operation: {Id: 'op-1', Type: 'CREATE_NAMESPACE', ...operation}}
+        }
+        if (command instanceof GetNamespaceCommand) throw sdkError('NamespaceNotFound')
+        return {}
+    })
+}
+
+/** The ids sent to GetNamespace and DeleteNamespace, in order. */
+function namespaceIdsSent(sent: unknown[]): string[][] {
+    return sent.flatMap((command) => {
+        if (command instanceof GetNamespaceCommand) return [['GetNamespace', command.input.Id ?? '']]
+        if (command instanceof DeleteNamespaceCommand) return [['DeleteNamespace', command.input.Id ?? '']]
+        return []
+    })
+}
+
+describe('AwsCloudMapAdapter pending namespace rows', () => {
+    test('a PENDING create that names its namespace offers no delete, and inspect and delete send the namespace id', async () => {
+        const {adapter, sent} = pendingRuntime({Status: 'PENDING', Targets: {NAMESPACE: 'ns-pending0000000001'}})
+
+        const row = await adapter.create({values: {resourceType: 'httpNamespace', namespaceName: 'orders'}})
+
+        expect(row).toMatchObject({id: 'ns-pending0000000001', status: 'PENDING', unavailableActions: {delete: 'Cloud Map is still creating this namespace.'}})
+        sent.length = 0
+        expect(await adapter.get(row.id)).toBeNull()
+        await adapter.delete(row.id)
+        expect(namespaceIdsSent(sent)).toEqual([
+            ['GetNamespace', 'ns-pending0000000001'],
+            ['DeleteNamespace', 'ns-pending0000000001'],
+        ])
+    })
+
+    test('a SUBMITTED create that names no namespace yet offers no delete, and its operation id reaches neither GetNamespace nor DeleteNamespace', async () => {
+        const {adapter, sent} = pendingRuntime({Status: 'SUBMITTED'})
+
+        const row = await adapter.create({values: {resourceType: 'httpNamespace', namespaceName: 'orders'}})
+
+        expect(row).toMatchObject({id: 'op-1', status: 'SUBMITTED', unavailableActions: {delete: 'Cloud Map is still creating this namespace.'}})
+        sent.length = 0
+        expect(await adapter.get(row.id)).toBeNull()
+        await expect(adapter.delete(row.id)).rejects.toBeInstanceOf(NotFoundError)
+        expect(sent).toEqual([])
+    })
+
+    test('a namespace ARN is still read and deleted as a namespace', async () => {
+        const {adapter, sent} = pendingRuntime({Status: 'SUCCESS'})
+
+        expect(await adapter.get(HTTP_NAMESPACE.Arn)).toBeNull()
+        await adapter.delete(HTTP_NAMESPACE.Arn)
+
+        expect(namespaceIdsSent(sent)).toEqual([['GetNamespace', HTTP_NAMESPACE.Arn], ['DeleteNamespace', HTTP_NAMESPACE.Arn]])
     })
 })
 
