@@ -38,13 +38,14 @@ import {regionFromArn} from './arnRegion'
  * A trail's id is its ARN, which every trail call takes in place of the name.
  * An event's id is `event:` and its EventId. Trails are listed with
  * `includeShadowTrails: false`, so a multi-Region trail is listed in its home
- * Region only, the one Region where it can be deleted.
+ * Region only, the one Region where AWS lets it be deleted.
  *
  * The event history is read newest first, four pages of 50, so the list holds
  * the newest 200 events, and an event row says the list is incomplete when
  * LookupEvents still has a page to give. Floci keeps that history in memory and
- * records IAM, STS and S3 calls and Secrets Manager writes there, not CloudTrail's
- * own CreateTrail and DeleteTrail. Events are history: they cannot be deleted.
+ * records IAM and STS calls, S3 bucket calls and the Secrets Manager
+ * `PutSecretValue` and `UpdateSecret` writes there, not CloudTrail's own
+ * CreateTrail and DeleteTrail. Events are history: they cannot be deleted.
  */
 
 const EVENT_PREFIX = 'event:'
