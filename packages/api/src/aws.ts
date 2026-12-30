@@ -40,6 +40,7 @@ import { ECSClient } from "@aws-sdk/client-ecs";
 import { ECRClient } from "@aws-sdk/client-ecr";
 import { CloudFrontClient } from "@aws-sdk/client-cloudfront";
 import { Route53Client } from "@aws-sdk/client-route-53";
+import { ResourceGroupsClient } from "@aws-sdk/client-resource-groups";
 import { SchedulerClient } from "@aws-sdk/client-scheduler";
 import { XRayClient } from "@aws-sdk/client-xray";
 import { STSClient } from "@aws-sdk/client-sts";
@@ -151,6 +152,7 @@ export type AwsClients = {
   glue: GlueClient;
   efs: EFSClient;
   autoScaling: AutoScalingClient;
+  resourceGroups: ResourceGroupsClient;
   organizations: OrganizationsClient;
   xray: XRayClient;
   dsql: DSQLClient;
@@ -210,6 +212,7 @@ function buildClients(accountId: string, region: string): AwsClients {
     glue: readingOverpreciseEpochs(new GlueClient(base)),
     efs: new EFSClient(base),
     autoScaling: new AutoScalingClient(base),
+    resourceGroups: new ResourceGroupsClient(base),
     organizations: new OrganizationsClient(base),
     xray: new XRayClient(base),
     dsql: new DSQLClient(base),

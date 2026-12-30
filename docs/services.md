@@ -40,7 +40,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Integration | Scheduler (AWS: EventBridge Scheduler, GCP: Cloud Scheduler) | ✅ | – | ✅ | – |
 | Integration | Task Queues (GCP: Cloud Tasks) | – | – | ✅ | – |
 | Integration | Workflows (AWS: Step Functions) | ✅ | – | – | – |
-| Provisioning | Resource Groups | – | ✅ | – | – |
+| Provisioning | Resource Groups | ✅ | ✅ | – | – |
 | Provisioning | Infrastructure as Code (AWS: CloudFormation, Azure: ARM Deployments) | ✅ | 👁 | – | – |
 | Provisioning | Configuration (AWS: AppConfig, Azure: App Configuration) | ✅ | ✅ | – | – |
 | Provisioning | CI/CD (AWS: CodeBuild) | ✅ | – | – | – |
@@ -57,7 +57,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Security | Payment Cryptography | ✅ | – | – | – |
 | Security | Parameters (AWS: Parameter Store) | ✅ | – | – | – |
 | Observability | Logs (AWS: CloudWatch Logs, GCP: Cloud Logging) | ✅ | – | ✅ | – |
-| Observability | Monitoring (AWS: CloudWatch, Azure: Azure Monitor, GCP: Cloud Monitoring) | ✅ | ✅ | ✅ ✅ |
+| Observability | Monitoring (AWS: CloudWatch, Azure: Azure Monitor, GCP: Cloud Monitoring) | ✅ | ✅ | ✅ | ✅ |
 | Observability | Tracing (AWS: X-Ray) | 👁 | – | – | – |
 | Observability | Operations (OCI: Work Requests) | – | – | – | 👁 |
 
@@ -68,6 +68,8 @@ AWS X-Ray lists the traces of the last hour, filtered by a search box, and inspe
 AWS EventBridge Scheduler list, inspect, create, and delete are verified with SDK-mocked adapter tests. Live Floci runtime integration has not been exercised.
 
 AWS EventBridge V2 event buses and SQS subscribers: list, inspect, create, and delete are verified with SDK-mocked adapter tests. Live Floci runtime integration has not been exercised.
+
+AWS Resource Groups lists the groups of the account and Region, creates a tag-query group from a name, a tag key and optional values, and deletes a group. The query covers every supported resource type, the only kind Floci answers, and a key without values matches any value of it. Inspect shows the group's query and the ARNs of the resources it holds; a group made from a service configuration, such as an EC2 capacity reservation pool, inspects with no query. It wires `ListGroups`, `GetGroup`, `GetGroupQuery`, `CreateGroup`, `DeleteGroup` and `ListGroupResources`. Group tags, query and description updates, and creating capacity pools or changing their members are not offered. List, inspect, create, and delete are verified with SDK-mocked adapter tests. Live Floci runtime integration has not been exercised.
 
 Azure Resource Groups list, inspect, create, and delete are verified with adapter tests and against Floci-AZ `latest` and `nightly`. Create refuses a name that is taken, in any case, instead of updating that group. Deleting a group removes the resources inside it only when the runtime is configured to cascade, as Azure does.
 

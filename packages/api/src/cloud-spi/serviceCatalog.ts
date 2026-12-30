@@ -420,7 +420,7 @@ export const SERVICE_CATALOG = {
         displayName: 'Resource Groups',
         description: 'Create and delete the groups that hold related resources.',
         descriptionByCloud: {azure: 'Create and delete the resource groups every Azure resource lives in.'},
-        docsSlugByCloud: {azure: 'arm'},
+        docsSlugByCloud: {aws: 'resource-groups', azure: 'arm'},
         iconKey: 'iac',
         group: 'Provisioning',
         order: 5,

@@ -9,6 +9,21 @@ export const AZURE_RESOURCE_GROUP_NAME_MESSAGE =
     '1 to 90 letters, digits, underscores, hyphens, periods and parentheses, not ending in a period.'
 export const AZURE_RESOURCE_GROUP_LOCATIONS = ['eastus', 'eastus2', 'westus', 'westus2', 'westeurope', 'northeurope'] as const
 
+/**
+ * AWS's naming rule for a resource group: 1 to 300 letters, digits, hyphens,
+ * periods and underscores. A name that starts with AWS, in any case, is reserved.
+ */
+export const AWS_RESOURCE_GROUP_NAME_PATTERN = '^(?![aA][wW][sS])[a-zA-Z0-9_.\\-]{1,300}$'
+export const AWS_RESOURCE_GROUP_NAME_MESSAGE =
+    '1 to 300 letters, digits, hyphens, periods and underscores, not starting with AWS.'
+/** CreateGroup's rule for a description. */
+export const AWS_RESOURCE_GROUP_DESCRIPTION_PATTERN = '^[\\sa-zA-Z0-9_.\\-]{0,1024}$'
+export const AWS_RESOURCE_GROUP_DESCRIPTION_MESSAGE =
+    'Up to 1024 letters, digits, spaces, hyphens, periods and underscores.'
+/** The longest tag key and tag value AWS allows. */
+export const AWS_TAG_KEY_MAX_LENGTH = 128
+export const AWS_TAG_VALUE_MAX_LENGTH = 256
+
 const columns: TableColumnSchema[] = [
     {name: 'name', label: 'Name'},
     {name: 'region', label: 'Location'},
@@ -62,5 +77,80 @@ export function azureResourceGroupsSchema(): ServiceSchema {
         capabilities: {resourceActions},
         filters,
         columns,
+    }
+}
+
+const awsColumns: TableColumnSchema[] = [
+    {name: 'name', label: 'Name'},
+    {name: 'description', label: 'Description', path: 'metadata.description', emptyText: '-'},
+    {name: 'arn', label: 'ARN', path: 'metadata.arn', format: 'code'},
+]
+
+const awsResourceActions: CapabilitySchema<ResourceActionName>[] = [
+    {name: 'list', label: 'List resource groups', enabled: true, status: 'available', runtimeRequired: true},
+    {name: 'create', label: 'Create tag-query group', enabled: true, status: 'available', runtimeRequired: true},
+    {name: 'delete', label: 'Delete', enabled: true, status: 'available', runtimeRequired: true},
+    {name: 'inspect', label: 'Inspect', enabled: true, status: 'available', runtimeRequired: true},
+]
+
+/**
+ * The resource groups of the account and Region. A tag-query group holds the
+ * resources whose tags match its query, so the console creates one from a tag
+ * key and its values, and inspect lists what the query matches now.
+ */
+export function awsResourceGroupsSchema(): ServiceSchema {
+    return {
+        cloud: 'aws',
+        service: 'resourcegroups',
+        displayName: 'Resource Groups',
+        resourceName: 'resource groups',
+        fields: [
+            {
+                name: 'name',
+                label: 'Group name',
+                type: 'text',
+                required: true,
+                group: 'Required',
+                validation: {
+                    pattern: AWS_RESOURCE_GROUP_NAME_PATTERN,
+                    minLength: 1,
+                    maxLength: 300,
+                    message: AWS_RESOURCE_GROUP_NAME_MESSAGE,
+                },
+            },
+            {
+                name: 'tagKey',
+                label: 'Tag key',
+                type: 'text',
+                required: true,
+                group: 'Required',
+                description: 'The group holds the resources tagged with this key.',
+                validation: {minLength: 1, maxLength: AWS_TAG_KEY_MAX_LENGTH},
+            },
+            {
+                name: 'tagValues',
+                label: 'Tag values',
+                type: 'text',
+                required: false,
+                group: 'Optional',
+                description: 'Comma-separated. A resource matches when its tag has one of them. Leave empty to match any value.',
+            },
+            {
+                name: 'description',
+                label: 'Description',
+                type: 'text',
+                required: false,
+                group: 'Optional',
+                validation: {
+                    pattern: AWS_RESOURCE_GROUP_DESCRIPTION_PATTERN,
+                    maxLength: 1024,
+                    message: AWS_RESOURCE_GROUP_DESCRIPTION_MESSAGE,
+                },
+            },
+        ],
+        actions: ['list', 'create', 'delete', 'inspect'],
+        capabilities: {resourceActions: awsResourceActions},
+        filters,
+        columns: awsColumns,
     }
 }
