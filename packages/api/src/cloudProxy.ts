@@ -120,6 +120,7 @@ import {AwsAutoScalingAdapter} from './adapter-aws/AwsAutoScalingAdapter'
 import {AwsResourceGroupsAdapter} from './adapter-aws/AwsResourceGroupsAdapter'
 import {AwsOrganizationsAdapter} from './adapter-aws/AwsOrganizationsAdapter'
 import {AwsXrayAdapter} from './adapter-aws/AwsXrayAdapter'
+import {AwsBackupAdapter} from './adapter-aws/AwsBackupAdapter'
 import {awsClientsForAccount, resolveAccountId, resolveRegion} from './aws'
 import {createEc2Service} from './services/ec2'
 import {createEksService} from './services/eks'
@@ -183,6 +184,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new AwsResourceGroupsAdapter(clients.resourceGroups),
         new AwsOrganizationsAdapter(clients.organizations),
         new AwsXrayAdapter(clients.xray, awsRegion),
+        new AwsBackupAdapter(clients.backup),
         new AzureStorageAdapter(),
         new AzureCommunicationEmailAdapter(),
         new AzureTableAdapter(),

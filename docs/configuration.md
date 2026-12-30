@@ -18,6 +18,7 @@ Set in `packages/api/.env` (defaults shown).
 | `FLOCI_AZURE_ACCOUNT_KEY` | the well-known `devstoreaccount1` development key. The key of `FLOCI_AZURE_ACCOUNT_NAME` that the API signs its Blob, Queue and Table requests with (Shared Key), so the storage views keep working when floci-az refuses anonymous storage requests (`parity-overrides.strict-storage-access`) or checks the key (`strict-storage-keys`). Set it when floci-az has a configured or regenerated key for the account. It stays on the API server and never reaches the browser |
 | `FLOCI_INFO_URL` | unset. The emulator's `/_floci/info` manifest; the console takes the defaults it declares (Azure storage account, subscription, location) for any variable left unset |
 | `FLOCI_GCP_PROJECT` / `_LOCATION` | `floci-local` / `us-central1` |
+| `FLOCI_GCP_BILLING_ACCOUNT` | `000000-000000-000000`: the billing account whose budgets the console lists and creates |
 | `FLOCI_OCI_REGION` | `us-ashburn-1` |
 | `FLOCI_OCI_TENANCY_ID` | Floci-OCI's built-in tenancy |
 | `FLOCI_OCI_NAMESPACE` | unset, discovered from the runtime |

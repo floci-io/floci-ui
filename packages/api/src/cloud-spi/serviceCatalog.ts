@@ -491,6 +491,14 @@ export const SERVICE_CATALOG = {
         group: 'Provisioning',
         order: 60,
     },
+    backup: {
+        displayName: 'Backup',
+        description: 'Create and delete backup vaults, and browse and delete backup plans.',
+        docsSlugByCloud: {aws: 'backup'},
+        iconKey: 'storage',
+        group: 'Provisioning',
+        order: 70,
+    },
     cicd: {
         displayName: 'CI/CD',
         displayNameByCloud: {aws: 'CodeBuild'},
