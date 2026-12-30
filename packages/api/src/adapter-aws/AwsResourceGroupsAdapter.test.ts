@@ -349,6 +349,43 @@ describe('AwsResourceGroupsAdapter create', () => {
         expect(resource.metadata).toMatchObject({description: null, queryType: null, query: null})
     })
 
+    test('reads a null tagValues or description as omitted, as it reads a blank one', async () => {
+        const inputs: unknown[] = []
+        const adapter = createAdapter(async (command) => {
+            inputs.push((command as CreateGroupCommand).input)
+            return {Group: {GroupArn: GROUP_ARN, Name: 'dev'}}
+        })
+
+        await adapter.create({values: {name: 'dev', tagKey: 'env', tagValues: null, description: null}})
+
+        expect(inputs).toEqual([{
+            Name: 'dev',
+            ResourceQuery: {Type: 'TAG_FILTERS_1_0', Query: '{"ResourceTypeFilters":["AWS::AllSupported"],"TagFilters":[{"Key":"env"}]}'},
+        }])
+    })
+
+    test('refuses a tagValues or description that is not a string, before any request', async () => {
+        const sent: unknown[] = []
+        const adapter = createAdapter(async (command) => {
+            sent.push(command)
+            return {Group: {GroupArn: GROUP_ARN, Name: 'dev'}}
+        })
+
+        // Read as blank, ["prod"] would make a group of every value of the key.
+        for (const tagValues of [['prod'], 5, true, {prod: true}]) {
+            const failure = await adapter.create({values: {name: 'dev', tagKey: 'env', tagValues}}).catch((error: unknown) => error)
+            expect(failure).toBeInstanceOf(ValidationError)
+            expect((failure as Error).message).toBe('tagValues must be a string of comma-separated values')
+        }
+        for (const description of [['dev stack'], 42, false, {text: 'dev stack'}]) {
+            const failure = await adapter.create({values: {name: 'dev', tagKey: 'env', tagValues: 'prod', description}})
+                .catch((error: unknown) => error)
+            expect(failure).toBeInstanceOf(ValidationError)
+            expect((failure as Error).message).toBe('description must be a string')
+        }
+        expect(sent).toEqual([])
+    })
+
     test('fails instead of inventing a group when the runtime returns no ARN', async () => {
         const adapter = createAdapter(async () => ({Group: {Name: 'dev'}}))
 

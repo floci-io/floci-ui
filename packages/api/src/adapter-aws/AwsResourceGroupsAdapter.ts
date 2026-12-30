@@ -181,7 +181,8 @@ function tagQuery(keyValue: unknown, valuesValue: unknown): GroupResourceQuery {
     if (key.length > AWS_TAG_KEY_MAX_LENGTH) {
         throw new ValidationError(`tagKey must be at most ${AWS_TAG_KEY_MAX_LENGTH} characters`)
     }
-    const values = text(valuesValue).split(',').map((value) => value.trim()).filter(Boolean)
+    const values = optionalText(valuesValue, 'tagValues must be a string of comma-separated values')
+        .split(',').map((value) => value.trim()).filter(Boolean)
     if (values.some((value) => value.length > AWS_TAG_VALUE_MAX_LENGTH)) {
         throw new ValidationError(`Each tag value must be at most ${AWS_TAG_VALUE_MAX_LENGTH} characters`)
     }
@@ -204,7 +205,7 @@ function groupName(value: unknown): string {
 }
 
 function optionalDescription(value: unknown): string | undefined {
-    const description = text(value)
+    const description = optionalText(value, 'description must be a string')
     if (!description) return undefined
     if (!new RegExp(AWS_RESOURCE_GROUP_DESCRIPTION_PATTERN).test(description)) {
         throw new ValidationError(`description is invalid. ${AWS_RESOURCE_GROUP_DESCRIPTION_MESSAGE}`)
@@ -214,6 +215,17 @@ function optionalDescription(value: unknown): string | undefined {
 
 function text(value: unknown): string {
     return typeof value === 'string' ? value.trim() : ''
+}
+
+/**
+ * An optional string, trimmed. An omitted value (undefined or null) reads as
+ * blank. Any other value that is not a string is refused with the refusal given,
+ * because reading it as blank would widen the tag query or drop the description.
+ */
+function optionalText(value: unknown, refusal: string): string {
+    if (value === undefined || value === null) return ''
+    if (typeof value !== 'string') throw new ValidationError(refusal)
+    return value.trim()
 }
 
 /** The name a group ARN ends with: arn:aws:resource-groups:<region>:<account>:group/<name>. */
