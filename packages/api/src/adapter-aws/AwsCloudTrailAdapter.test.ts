@@ -17,6 +17,7 @@ import {AwsCloudTrailAdapter} from './AwsCloudTrailAdapter'
 import {mapAwsSdkError} from './awsErrors'
 import {awsCloudTrailSchema} from '../cloud-spi/cloudtrailSchema'
 import {NotSupportedError, RuntimeError, ValidationError, toHttpError} from '../cloud-spi/errors'
+import {awsStorageSchema} from '../cloud-spi/storageSchema'
 
 type SendHandler = (command: unknown) => Promise<unknown>
 
@@ -528,7 +529,7 @@ describe('AwsCloudTrailAdapter create', () => {
     })
 
     test('refuses an invalid bucket name before any request', async () => {
-        for (const s3BucketName of ['', 'ab', 'Audit-Logs', 'audit_logs', '-audit', 'audit-', 'a'.repeat(64), 'a..b', '192.168.1.1']) {
+        for (const s3BucketName of ['', 'ab', 'Audit-Logs', 'audit_logs', '-audit', 'audit-', 'a'.repeat(64), 'a..b', '192.168.1.1', 'a.-b', 'a-.b', 'bucket--x-s3', 'bucket-s3alias']) {
             const {adapter, sent} = recording()
             await expect(adapter.create({values: {name: 'audit-trail', s3BucketName}})).rejects.toBeInstanceOf(ValidationError)
             expect({s3BucketName, sent}).toEqual({s3BucketName, sent: []})
@@ -563,8 +564,16 @@ describe('AwsCloudTrailAdapter create', () => {
         expect(bucketOk('a'.repeat(64))).toBe(false)
         expect(bucketOk('a..b')).toBe(false)
         expect(bucketOk('192.168.1.1')).toBe(false)
+        expect(bucketOk('a.-b')).toBe(false)
+        expect(bucketOk('a-.b')).toBe(false)
+        expect(bucketOk('bucket--x-s3')).toBe(false)
+        expect(bucketOk('bucket-s3alias')).toBe(false)
         expect(bucketOk('a.b')).toBe(true)
         expect(bucketOk('192.168.1.1a')).toBe(true)
+
+        // The bucket rule is the one the console's own S3 create form uses.
+        const s3Form = awsStorageSchema().fields.find((field) => field.name === 'bucketName')!
+        expect(fields.find((field) => field.name === 's3BucketName')!.validation!.pattern).toBe(s3Form.validation!.pattern)
     })
 
     test('a taken name reaches the console as a 409 with the runtime message', async () => {

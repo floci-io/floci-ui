@@ -15,11 +15,15 @@ export const AWS_CLOUDTRAIL_TRAIL_NAME_MESSAGE =
 
 /**
  * S3 bucket names: 3 to 63 lowercase letters, numbers, periods or hyphens, starting and ending with a
- * letter or number, with no two periods in a row and not in IP address format.
+ * letter or number, with no two periods in a row, no hyphen next to a period, not in IP address format
+ * and not ending in --x-s3 or -s3alias.
+ *
+ * <p>This is the rule of the console's own S3 create form, copied verbatim from the bucketName field in
+ * packages/api/src/cloud-spi/storageSchema.ts. The two must match.
  */
-export const AWS_CLOUDTRAIL_BUCKET_NAME_PATTERN = '^(?!\\d+\\.\\d+\\.\\d+\\.\\d+$)(?!.*\\.\\.)[a-z0-9][a-z0-9.\\-]{1,61}[a-z0-9]$'
+export const AWS_CLOUDTRAIL_BUCKET_NAME_PATTERN = '^(?!\\d+\\.\\d+\\.\\d+\\.\\d+$)(?!.*\\.\\.)(?!.*\\.-)(?!.*-\\.)(?!.*--x-s3$)(?!.*-s3alias$)[a-z0-9][a-z0-9.\\-]{1,61}[a-z0-9]$'
 export const AWS_CLOUDTRAIL_BUCKET_NAME_MESSAGE =
-    'Use 3 to 63 lowercase letters, numbers, periods, or hyphens, starting and ending with a letter or number, with no two periods in a row and not an IP address.'
+    'Use 3 to 63 lowercase letters, numbers, periods, or hyphens, starting and ending with a letter or number, with no two periods in a row, no hyphen next to a period, not an IP address, and not ending in --x-s3 or -s3alias.'
 
 const awsCloudTrailColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Name'},
