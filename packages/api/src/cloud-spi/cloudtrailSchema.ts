@@ -44,7 +44,7 @@ const awsCloudTrailFilters: FieldSchema[] = [
         description: 'Leave unset to list trails and the event history together.',
         options: [
             {label: 'Trails', value: 'trails'},
-            {label: 'Event history', value: 'events'},
+            {label: 'Event history (newest 200)', value: 'events'},
         ],
     },
 ]
