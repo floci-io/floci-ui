@@ -1,8 +1,11 @@
 import type {CapabilitySchema, ResourceActionName, ServiceSchema, TableColumnSchema} from './types'
 
-/** Pipe names: 1-64 letters, numbers, periods, hyphens or underscores, as CreatePipe documents. */
-export const AWS_PIPE_NAME_PATTERN = '^[\\.\\-_A-Za-z0-9]{1,64}$'
-export const AWS_PIPE_NAME_MESSAGE = 'Use 1-64 letters, numbers, periods, hyphens, or underscores.'
+/**
+ * Pipe names: 1-64 letters, numbers, periods, hyphens or underscores, as CreatePipe documents.
+ * `.` and `..` match that pattern but cannot be addressed in a URL path, so they are left out.
+ */
+export const AWS_PIPE_NAME_PATTERN = '^(?!\\.{1,2}$)[\\.\\-_A-Za-z0-9]{1,64}$'
+export const AWS_PIPE_NAME_MESSAGE = 'Use 1-64 letters, numbers, periods, hyphens, or underscores, and not only periods.'
 
 export const AWS_PIPE_DESIRED_STATES = ['RUNNING', 'STOPPED']
 
@@ -51,14 +54,14 @@ export function awsPipesSchema(): ServiceSchema {
                 label: 'Source ARN',
                 type: 'text',
                 required: true,
-                description: 'An SQS queue, Kinesis stream, DynamoDB stream or Kafka topic ARN.',
+                description: 'An SQS queue, Kinesis stream or DynamoDB stream ARN. Kafka sources need parameters the console does not offer.',
             },
             {
                 name: 'target',
                 label: 'Target ARN',
                 type: 'text',
                 required: true,
-                description: 'A Lambda function, SQS queue, SNS topic, event bus, Kinesis stream or Step Functions state machine ARN.',
+                description: 'A Lambda function, SQS standard queue, SNS topic or event bus ARN. Kinesis streams, FIFO queues and the other targets need parameters the console does not offer.',
             },
             {name: 'roleArn', label: 'Role ARN', type: 'text', required: true, description: 'The role the pipe assumes.'},
             {

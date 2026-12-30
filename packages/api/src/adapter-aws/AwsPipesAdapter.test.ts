@@ -219,6 +219,8 @@ describe('AwsPipesAdapter create', () => {
         for (const values of [
             {...VALID_VALUES, name: ''},
             {...VALID_VALUES, name: 'bad name'},
+            {...VALID_VALUES, name: '.'},
+            {...VALID_VALUES, name: '..'},
             {...VALID_VALUES, name: 'x'.repeat(65)},
             {...VALID_VALUES, source: ' '},
             {...VALID_VALUES, target: undefined},
