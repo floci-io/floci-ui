@@ -37,7 +37,7 @@ const awsCloudTrailFilters: FieldSchema[] = [
         label: 'Search',
         type: 'text',
         required: false,
-        description: 'Matches part of a trail\'s name, ARN or bucket, or of an event\'s name, source, user or id, in any case. Events are searched among the newest 200.',
+        description: 'Matches part of a trail\'s name, ARN or bucket, or of an event\'s name, source, user, id or resource names, in any case. Events are searched among the newest 200.',
     },
     {
         name: 'kind',

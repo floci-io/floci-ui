@@ -270,6 +270,21 @@ describe('AwsCloudTrailAdapter list', () => {
         expect(await adapter.list({search: 'nothing-like-it'})).toEqual([])
     })
 
+    test('search also matches the names of the resources an event names', async () => {
+        const policy = event('4d0b4a3c-0000-4000-8000-000000000003', 'PutBucketPolicy', {
+            Resources: [{ResourceType: 'AWS::S3::Bucket', ResourceName: 'Audit-Source'}],
+        })
+        const adapter = createAdapter(async (command) => {
+            if (command instanceof LookupEventsCommand) return {Events: [policy, BUCKET_EVENT]}
+            return {}
+        })
+
+        const resources = await adapter.list({search: 'audit-source', filters: {kind: 'events'}})
+
+        expect(resources.map((resource) => resource.name)).toEqual(['PutBucketPolicy'])
+        expect(resources[0]!.metadata.resources).toEqual([{type: 'AWS::S3::Bucket', name: 'Audit-Source'}])
+    })
+
     test('search sends no lookup attribute: it filters the window it read', async () => {
         const {adapter, sent} = recording(listHandler)
 

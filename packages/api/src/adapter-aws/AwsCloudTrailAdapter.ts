@@ -318,7 +318,8 @@ function bucketName(value: unknown): string {
 
 function matches(resource: CloudResource, search: string): boolean {
     const metadata = resource.metadata
-    return [resource.name, metadata.arn, metadata.s3BucketName, metadata.eventSource, metadata.username, metadata.eventId]
+    const resourceNames = ((metadata.resources as {name: string | null}[] | undefined) ?? []).map((item) => item.name)
+    return [resource.name, metadata.arn, metadata.s3BucketName, metadata.eventSource, metadata.username, metadata.eventId, ...resourceNames]
         .some((value) => typeof value === 'string' && value.toLowerCase().includes(search))
 }
 
