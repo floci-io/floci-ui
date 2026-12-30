@@ -1,6 +1,7 @@
 import {OciNoSqlAdapter} from './adapter-oci/OciNoSqlAdapter'
 import {OciNetworkingAdapter} from './adapter-oci/OciNetworkingAdapter'
 import {OciComputeAdapter} from './adapter-oci/OciComputeAdapter'
+import {OciContainerInstancesAdapter} from './adapter-oci/OciContainerInstancesAdapter'
 import {AzureMonitorAdapter} from './adapter-azure/AzureMonitorAdapter'
 import {AzureSearchAdapter} from './adapter-azure/AzureSearchAdapter'
 import {CloudAdapterRegistry} from './registry/CloudAdapterRegistry'
@@ -25,6 +26,7 @@ import {AzureCacheAdapter} from './adapter-azure/AzureCacheAdapter'
 import {AzureApiManagementAdapter} from './adapter-azure/AzureApiManagementAdapter'
 import {AzureEventGridAdapter} from './adapter-azure/AzureEventGridAdapter'
 import {AzureContainerAppsAdapter} from './adapter-azure/AzureContainerAppsAdapter'
+import {AzureWebAppsAdapter} from './adapter-azure/AzureWebAppsAdapter'
 import {AzureComputeAdapter} from './adapter-azure/AzureComputeAdapter'
 import {AzureNetworkingAdapter} from './adapter-azure/AzureNetworkingAdapter'
 import {GcpStorageAdapter} from './adapter-gcp/GcpStorageAdapter'
@@ -38,6 +40,7 @@ import {GcpCloudRunAdapter} from './adapter-gcp/GcpCloudRunAdapter'
 import {GcpPubSubAdapter} from './adapter-gcp/GcpPubSubAdapter'
 import {GcpBillingBudgetsAdapter} from './adapter-gcp/GcpBillingBudgetsAdapter'
 import {GcpResourceManagerAdapter} from './adapter-gcp/GcpResourceManagerAdapter'
+import {GcpServiceUsageAdapter} from './adapter-gcp/GcpServiceUsageAdapter'
 import {GcpSecretManagerAdapter} from './adapter-gcp/GcpSecretManagerAdapter'
 import {GcpSchedulerAdapter} from './adapter-gcp/GcpSchedulerAdapter'
 import {GcpEventarcAdapter} from './adapter-gcp/GcpEventarcAdapter'
@@ -62,9 +65,11 @@ import {OciDatabaseAdapter} from './adapter-oci/OciDatabaseAdapter'
 import {OciWorkRequestsAdapter} from './adapter-oci/OciWorkRequestsAdapter'
 import {OciOrganizationsAdapter} from './adapter-oci/OciOrganizationsAdapter'
 import {OciGovernanceRulesAdapter} from './adapter-oci/OciGovernanceRulesAdapter'
+import {OciMonitoringAdapter} from './adapter-oci/OciMonitoringAdapter'
 import {OciNotificationsAdapter} from './adapter-oci/OciNotificationsAdapter'
 import {OciLoadBalancerAdapter} from './adapter-oci/OciLoadBalancerAdapter'
 import {OciDnsAdapter} from './adapter-oci/OciDnsAdapter'
+import {OciArtifactsAdapter} from './adapter-oci/OciArtifactsAdapter'
 import {AwsSqsAdapter} from './adapter-aws/AwsSqsAdapter'
 import {AwsSnsAdapter} from './adapter-aws/AwsSnsAdapter'
 import {AwsCloudWatchAdapter} from './adapter-aws/AwsCloudWatchAdapter'
@@ -102,6 +107,7 @@ import {AzureCommunicationEmailAdapter} from './adapter-azure/AzureCommunication
 import {AwsAppConfigAdapter} from './adapter-aws/AwsAppConfigAdapter'
 import {AwsKinesisAdapter} from './adapter-aws/AwsKinesisAdapter'
 import {AwsMskAdapter} from './adapter-aws/AwsMskAdapter'
+import {AwsFirehoseAdapter} from './adapter-aws/AwsFirehoseAdapter'
 import {AwsSageMakerAdapter} from './adapter-aws/AwsSageMakerAdapter'
 import {AwsEcsAdapter} from './adapter-aws/AwsEcsAdapter'
 import {AwsRegistryAdapter} from './adapter-aws/AwsRegistryAdapter'
@@ -114,6 +120,7 @@ import {AwsEfsAdapter} from './adapter-aws/AwsEfsAdapter'
 import {AwsAutoScalingAdapter} from './adapter-aws/AwsAutoScalingAdapter'
 import {AwsOrganizationsAdapter} from './adapter-aws/AwsOrganizationsAdapter'
 import {AwsXrayAdapter} from './adapter-aws/AwsXrayAdapter'
+import {AwsBackupAdapter} from './adapter-aws/AwsBackupAdapter'
 import {awsClientsForAccount, resolveAccountId, resolveRegion} from './aws'
 import {createEc2Service} from './services/ec2'
 import {createEksService} from './services/eks'
@@ -164,6 +171,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new AwsAppConfigAdapter(clients.appConfig),
         new AwsKinesisAdapter(clients.kinesis),
         new AwsMskAdapter(clients.kafka),
+        new AwsFirehoseAdapter(clients.firehose),
         new AwsSageMakerAdapter(clients.sagemaker),
         new AwsEcsAdapter(clients.ecs),
         new AwsRegistryAdapter(clients.ecr),
@@ -176,6 +184,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new AwsAutoScalingAdapter(clients.autoScaling, awsRegion),
         new AwsOrganizationsAdapter(clients.organizations),
         new AwsXrayAdapter(clients.xray, awsRegion),
+        new AwsBackupAdapter(clients.backup),
         new AzureStorageAdapter(),
         new AzureCommunicationEmailAdapter(),
         new AzureTableAdapter(),
@@ -185,6 +194,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new AzureDatabaseAdapter(),
         new AzureAksAdapter(),
         new AzureContainerAppsAdapter(),
+        new AzureWebAppsAdapter(),
         new AzureRegistryAdapter(),
         new AzureCacheAdapter(),
         new AzureMonitorAdapter(),
@@ -205,6 +215,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new GcpPubSubAdapter(),
         new GcpSecretManagerAdapter(),
         new GcpResourceManagerAdapter(),
+        new GcpServiceUsageAdapter(),
         new GcpBillingBudgetsAdapter(),
         new GcpSchedulerAdapter(),
         new GcpEventarcAdapter(),
@@ -229,12 +240,15 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new OciNoSqlAdapter(),
         new OciNetworkingAdapter(),
         new OciComputeAdapter(),
+        new OciContainerInstancesAdapter(),
         new OciWorkRequestsAdapter(),
         new OciOrganizationsAdapter(),
         new OciGovernanceRulesAdapter(),
+        new OciMonitoringAdapter(),
         new OciNotificationsAdapter(),
         new OciLoadBalancerAdapter(),
         new OciDnsAdapter(),
+        new OciArtifactsAdapter(),
         new AwsSqsAdapter(clients.sqs, awsRegion),
         new AwsSnsAdapter(clients.sns),
         new AwsCloudWatchAdapter(clients.cloudwatch),

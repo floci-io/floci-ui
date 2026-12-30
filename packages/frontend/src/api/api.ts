@@ -116,8 +116,10 @@ export const apiEndpointKeys = {
     },
     childCollections: {
       list: "clouds.services.childCollections.list",
+      delete: "clouds.services.childCollections.delete",
       items: {
         list: "clouds.services.childCollections.items.list",
+        delete: "clouds.services.childCollections.items.delete",
       },
       flatItems: {
         list: "clouds.services.childCollections.flatItems.list",
@@ -422,7 +424,7 @@ export const endpointRegistry: EndpointRegistry = new Map([
   [
     apiEndpointKeys.clouds.resources.power,
     {
-      path: "/clouds/:cloud/services/compute/resources/:id/:action",
+      path: "/clouds/:cloud/services/:service/resources/:id/:action",
       method: "POST",
       telemetry: { service: "compute" },
     },
@@ -992,10 +994,26 @@ export const endpointRegistry: EndpointRegistry = new Map([
     },
   ],
   [
+    apiEndpointKeys.clouds.childCollections.delete,
+    {
+      path: "/clouds/:cloud/services/:service/resources/:id/collections/:cid",
+      method: "DELETE",
+      telemetry: { service: "cloud-proxy" },
+    },
+  ],
+  [
     apiEndpointKeys.clouds.childCollections.items.list,
     {
       path: "/clouds/:cloud/services/:service/resources/:id/collections/:cid/items",
       method: "GET",
+      telemetry: { service: "cloud-proxy" },
+    },
+  ],
+  [
+    apiEndpointKeys.clouds.childCollections.items.delete,
+    {
+      path: "/clouds/:cloud/services/:service/resources/:id/collections/:cid/items/:itemId",
+      method: "DELETE",
       telemetry: { service: "cloud-proxy" },
     },
   ],

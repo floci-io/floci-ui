@@ -178,3 +178,85 @@ export function azureRegistrySchema(): ServiceSchema {
         columns: azureRegistryColumns,
     }
 }
+
+/** OCIR repository names follow the registry grammar: lowercase runs joined by `.`, `_`, `__` or hyphens, and `/` between path components. */
+export const OCIR_REPOSITORY_NAME_PATTERN = '^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*(?:/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*)*$'
+export const OCIR_REPOSITORY_NAME_MAX_LENGTH = 255
+
+const ociRegistryColumns: TableColumnSchema[] = [
+    {name: 'name', label: 'Repository'},
+    {name: 'imageCount', label: 'Images', path: 'metadata.imageCount'},
+    {name: 'layerCount', label: 'Layers', path: 'metadata.layerCount'},
+    {name: 'layersSizeInBytes', label: 'Size', path: 'metadata.layersSizeInBytes', format: 'bytes'},
+    {name: 'isPublic', label: 'Public', path: 'metadata.isPublic', format: 'boolean'},
+    {name: 'isImmutable', label: 'Immutable', path: 'metadata.isImmutable', format: 'boolean', emptyText: '-'},
+    {name: 'createdAt', label: 'Created', format: 'datetime'},
+]
+
+export function ociRegistrySchema(): ServiceSchema {
+    return {
+        cloud: 'oci',
+        service: 'registry',
+        displayName: 'Container Registry',
+        resourceName: 'repositories',
+        fields: [
+            {
+                name: 'name',
+                label: 'Repository name',
+                type: 'text',
+                required: true,
+                span: true,
+                description: 'Lowercase letters and digits joined by . _ - or /, e.g. project/app.',
+                validation: {
+                    pattern: OCIR_REPOSITORY_NAME_PATTERN,
+                    minLength: 1,
+                    maxLength: OCIR_REPOSITORY_NAME_MAX_LENGTH,
+                    message: 'Use lowercase letters and digits separated by single dots, underscores, hyphens or slashes.',
+                },
+            },
+            {
+                name: 'isPublic',
+                label: 'Access',
+                type: 'select',
+                required: false,
+                defaultValue: 'false',
+                options: [
+                    {label: 'Private', value: 'false'},
+                    {label: 'Public', value: 'true'},
+                ],
+            },
+            {
+                name: 'isImmutable',
+                label: 'Tag mutability',
+                type: 'select',
+                required: false,
+                defaultValue: 'false',
+                description: 'An immutable repository refuses a push that would move an existing tag.',
+                options: [
+                    {label: 'Mutable', value: 'false'},
+                    {label: 'Immutable', value: 'true'},
+                ],
+            },
+        ],
+        actions: ['list', 'create', 'delete', 'inspect'],
+        capabilities: {
+            resourceActions: [
+                {name: 'list', label: 'List repositories', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'create', label: 'Create repository', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'delete', label: 'Delete repository and its images', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'inspect', label: 'Inspect repository', enabled: true, status: 'available', runtimeRequired: true},
+            ],
+            // A repository holds images, and an image holds the versions (tags) that point at it.
+            collectionActions: [
+                {name: 'list', label: 'List images', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'delete', label: 'Delete image', enabled: true, status: 'available', runtimeRequired: true},
+            ],
+            itemActions: [
+                {name: 'list', label: 'List versions', enabled: true, status: 'available', runtimeRequired: true},
+                {name: 'delete', label: 'Remove version', enabled: true, status: 'available', runtimeRequired: true},
+            ],
+        },
+        filters: registryFilters,
+        columns: ociRegistryColumns,
+    }
+}

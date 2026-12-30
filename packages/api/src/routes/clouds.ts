@@ -15,7 +15,7 @@ import type {
     SqlConnectionInput,
     StreamCursorType,
 } from '../cloud-spi/types'
-import {COMPUTE_POWER_ACTIONS, MAX_QUERY_LOG_GROUPS} from '../cloud-spi/types'
+import {COMPUTE_POWER_ACTIONS, MAX_QUERY_LOG_GROUPS, POWER_SERVICES} from '../cloud-spi/types'
 import {clampLimit, parseKeyQuery, type PageQuery} from '../cloud-spi/childCollections'
 import {CloudError, NotFoundError, NotSupportedError, RefusalError, RuntimeError, toHttpError, ValidationError} from '../cloud-spi/errors'
 import {isServiceType} from '../cloud-spi/serviceCatalog'
@@ -97,6 +97,13 @@ export const EXPORT_ACTION = 'export'
 
 /** The export reads the key that leaves, the key it leaves under and the block. */
 export const EXPORT_IDLE_TIMEOUT_SECONDS = 120
+
+/** Percent-encodes the name, since a header takes Latin-1 only, and adds an ASCII version for old clients. */
+function attachmentDisposition(name: string): string {
+    const ascii = name.replace(/[^\x20-\x7e]|["\\]/g, '_')
+    const encoded = encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
+    return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`
+}
 
 export function createCloudRoutes(
     injectedService?: CloudProxyService,
@@ -862,7 +869,7 @@ export function createCloudRoutes(
                 headers: {
                     'content-type': object.contentType,
                     ...(object.contentLength === null ? {} : {'content-length': String(object.contentLength)}),
-                    'content-disposition': `attachment; filename="${key.split('/').pop() ?? key}"`,
+                    'content-disposition': attachmentDisposition(key.split('/').pop() ?? key),
                 },
             })
         })
@@ -1058,12 +1065,14 @@ export function createCloudRoutes(
         })
     })
 
-    for (const action of COMPUTE_POWER_ACTIONS) {
-        app.post(`/:cloud/services/compute/resources/:id/${action}`, async (c) => {
-            const cloud = c.req.param('cloud') as CloudProvider
-            if (!isCloudProvider(cloud)) throw new NotFoundError('Unknown cloud')
-            return withRuntime(c, async () => c.json(await svc(c).powerCompute(cloud, c.req.param('id'), action)))
-        })
+    for (const service of POWER_SERVICES) {
+        for (const action of COMPUTE_POWER_ACTIONS) {
+            app.post(`/:cloud/services/${service}/resources/:id/${action}`, async (c) => {
+                const cloud = c.req.param('cloud') as CloudProvider
+                if (!isCloudProvider(cloud)) throw new NotFoundError('Unknown cloud')
+                return withRuntime(c, async () => c.json(await svc(c).powerCompute(cloud, c.req.param('id'), action, service)))
+            })
+        }
     }
 
     app.post('/:cloud/services/kms/resources/:id/rotate', async (c) => {

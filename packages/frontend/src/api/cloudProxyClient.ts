@@ -538,16 +538,20 @@ export async function verifyKmsResource(
 
 export type ComputePowerAction = "start" | "stop" | "reboot";
 
+/** The services whose resources take the power verbs: compute instances and OCI container instances. */
+export type PowerService = "compute" | "containers";
+
 export async function powerComputeResource(
   cloud: CloudProvider,
   id: string,
   action: ComputePowerAction,
   signal?: AbortSignal,
+  service: PowerService = "compute",
 ): Promise<CloudResource> {
   const res = await apiClient.call<CloudResource>(
     apiEndpointKeys.clouds.resources.power,
-    requestOptions(cloud, "compute", {signal}),
-    {cloud, id, action},
+    requestOptions(cloud, service, {signal}),
+    {cloud, service, id, action},
   );
   return res.data;
 }
@@ -712,6 +716,8 @@ export interface PutStreamMessageEntry {
   partition?: string;
   offset?: number;
   timestamp?: string;
+  error?: string;
+  errorMessage?: string;
 }
 
 export interface PutStreamMessagesResult {
@@ -1056,6 +1062,35 @@ export async function listCollectionItems(
     { cloud, service, id: resourceId, cid: collectionId },
   );
   return res.data;
+}
+
+export async function deleteChildCollection(
+  cloud: CloudProvider,
+  service: CloudServiceType,
+  resourceId: string,
+  collectionId: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  await apiClient.call(
+    apiEndpointKeys.clouds.childCollections.delete,
+    requestOptions(cloud, service, { signal }),
+    { cloud, service, id: resourceId, cid: collectionId },
+  );
+}
+
+export async function deleteCollectionItem(
+  cloud: CloudProvider,
+  service: CloudServiceType,
+  resourceId: string,
+  collectionId: string,
+  itemId: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  await apiClient.call(
+    apiEndpointKeys.clouds.childCollections.items.delete,
+    requestOptions(cloud, service, { signal }),
+    { cloud, service, id: resourceId, cid: collectionId, itemId },
+  );
 }
 
 export async function listFlatItems(

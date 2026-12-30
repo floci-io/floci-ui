@@ -174,6 +174,15 @@ describe('OciStorageAdapter', () => {
         expect(download.contentLength).toBe(5)
     })
 
+    test('leaves out the length of an encoded object, which fetch decodes', async () => {
+        stubFetch(() => new Response('hello', {
+            status: 200,
+            headers: {'content-encoding': 'gzip', 'content-length': '25'},
+        }))
+        const download = await adapter().getObject('app', 'a.txt')
+        expect(download.contentLength).toBeNull()
+    })
+
     test('reports a missing object as not found', async () => {
         stubFetch(() => json({code: 'ObjectNotFound', message: 'nope'}, {status: 404}))
         await expect(adapter().getObject('app', 'missing')).rejects.toBeInstanceOf(NotFoundError)

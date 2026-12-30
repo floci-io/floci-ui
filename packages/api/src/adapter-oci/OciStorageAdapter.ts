@@ -160,7 +160,7 @@ export class OciStorageAdapter implements CloudServiceAdapter {
         return {
             body: res.body ?? new Uint8Array(),
             contentType: res.headers.get('content-type') ?? 'application/octet-stream',
-            contentLength: numberValue(res.headers.get('content-length')),
+            contentLength: bodyLength(res),
         }
     }
 
@@ -241,6 +241,11 @@ function filterBySearch(resources: CloudResource[], search?: string): CloudResou
 function objectName(key: string, prefix: string): string {
     const relative = key.startsWith(prefix) ? key.slice(prefix.length) : key
     return relative.replace(/\/$/, '') || key
+}
+
+/** Null for an encoded object: fetch decodes the body, while content-length still counts the encoded bytes. */
+function bodyLength(res: Response): number | null {
+    return res.headers.has('content-encoding') ? null : numberValue(res.headers.get('content-length'))
 }
 
 function numberValue(value: string | null | undefined): number | null {

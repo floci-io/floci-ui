@@ -81,7 +81,7 @@ export class AzureStorageAdapter implements CloudServiceAdapter {
         return {
             body: res.body ?? new Uint8Array(),
             contentType: res.headers.get('content-type') ?? 'application/octet-stream',
-            contentLength: numberHeader(res.headers.get('content-length')),
+            contentLength: bodyLength(res),
         }
     }
 
@@ -229,6 +229,11 @@ function objectName(key: string, prefix: string): string {
 
 function encodePath(key: string): string {
     return key.split('/').map(encodeURIComponent).join('/')
+}
+
+/** Null for an encoded object: fetch decodes the body, while content-length still counts the encoded bytes. */
+function bodyLength(res: Response): number | null {
+    return res.headers.has('content-encoding') ? null : numberHeader(res.headers.get('content-length'))
 }
 
 function numberHeader(value: string | null): number | null {
