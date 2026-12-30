@@ -1,0 +1,91 @@
+.insights-panel {
+  border-top: 1px solid var(--border);
+  margin-top: 1rem;
+  padding-top: .75rem;
+}
+
+.insights-panel summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.insights-content,
+.insights-content section {
+  display: grid;
+  gap: .55rem;
+  min-width: 0;
+}
+
+.insights-content {
+  padding-top: .75rem;
+}
+
+.insights-content h3,
+.insights-content p {
+  margin: 0;
+}
+
+.insights-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+
+.insights-chart {
+  position: relative;
+  height: 8rem;
+  border-bottom: 1px solid currentColor;
+  background: repeating-linear-gradient(to top, transparent 0 24%, color-mix(in srgb, currentColor 15%, transparent) 24% 25%);
+}
+
+.insights-chart span {
+  position: absolute;
+  bottom: 0;
+  min-height: 1px;
+  background: var(--accent);
+  border-inline: 1px solid transparent;
+}
+
+.insights-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: .5rem;
+  font-size: .75rem;
+}
+
+.insights-table {
+  width: 100%;
+  table-layout: fixed;
+  text-align: left;
+}
+
+.insights-table :is(th, td):last-child {
+  width: 5.5rem;
+  text-align: right;
+}
+
+.insights-table button {
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.insights-table button[aria-pressed="true"] {
+  font-weight: 700;
+}
+
+.insights-content pre {
+  max-height: 20rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.insights-lock-tree ul {
+  padding-inline-start: 1rem;
+  list-style-type: disc;
+}

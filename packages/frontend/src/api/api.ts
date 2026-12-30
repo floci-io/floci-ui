@@ -83,6 +83,7 @@ export const apiEndpointKeys = {
         tables: "clouds.services.database.sql.tables.list",
         query: "clouds.services.database.sql.query",
       },
+      insights: "clouds.services.database.insights",
       snapshots: {
         list: "clouds.services.database.snapshots.list",
         create: "clouds.services.database.snapshots.create",
@@ -739,6 +740,14 @@ export const endpointRegistry: EndpointRegistry = new Map([
     apiEndpointKeys.clouds.logs.insightsQuery,
     {
       path: "/clouds/:cloud/services/logs/query",
+      method: "POST",
+      telemetry: { service: "cloud-proxy" },
+    },
+  ],
+  [
+    apiEndpointKeys.clouds.database.insights,
+    {
+      path: "/clouds/:cloud/services/database/resources/:id/insights",
       method: "POST",
       telemetry: { service: "cloud-proxy" },
     },

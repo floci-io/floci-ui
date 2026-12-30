@@ -1,6 +1,7 @@
 import {Hono} from 'hono'
 import type {HonoRequest, MiddlewareHandler} from 'hono'
 import {clampLimit} from '../cloud-spi/childCollections'
+import {isDatabaseInsightsPath} from '../cloud-spi/databaseInsights'
 import {CloudError, toHttpError, ValidationError} from '../cloud-spi/errors'
 import type {CloudProvider} from '../cloud-spi/types'
 import {isPolicyRemoval} from '../cloud-spi/keyPolicy'
@@ -113,7 +114,7 @@ export interface ResourceRequest {
  * Cosmos queries, Logs Insights). Recording them would label a query as a
  * create, so they are skipped rather than mislabelled.
  */
-export function describeRequest(method: string, path: string): ResourceRequest | null {
+export function describeRequest(method: string, path: string, insightsAction?: string): ResourceRequest | null {
     if (!MUTATING_METHODS.has(method)) return null
 
     const parts = path.split('/').filter(Boolean).map(decodeSegment)
@@ -134,6 +135,18 @@ export function describeRequest(method: string, path: string): ResourceRequest |
         return null
     }
 
+    if (isDatabaseInsightsPath(path)) {
+        if (method !== 'POST' || insightsAction !== 'createReport') return null
+        return {
+            cloud,
+            service,
+            operation: 'Create analysis report',
+            resourceId: rest[1],
+            action: insightsAction,
+            child: 'analysis-reports',
+            childPath: [],
+        }
+    }
     if (isReadPost(method, rest)) return null
 
     let resourceId: string | null = null
@@ -351,7 +364,11 @@ export function activityRecorder(log: ActivityLog = activityLog): MiddlewareHand
             thrown = {error}
         }
 
-        const described = describeRequest(c.req.method, c.req.path)
+        // Insights multiplexes reads and report creation. The handler already parsed this body.
+        const insightsAction = isDatabaseInsightsPath(c.req.path)
+            ? (await c.req.json<{action?: string}>().catch(() => null))?.action
+            : undefined
+        const described = describeRequest(c.req.method, c.req.path, insightsAction)
         if (described) {
             const response = thrown === null ? c.res : null
             const statusCode = thrown !== null
@@ -405,8 +422,9 @@ function resourceNameFor(
     // Object routes name their key in the query string, not the path.
     if (child === 'object' && query.key) path.push(query.key)
     else if (operation.startsWith('Create ')) {
-        // A deployment answers with its number rather than a name or id.
-        const created = named ?? numberField(body, 'deploymentNumber')
+        // Reports and deployments return a specific identifier for the child.
+        const childId = child === 'analysis-reports' ? stringField(body, 'reportId') : numberField(body, 'deploymentNumber')
+        const created = named ?? childId
         if (created) path.push(created)
     }
     return path.join('/')

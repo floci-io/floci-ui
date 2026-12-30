@@ -1,4 +1,7 @@
-import {ValidationError} from '../cloud-spi/errors'
+import type {PIClient} from '@aws-sdk/client-pi'
+import {NotFoundError, NotSupportedError, ValidationError} from '../cloud-spi/errors'
+import type {DatabaseInsightsRequest} from '../cloud-spi/databaseInsights'
+import {queryDatabaseInsights} from './AwsDatabaseInsights'
 import {ListTagsForResourceCommand, type ModifyDBInstanceCommandInput, type RDSClient} from '@aws-sdk/client-rds'
 import {rds as defaultRds} from '../aws'
 import {awsDatabaseSchema} from '../cloud-spi/databaseSchema'
@@ -27,6 +30,7 @@ export class AwsDatabaseAdapter implements CloudServiceAdapter {
     constructor(
         private readonly rdsService_: RdsServiceShape = rdsService,
         private readonly rds: RDSClient = defaultRds,
+        private readonly pi?: PIClient,
     ) {}
 
     schema(): ServiceSchema {
@@ -117,6 +121,16 @@ export class AwsDatabaseAdapter implements CloudServiceAdapter {
 
     async delete(id: string): Promise<void> {
         await this.rdsService_.deleteInstance(id)
+    }
+
+    async databaseInsights(id: string, input: DatabaseInsightsRequest, signal?: AbortSignal) {
+        if (!this.pi) throw new NotSupportedError('Database Insights is unavailable.')
+        const instance = await this.rdsService_.describeInstance(id)
+        if (!instance.identifier) throw new NotFoundError('DB instance not found.')
+        if (!instance.resourceId || !['postgres', 'aurora-postgresql'].includes(instance.engine ?? '')) {
+            throw new NotSupportedError('Database Insights requires an RDS or Aurora PostgreSQL instance with a resource ID.')
+        }
+        return queryDatabaseInsights(this.pi, instance.resourceId, input, signal)
     }
 
     async listDatabaseSnapshots(instanceIdentifier?: string): Promise<DatabaseSnapshot[]> {

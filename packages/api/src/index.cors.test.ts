@@ -23,6 +23,49 @@ const TRUSTED_ORIGIN = 'http://localhost:4500'
 const UNTRUSTED_ORIGIN = 'https://example.invalid'
 
 describe('credentialed route CORS', () => {
+    test('allows insights only from the console and trusted browser origins', async () => {
+        const path = '/api/clouds/aws/services/database/resources/orders/insights'
+        const url = 'http://console.local' + path
+        const routes = new Hono()
+        const handled: string[] = []
+        routes.post('/:cloud/services/database/resources/:id/insights', async (c) => {
+            const {action} = await c.req.json<{action: string}>()
+            handled.push(action)
+            return c.json({ok: true})
+        })
+        const app = createApiApp(routes)
+        const post = (action: string, headers: Record<string, string> = {}) => app.fetch(new Request(url, {
+            method: 'POST',
+            headers: {'content-type': 'text/plain', ...headers},
+            body: JSON.stringify({action}),
+        }))
+
+        for (const origin of [TRUSTED_ORIGIN, UNTRUSTED_ORIGIN, 'null']) {
+            const preflight = await app.fetch(new Request(url, {
+                method: 'OPTIONS',
+                headers: {origin, 'access-control-request-method': 'POST'},
+            }))
+            expect(preflight.headers.get('access-control-allow-origin'))
+                .toBe(origin === TRUSTED_ORIGIN ? TRUSTED_ORIGIN : null)
+        }
+        for (const origin of [UNTRUSTED_ORIGIN, 'null']) {
+            for (const action of ['detail', 'createReport']) {
+                const response = await post(action, {origin})
+                expect(response.status).toBe(403)
+                expect(response.headers.get('access-control-allow-origin')).toBeNull()
+            }
+        }
+        expect(handled).toEqual([])
+
+        const trusted = await post('detail', {origin: TRUSTED_ORIGIN})
+        expect(trusted.status).toBe(200)
+        expect(trusted.headers.get('access-control-allow-origin')).toBe(TRUSTED_ORIGIN)
+        const proxied = await post('createReport', {origin: 'https://console.local', 'x-forwarded-proto': 'https'})
+        expect(proxied.status).toBe(200)
+        expect((await post('overview')).status).toBe(200)
+        expect(handled).toEqual(['detail', 'createReport', 'overview'])
+    })
+
     test('allows a trusted KMS crypto preflight', async () => {
         const res = await server.fetch(new Request(KMS_ENCRYPT_URL, {
             method: 'OPTIONS',
