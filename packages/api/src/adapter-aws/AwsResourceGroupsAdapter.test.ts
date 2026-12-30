@@ -14,6 +14,7 @@ import {
 import {AwsResourceGroupsAdapter} from './AwsResourceGroupsAdapter'
 import {mapAwsSdkError} from './awsErrors'
 import {RuntimeError, ValidationError, toHttpError} from '../cloud-spi/errors'
+import {awsResourceGroupsSchema} from '../cloud-spi/resourceGroupsSchema'
 
 type SendHandler = (command: unknown) => Promise<unknown>
 
@@ -336,6 +337,40 @@ describe('AwsResourceGroupsAdapter create', () => {
         const adapter = createAdapter(async () => ({Group: {Name: 'dev'}}))
 
         await expect(adapter.create({values: {name: 'dev', tagKey: 'env'}})).rejects.toBeInstanceOf(RuntimeError)
+    })
+
+    test('refuses a name of only one or two periods, which a URL path drops, before any request', async () => {
+        const names: unknown[] = []
+        const adapter = createAdapter(async (command) => {
+            names.push((command as CreateGroupCommand).input.Name)
+            return {Group: {GroupArn: GROUP_ARN, Name: 'dev'}}
+        })
+
+        for (const name of ['.', '..', ' . ', ' .. ']) {
+            const failure = await adapter.create({values: {name, tagKey: 'env'}}).catch((error: unknown) => error)
+            expect(failure).toBeInstanceOf(ValidationError)
+            expect((failure as Error).message).toContain('A name of only one or two periods is not allowed.')
+        }
+        expect(names).toEqual([])
+
+        const accepted = ['...', '....', '.hidden', 'a.b', '..a', 'a..', '._', '-', '_']
+        for (const name of accepted) await adapter.create({values: {name, tagKey: 'env'}})
+        expect(names).toEqual(accepted)
+    })
+
+    test('the create form refuses and accepts the same names as the adapter', () => {
+        const pattern = awsResourceGroupsSchema().fields.find((field) => field.name === 'name')?.validation?.pattern
+        expect(pattern).toBeString()
+        // What a browser compiles for <input pattern>, and what the form's own check runs.
+        const asHtml = new RegExp(`^(?:${pattern})$`, 'v')
+        const asScript = new RegExp(pattern!)
+
+        for (const name of ['.', '..', ' .. ', 'aws-dev', 'AWS', 'has space', 'x'.repeat(301)]) {
+            expect([name, asHtml.test(name), asScript.test(name)]).toEqual([name, false, false])
+        }
+        for (const name of ['...', '.hidden', 'a.b', '..a', 'a..', 'my-aws_group.1', 'dev', 'x'.repeat(300)]) {
+            expect([name, asHtml.test(name), asScript.test(name)]).toEqual([name, true, true])
+        }
     })
 
     test('rejects a missing or malformed name, key, value or description before any request', async () => {

@@ -12,10 +12,14 @@ export const AZURE_RESOURCE_GROUP_LOCATIONS = ['eastus', 'eastus2', 'westus', 'w
 /**
  * AWS's naming rule for a resource group: 1 to 300 letters, digits, hyphens,
  * periods and underscores. A name that starts with AWS, in any case, is reserved.
+ *
+ * The console also refuses `.` and `..`. A group is addressed by its name in the
+ * resource URL, where both are dot segments that the browser removes, so such a
+ * group could be created here but never inspected or deleted.
  */
-export const AWS_RESOURCE_GROUP_NAME_PATTERN = '^(?![aA][wW][sS])[a-zA-Z0-9_.\\-]{1,300}$'
+export const AWS_RESOURCE_GROUP_NAME_PATTERN = '^(?![aA][wW][sS])(?!\\.{1,2}$)[a-zA-Z0-9_.\\-]{1,300}$'
 export const AWS_RESOURCE_GROUP_NAME_MESSAGE =
-    '1 to 300 letters, digits, hyphens, periods and underscores, not starting with AWS.'
+    '1 to 300 letters, digits, hyphens, periods and underscores, not starting with AWS. A name of only one or two periods is not allowed.'
 /** CreateGroup's rule for a description. */
 export const AWS_RESOURCE_GROUP_DESCRIPTION_PATTERN = '^[\\sa-zA-Z0-9_.\\-]{0,1024}$'
 export const AWS_RESOURCE_GROUP_DESCRIPTION_MESSAGE =
