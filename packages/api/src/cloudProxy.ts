@@ -12,6 +12,7 @@ import {AwsDsqlAdapter} from './adapter-aws/AwsDsqlAdapter'
 import {AwsEksAdapter} from './adapter-aws/AwsEksAdapter'
 import {AwsStorageAdapter} from './adapter-aws/AwsStorageAdapter'
 import {AwsLogsAdapter} from './adapter-aws/AwsLogsAdapter'
+import {AwsCloudTrailAdapter} from './adapter-aws/AwsCloudTrailAdapter'
 import {AzureNoSqlAdapter} from './adapter-azure/AzureNoSqlAdapter'
 import {AwsDynamoDbAdapter} from './adapter-aws/AwsDynamoDbAdapter'
 import {AzureDatabaseAdapter} from './adapter-azure/AzureDatabaseAdapter'
@@ -155,6 +156,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new AwsNetworkingAdapter(ec2Service),
         new AwsServerlessAdapter(clients.lambda, clients.s3, clients.dynamodb, clients.sqs, clients.kinesis),
         new AwsLogsAdapter(clients.logs, awsRegion),
+        new AwsCloudTrailAdapter(clients.cloudtrail, awsRegion),
         new AwsParameterStoreAdapter(clients.ssm, awsRegion),
         new AwsKmsAdapter(clients.kms),
         new AwsPaymentCryptographyAdapter(clients.paymentCryptography),

@@ -60,6 +60,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Security | Parameters (AWS: Parameter Store) | ✅ | – | – | – |
 | Observability | Logs (AWS: CloudWatch Logs, GCP: Cloud Logging) | ✅ | – | ✅ | – |
 | Observability | Monitoring (AWS: CloudWatch, Azure: Azure Monitor, GCP: Cloud Monitoring) | ✅ | ✅ | ✅ | ✅ |
+| Observability | Audit Trail (AWS: CloudTrail) | ✅ | – | – | – |
 | Observability | Tracing (AWS: X-Ray) | 👁 | – | – | – |
 | Observability | Operations (OCI: Work Requests) | – | – | – | 👁 |
 

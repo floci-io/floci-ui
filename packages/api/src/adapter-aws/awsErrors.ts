@@ -137,6 +137,7 @@ const NOT_FOUND_NAMES = new Set([
     'TargetGroupNotFound',
     'TargetGroupNotFoundException',
     'SecretNotFoundException',
+    'TrailNotFoundException',
     'NoSuchLogGroup',
     'NoSuchHostedZone',
     'NoSuchHealthCheck',

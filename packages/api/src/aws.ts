@@ -6,6 +6,7 @@ import { PIClient } from "@aws-sdk/client-pi";
 import { RDSClient } from "@aws-sdk/client-rds";
 import { SecretsManagerClient } from "@aws-sdk/client-secrets-manager";
 import { CloudWatchLogsClient } from "@aws-sdk/client-cloudwatch-logs";
+import { CloudTrailClient } from "@aws-sdk/client-cloudtrail";
 import { SSMClient } from "@aws-sdk/client-ssm";
 import { ACMClient } from "@aws-sdk/client-acm";
 import { ElastiCacheClient } from "@aws-sdk/client-elasticache";
@@ -124,6 +125,7 @@ export type AwsClients = {
   secretsManager: SecretsManagerClient;
   logs: CloudWatchLogsClient;
   cloudwatch: CloudWatchClient;
+  cloudtrail: CloudTrailClient;
   ssm: SSMClient;
   kms: KMSClient;
   paymentCryptography: PaymentCryptographyClient;
@@ -186,6 +188,7 @@ function buildClients(accountId: string, region: string): AwsClients {
     secretsManager: new SecretsManagerClient(base),
     logs: new CloudWatchLogsClient(base),
     cloudwatch: new CloudWatchClient(base),
+    cloudtrail: new CloudTrailClient(base),
     ssm: new SSMClient(base),
     kms: new KMSClient(base),
     paymentCryptography: new PaymentCryptographyClient(base),
