@@ -115,8 +115,9 @@ export class AwsCloudMapAdapter implements CloudServiceAdapter {
         const namespaces = await this.listNamespaces()
         const rows = kind === 'service' ? [] : namespaces.map(namespaceResource)
         if (kind !== 'namespace') {
-            // shortcut: services are read per namespace, so one created with no namespace (Floci allows it,
-            // AWS does not) is not listed; add an unfiltered ListServices if the console has to show those.
+            // shortcut: a service with no namespace, which Floci accepts, is not listed: services are read per
+            // namespace, because a ListServices summary does not name its namespace. Add an unfiltered
+            // ListServices if the console has to show those.
             const listed = namespaces.filter((namespace): namespace is NamespaceSummary & {Id: string} => Boolean(namespace.Id))
             const servicesByNamespace = await mapWithLimit(listed, LIST_CONCURRENCY, (namespace) => this.listServices(namespace.Id))
             rows.push(...listed.flatMap((namespace, index) =>
