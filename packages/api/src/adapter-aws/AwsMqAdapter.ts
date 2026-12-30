@@ -18,6 +18,7 @@ import {
     AWS_MQ_BROKER_NAME_PATTERN,
     AWS_MQ_DEFAULT_HOST_INSTANCE_TYPE,
     AWS_MQ_ENGINE_VERSIONS,
+    AWS_MQ_PASSWORD_MAX_LENGTH,
     AWS_MQ_PASSWORD_MESSAGE,
     AWS_MQ_PASSWORD_MIN_LENGTH,
     awsMqSchema,
@@ -55,7 +56,7 @@ export class AwsMqAdapter implements CloudServiceAdapter {
     }
 
     async list(query: ResourceQuery = {}): Promise<CloudResource[]> {
-        const [brokers, configurations] = await Promise.all([this.listBrokers(), this.listConfigurations()])
+        const [brokers, configurations] = await Promise.all([this.listBrokers(), this.listConfigurationsIfServed()])
         const resources = [...brokers.map(brokerResource), ...configurations.map(configurationResource)]
         const search = query.search?.trim().toLowerCase()
         return search ? resources.filter((resource) => matches(resource, search)) : resources
@@ -208,6 +209,20 @@ export class AwsMqAdapter implements CloudServiceAdapter {
         throw new RuntimeError(`Amazon MQ kept returning broker pages after ${MAX_PAGES}; refusing a partial list`)
     }
 
+    /**
+     * Older Floci builds reject ListConfigurations signed for mq, because the MSK route claims the
+     * path. Brokers are still worth listing then, so only that refusal is read as no configurations;
+     * any other failure surfaces.
+     */
+    private async listConfigurationsIfServed(): Promise<Configuration[]> {
+        try {
+            return await this.listConfigurations()
+        } catch (error) {
+            if (isUnsupportedOperation(error)) return []
+            throw error
+        }
+    }
+
     private async listConfigurations(): Promise<Configuration[]> {
         const configurations: Configuration[] = []
         let nextToken: string | undefined
@@ -299,7 +314,9 @@ function engineVersionOf(value: unknown): string {
 }
 
 function passwordOf(value: unknown): string {
-    if (typeof value !== 'string' || value.length < AWS_MQ_PASSWORD_MIN_LENGTH) throw new ValidationError(AWS_MQ_PASSWORD_MESSAGE)
+    if (typeof value !== 'string' || value.length < AWS_MQ_PASSWORD_MIN_LENGTH || value.length > AWS_MQ_PASSWORD_MAX_LENGTH) {
+        throw new ValidationError(AWS_MQ_PASSWORD_MESSAGE)
+    }
     return value
 }
 
@@ -322,4 +339,11 @@ function isNotFound(error: unknown): boolean {
     if (!error || typeof error !== 'object') return false
     const value = error as {name?: string; $metadata?: {httpStatusCode?: number}}
     return value.name === 'NotFoundException' || value.$metadata?.httpStatusCode === 404
+}
+
+/** A runtime that does not serve the operation: the Floci router answers UnknownOperationException. */
+function isUnsupportedOperation(error: unknown): boolean {
+    if (!error || typeof error !== 'object') return false
+    const value = error as {name?: string; $metadata?: {httpStatusCode?: number}}
+    return value.name === 'UnknownOperationException' || value.$metadata?.httpStatusCode === 501
 }

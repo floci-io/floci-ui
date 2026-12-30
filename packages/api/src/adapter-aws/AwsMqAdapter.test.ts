@@ -10,6 +10,7 @@ import {
     DescribeConfigurationRevisionCommand,
     ListBrokersCommand,
     ListConfigurationsCommand,
+    MqServiceException,
     NotFoundException,
     type MqClient,
 } from '@aws-sdk/client-mq'
@@ -151,6 +152,26 @@ describe('AwsMqAdapter list', () => {
         expect(resources.map((resource) => resource.name)).toEqual(['probe-a', 'probe-b', 'probe-cfg', 'probe-cfg-2'])
         expect(brokerInputs).toEqual([{NextToken: undefined}, {NextToken: 'next-broker'}])
         expect(configurationInputs).toEqual([{NextToken: undefined}, {NextToken: 'next-config'}])
+    })
+
+    test('lists the brokers when the runtime does not serve configurations', async () => {
+        const unsupported = new MqServiceException({name: 'UnknownOperationException', $fault: 'client', message: 'Unknown operation: GET /v1/configurations', $metadata: {httpStatusCode: 400}})
+        const adapter = createAdapter(async (command) => {
+            if (command instanceof ListBrokersCommand) return {BrokerSummaries: [BROKER_SUMMARY]}
+            if (command instanceof ListConfigurationsCommand) throw unsupported
+            return {}
+        })
+
+        expect((await adapter.list()).map((resource) => [resource.type, resource.name])).toEqual([['broker', 'probe-a']])
+    })
+
+    test('any other failure listing configurations still surfaces', async () => {
+        const adapter = createAdapter(async (command) => {
+            if (command instanceof ListBrokersCommand) return {BrokerSummaries: [BROKER_SUMMARY]}
+            throw new Error('connection reset')
+        })
+
+        await expect(adapter.list()).rejects.toThrow('connection reset')
     })
 
     test('refuses a partial list when a runtime never stops paging', async () => {
@@ -308,6 +329,7 @@ describe('AwsMqAdapter create', () => {
             {...VALID_VALUES, brokerName: 'x'.repeat(51)},
             {...VALID_VALUES, username: ' '},
             {...VALID_VALUES, password: 'short'},
+            {...VALID_VALUES, password: 'x'.repeat(251)},
             {...VALID_VALUES, password: undefined},
             {...VALID_VALUES, engineVersion: '9.9'},
         ]) {

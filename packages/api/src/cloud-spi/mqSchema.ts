@@ -8,9 +8,10 @@ export const AWS_MQ_DEFAULT_HOST_INSTANCE_TYPE = 'mq.t3.micro'
 export const AWS_MQ_BROKER_NAME_PATTERN = '^[A-Za-z0-9_~\\-]{1,50}$'
 export const AWS_MQ_BROKER_NAME_MESSAGE = 'Use 1-50 letters, numbers, hyphens, underscores, or tildes.'
 
-/** Floci refuses a broker password shorter than this, as Amazon MQ does. */
+/** Floci refuses a broker password shorter than the minimum, as Amazon MQ does. */
 export const AWS_MQ_PASSWORD_MIN_LENGTH = 12
-export const AWS_MQ_PASSWORD_MESSAGE = 'Use a password of at least 12 characters.'
+export const AWS_MQ_PASSWORD_MAX_LENGTH = 250
+export const AWS_MQ_PASSWORD_MESSAGE = 'Use a password of 12 to 250 characters.'
 
 /**
  * Brokers and their configurations share one table, told apart by `Kind`. The
@@ -65,7 +66,7 @@ export function awsMqSchema(): ServiceSchema {
                 type: 'select',
                 required: true,
                 defaultValue: AWS_MQ_ENGINE_VERSIONS[0],
-                description: 'Floci emulates RabbitMQ brokers in the single instance deployment mode.',
+                description: 'Floci runs its configured RabbitMQ image whatever the version, so this sets the version the broker reports.',
                 options: AWS_MQ_ENGINE_VERSIONS.map((value) => ({label: value, value})),
             },
             {
@@ -88,7 +89,7 @@ export function awsMqSchema(): ServiceSchema {
                 type: 'password',
                 required: true,
                 description: AWS_MQ_PASSWORD_MESSAGE,
-                validation: {minLength: AWS_MQ_PASSWORD_MIN_LENGTH, maxLength: 250, message: AWS_MQ_PASSWORD_MESSAGE},
+                validation: {minLength: AWS_MQ_PASSWORD_MIN_LENGTH, maxLength: AWS_MQ_PASSWORD_MAX_LENGTH, message: AWS_MQ_PASSWORD_MESSAGE},
             },
         ],
         actions: ['list', 'create', 'inspect', 'delete'],
