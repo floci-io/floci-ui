@@ -43,11 +43,12 @@ import type {CloudResource, CloudServiceAdapter, CreateResourceInput, ResourceQu
  * resource carries is its ARN, which the control-plane calls take directly.
  * Inspecting a cluster adds its bootstrap brokers, broker nodes and associated
  * SCRAM secrets; inspecting a configuration adds its revisions. GetBootstrapBrokers
- * fails (500) while Floci has no bootstrap string, which happens before a cluster
- * is ACTIVE, so the three reads are tolerated as absent when they fail on a
- * non-ACTIVE cluster and propagate off an ACTIVE one. ListNodes and
- * ListScramSecrets are skipped for a serverless cluster, which Floci refuses them
- * for; GetBootstrapBrokers works for a serverless cluster.
+ * fails while Floci has no bootstrap string, which happens before a cluster is
+ * ACTIVE: Floci 2.7.0 answers 500, and floci-io/floci#12800 makes it answer 400
+ * for a CREATING or FAILED cluster. Either way the three reads are tolerated as
+ * absent when they fail on a non-ACTIVE cluster and propagate off an ACTIVE one.
+ * ListNodes and ListScramSecrets are skipped for a serverless cluster, which Floci
+ * refuses them for; GetBootstrapBrokers works for a serverless cluster.
  */
 
 /** Bound on token hops, so a runtime that never stops paging cannot hang a request. */
@@ -161,11 +162,12 @@ export class AwsMskAdapter implements CloudServiceAdapter {
         const cluster = described.ClusterInfo
         if (!cluster) return null
 
-        // GetBootstrapBrokers fails (500) while Floci has no bootstrap string,
-        // which happens before a cluster is ACTIVE, so a first-page failure of
-        // the three reads is tolerated for a non-ACTIVE cluster; an ACTIVE one
-        // propagates. ListNodes and ListScramSecrets do not apply to a serverless
-        // cluster, so they are skipped rather than failed.
+        // GetBootstrapBrokers fails while Floci has no bootstrap string, which
+        // happens before a cluster is ACTIVE (500 on Floci 2.7.0, 400 after
+        // floci-io/floci#12800), so a first-page failure of the three reads is
+        // tolerated for a non-ACTIVE cluster; an ACTIVE one propagates. ListNodes
+        // and ListScramSecrets do not apply to a serverless cluster, so they are
+        // skipped rather than failed.
         const pending = cluster.State !== 'ACTIVE'
         const serverless = cluster.ClusterType === 'SERVERLESS'
         const [brokers, nodes, scramSecrets] = await Promise.all([
@@ -288,7 +290,8 @@ export class AwsMskAdapter implements CloudServiceAdapter {
             return await this.kafka.send(new GetBootstrapBrokersCommand({ClusterArn: clusterArn}))
         } catch (error) {
             // A cluster that is not yet active has no brokers to report, and Floci
-            // answers that read with a 500, so any failure is tolerated then.
+            // answers that read with an error (500 on 2.7.0, 400 after
+            // floci-io/floci#12800), so any failure is tolerated then.
             if (tolerate) return null
             throw error
         }
