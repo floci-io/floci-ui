@@ -48,6 +48,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Provisioning | Governance Rules (Azure: Policy) | – | ✅ | – | 👁 |
 | Provisioning | Budgets (GCP: Billing Budgets) | – | – | ✅ | – |
 | Provisioning | Service Usage (GCP: Enabled APIs) | – | – | 👁 | – |
+| Provisioning | Backup | ✅ | – | – | – |
 | Security | Identity | ✅ | ✅ | ✅ | ✅ |
 | Security | User Sign-in (AWS: Cognito, GCP: Identity Platform) | ✅ | – | ✅ | – |
 | Security | Role Assignments | – | ✅ | – | – |
@@ -57,7 +58,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Security | Payment Cryptography | ✅ | – | – | – |
 | Security | Parameters (AWS: Parameter Store) | ✅ | – | – | – |
 | Observability | Logs (AWS: CloudWatch Logs, GCP: Cloud Logging) | ✅ | – | ✅ | – |
-| Observability | Monitoring (AWS: CloudWatch, Azure: Azure Monitor, GCP: Cloud Monitoring) | ✅ | ✅ | ✅ ✅ |
+| Observability | Monitoring (AWS: CloudWatch, Azure: Azure Monitor, GCP: Cloud Monitoring) | ✅ | ✅ | ✅ | ✅ |
 | Observability | Tracing (AWS: X-Ray) | 👁 | – | – | – |
 | Observability | Operations (OCI: Work Requests) | – | – | – | 👁 |
 
@@ -139,6 +140,8 @@ Azure AKS via Floci-AZ latest on 2026-12-16: clusters are created in an existing
 GCP Cloud DNS via Floci-GCP latest on 2026-12-16: public and private managed zones list, create (the DNS name gets its trailing dot) and delete, and inspecting a zone lists its record sets with type, TTL and data. Floci-GCP stores the records and answers no DNS queries. A zone that still holds records beyond its apex NS and SOA cannot be deleted, as in Cloud DNS. floci-gcp 0.14.0 does not serve Cloud DNS, so the service shows as coming soon there. Verified with adapter tests, live against the runtime, and in the browser.
 
 AWS EC2 Auto Scaling groups: `list`, `create`, `update` (capacity bounds: `minSize`, `maxSize`, `desiredCapacity`), `inspect` (with scaling activities and policies), and `delete` are verified with SDK-mocked adapter tests, route tests, and against `floci/floci:latest-compat` via Docker Compose (`POST` create, `GET` list and inspect, `PATCH` partial/full capacity updates including `.`, `..`, and `team/web.asg`, `400` validation rejections, `DELETE`, and `404` on missing groups). When `desiredCapacity` is omitted on an update, the adapter leaves it to the runtime as AWS does; `floci/floci:latest-compat` accepts those updates without auto-adjusting `DesiredCapacity` yet. Other group settings, tag editing, and launch configuration management are not offered in this slice.
+
+AWS Backup lists backup vaults and backup plans in one table, creates and deletes an empty vault, deletes a plan, and inspects a vault's lock state (`Locked`, `LockDate`, `MinRetentionDays`, `MaxRetentionDays`) and access policy, and a plan's rules. It wires `ListBackupVaults`, `DescribeBackupVault`, `CreateBackupVault`, `DeleteBackupVault`, `GetBackupVaultAccessPolicy`, `ListBackupPlans`, `GetBackupPlan` and `DeleteBackupPlan`. A vault that holds recovery points shows delete as unavailable, because the runtime refuses to delete it, and a plan that still has resource selections is refused by the runtime with its own message. A vault with no access policy inspects with none. Plans are not created here, and recovery points, selections, jobs, notifications and vault lock changes are not offered. Verified with SDK-mocked adapter tests covering list, inspect, create, delete and validation, and against a local Floci nightly on 2026-12-29: listing vaults and plans, creating and deleting a vault, deleting a plan, inspecting a vault with no policy, with an access policy and with a lock (7 to 30 days), and inspecting a plan with its rule, all matching the AWS CLI.
 
 Known runtime gaps (the adapter is ready, the emulator is not):
 
