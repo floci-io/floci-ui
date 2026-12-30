@@ -336,12 +336,15 @@ describe('AwsCloudTrailAdapter get', () => {
             if (command instanceof GetTrailCommand) return {Trail: TRAIL}
             if (command instanceof GetTrailStatusCommand) return {IsLogging: false, StopLoggingTime: new Date('2026-12-30T15:30:00Z')}
             if (command instanceof GetEventSelectorsCommand) {
+                // Floci sends every operator of a field selector, the ones it does not set as empty lists.
+                const unset = {Equals: [], StartsWith: [], EndsWith: [], NotEquals: [], NotStartsWith: [], NotEndsWith: []}
                 return {
                     AdvancedEventSelectors: [{
                         Name: 'S3 writes',
                         FieldSelectors: [
-                            {Field: 'eventCategory', Equals: ['Data']},
-                            {Field: 'resources.ARN', StartsWith: ['arn:aws:s3:::audit-source/'], NotEndsWith: ['.tmp']},
+                            {...unset, Field: 'eventCategory', Equals: ['Data']},
+                            {...unset, Field: 'resources.ARN', StartsWith: ['arn:aws:s3:::audit-source/'], NotEndsWith: ['.tmp']},
+                            {Field: 'readOnly', Equals: ['false']},
                         ],
                     }],
                 }
@@ -361,9 +364,19 @@ describe('AwsCloudTrailAdapter get', () => {
                 fieldSelectors: [
                     {field: 'eventCategory', equals: ['Data']},
                     {field: 'resources.ARN', startsWith: ['arn:aws:s3:::audit-source/'], notEndsWith: ['.tmp']},
+                    {field: 'readOnly', equals: ['false']},
                 ],
             }],
         })
+        // Only the operators a field selector sets are shown.
+        expect(trail?.metadata.advancedEventSelectors).toEqual([{
+            name: 'S3 writes',
+            fieldSelectors: [
+                {field: 'eventCategory', equals: ['Data']},
+                {field: 'resources.ARN', startsWith: ['arn:aws:s3:::audit-source/'], notEndsWith: ['.tmp']},
+                {field: 'readOnly', equals: ['false']},
+            ],
+        }])
     })
 
     test('a missing trail is none, whether it answers TrailNotFoundException or an untyped 404', async () => {

@@ -255,19 +255,24 @@ function eventSelectorView(selector: EventSelector) {
     }
 }
 
+/** A field selector with the operators it sets. Floci sends every operator, the unset ones as empty lists. */
 function advancedEventSelectorView(selector: AdvancedEventSelector) {
     return {
         name: selector.Name ?? null,
         fieldSelectors: (selector.FieldSelectors ?? []).map((field) => ({
             field: field.Field ?? null,
-            ...(field.Equals ? {equals: field.Equals} : {}),
-            ...(field.StartsWith ? {startsWith: field.StartsWith} : {}),
-            ...(field.EndsWith ? {endsWith: field.EndsWith} : {}),
-            ...(field.NotEquals ? {notEquals: field.NotEquals} : {}),
-            ...(field.NotStartsWith ? {notStartsWith: field.NotStartsWith} : {}),
-            ...(field.NotEndsWith ? {notEndsWith: field.NotEndsWith} : {}),
+            ...operator('equals', field.Equals),
+            ...operator('startsWith', field.StartsWith),
+            ...operator('endsWith', field.EndsWith),
+            ...operator('notEquals', field.NotEquals),
+            ...operator('notStartsWith', field.NotStartsWith),
+            ...operator('notEndsWith', field.NotEndsWith),
         })),
     }
+}
+
+function operator(name: string, values: string[] | undefined): Record<string, string[]> {
+    return values && values.length > 0 ? {[name]: values} : {}
 }
 
 /** The record as a trail delivers it, parsed, or as sent when it does not parse. */
