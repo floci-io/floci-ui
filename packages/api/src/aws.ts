@@ -42,6 +42,7 @@ import { ECSClient } from "@aws-sdk/client-ecs";
 import { ECRClient } from "@aws-sdk/client-ecr";
 import { CloudFrontClient } from "@aws-sdk/client-cloudfront";
 import { Route53Client } from "@aws-sdk/client-route-53";
+import { ServiceDiscoveryClient } from "@aws-sdk/client-servicediscovery";
 import { ResourceGroupsClient } from "@aws-sdk/client-resource-groups";
 import { SchedulerClient } from "@aws-sdk/client-scheduler";
 import { XRayClient } from "@aws-sdk/client-xray";
@@ -152,6 +153,7 @@ export type AwsClients = {
   ecr: ECRClient;
   cloudfront: CloudFrontClient;
   route53: Route53Client;
+  serviceDiscovery: ServiceDiscoveryClient;
   scheduler: SchedulerClient;
   athena: AthenaClient;
   glue: GlueClient;
@@ -214,6 +216,7 @@ function buildClients(accountId: string, region: string): AwsClients {
     ecr: new ECRClient(base),
     cloudfront: new CloudFrontClient(base),
     route53: new Route53Client(base),
+    serviceDiscovery: new ServiceDiscoveryClient(base),
     scheduler: new SchedulerClient(base),
     athena: new AthenaClient(base),
     // Floci core sends Glue table times with nanosecond precision, which the SDK refuses.

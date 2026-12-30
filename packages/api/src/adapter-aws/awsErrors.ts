@@ -140,6 +140,8 @@ const NOT_FOUND_NAMES = new Set([
     'NoSuchLogGroup',
     'NoSuchHostedZone',
     'NoSuchHealthCheck',
+    'NamespaceNotFound',
+    'ServiceNotFound',
     'NoSuchResourceException',
     'EntityNotFoundException',
     'FileSystemNotFound',

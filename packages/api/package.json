@@ -52,6 +52,7 @@
     "@aws-sdk/client-sagemaker": "^3.1177.0",
     "@aws-sdk/client-scheduler": "^3.1177.0",
     "@aws-sdk/client-secrets-manager": "^3.1177.0",
+    "@aws-sdk/client-servicediscovery": "^3.1177.0",
     "@aws-sdk/client-sfn": "^3.1177.0",
     "@aws-sdk/client-sns": "^3.1177.0",
     "@aws-sdk/client-sqs": "^3.1177.0",

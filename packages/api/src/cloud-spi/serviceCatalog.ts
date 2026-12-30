@@ -255,6 +255,15 @@ export const SERVICE_CATALOG = {
         group: 'Networking',
         order: 40,
     },
+    servicediscovery: {
+        displayName: 'Service Discovery',
+        displayNameByCloud: {aws: 'Cloud Map'},
+        description: 'Register namespaces and the services that applications look up by name.',
+        docsSlugByCloud: {aws: 'cloudmap'},
+        iconKey: 'networking',
+        group: 'Networking',
+        order: 50,
+    },
     messaging: {
         displayName: 'Messaging',
         displayNameByCloud: {aws: 'SQS', azure: 'Service Bus', gcp: 'Pub/Sub', oci: 'Queue'},
