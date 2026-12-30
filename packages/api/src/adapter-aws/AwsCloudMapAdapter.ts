@@ -86,6 +86,8 @@ const NAMESPACE_NAME_RULES: Record<NamespaceType, {pattern: RegExp; message: str
 
 const SERVICE_NAME = new RegExp(AWS_CLOUD_MAP_SERVICE_NAME_PATTERN)
 
+const SERVICE_HAS_INSTANCES = 'Deregister its instances first: this console does not deregister instances.'
+
 /** What a service row says about its namespace. */
 interface NamespaceRef {
     id: string
@@ -360,6 +362,8 @@ function serviceResource(service: ServiceSummary, namespace: NamespaceRef | null
         region: regionFromArn(arn),
         createdAt: service.CreateDate?.toISOString() ?? null,
         status: null,
+        // The runtime refuses to delete a service that has instances, and this console cannot deregister them.
+        ...((service.InstanceCount ?? 0) > 0 ? {unavailableActions: {delete: SERVICE_HAS_INSTANCES}} : {}),
         metadata: {
             provider: 'aws',
             arn: arn || null,

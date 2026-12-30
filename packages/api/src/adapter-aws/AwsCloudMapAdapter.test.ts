@@ -436,6 +436,23 @@ describe('AwsCloudMapAdapter delete', () => {
         expect((sent[0] as DeleteServiceCommand).input).toEqual({Id: SERVICE.Id})
     })
 
+    test('a service with instances offers no delete, as this console cannot deregister them', async () => {
+        const adapter = createAdapter(async (command) => {
+            if (command instanceof ListNamespacesCommand) return {Namespaces: [HTTP_NAMESPACE]}
+            if (command instanceof ListServicesCommand) {
+                return {Services: [SERVICE, {...SERVICE, Id: 'srv-idle000000000001', Name: 'idle', InstanceCount: 0}]}
+            }
+            return {}
+        })
+
+        const [namespace, withInstances, idle] = await adapter.list()
+
+        expect(withInstances.unavailableActions).toEqual({delete: 'Deregister its instances first: this console does not deregister instances.'})
+        expect(idle.unavailableActions).toBeUndefined()
+        // A namespace keeps its delete, so a bulk delete of it with its services still removes the services first.
+        expect(namespace.unavailableActions).toBeUndefined()
+    })
+
     test('a namespace delete reads its operation once, and resolves while it is pending', async () => {
         for (const status of ['SUCCESS', 'PENDING', 'SUBMITTED']) {
             const {adapter, sent, count} = recordingAdapter(async (command) => {
