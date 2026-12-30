@@ -335,6 +335,15 @@ export const SERVICE_CATALOG = {
         group: 'Integration',
         order: 16,
     },
+    messagebroker: {
+        displayName: 'Message Brokers',
+        displayNameByCloud: {aws: 'Amazon MQ'},
+        description: 'Run managed RabbitMQ brokers and browse their configurations.',
+        docsSlugByCloud: {aws: 'amazonmq'},
+        iconKey: 'messaging',
+        group: 'Integration',
+        order: 17,
+    },
     identity: {
         globalIn: ['aws'],
         displayName: 'Identity',
