@@ -68,13 +68,19 @@ const PaymentCryptographyPanel = lazyPanel(() => import("@/components/PaymentCry
 const AzureKeyVaultPanel = lazyPanel(() => import("@/components/AzureKeyVaultPanel").then((m) => m.AzureKeyVaultPanel));
 const EventGridSubscriptionsPanel = lazyPanel(() => import("@/components/EventGridSubscriptionsPanel").then((m) => m.EventGridSubscriptionsPanel));
 const OciGovernancePanel = lazyPanel(() => import("@/components/OciGovernancePanel").then((m) => m.OciGovernancePanel));
+/** When a container instance is read again after a power action, in milliseconds. */
+const POWER_SETTLE_REFRESH_MS = [3000, 8000];
+const OciContainerLogsPanel = lazyPanel(() => import("@/components/OciContainerLogsPanel").then((m) => m.OciContainerLogsPanel));
+const AzureWebAppPanel = lazyPanel(() => import("@/components/AzureWebAppPanel").then((m) => m.AzureWebAppPanel));
 const OciParPanel = lazyPanel(() => import("@/components/OciParPanel").then((m) => m.OciParPanel));
+const OciRegistryImagesPanel = lazyPanel(() => import("@/components/OciRegistryImagesPanel").then((m) => m.OciRegistryImagesPanel));
 const GcpProjectPanel = lazyPanel(() => import("@/components/GcpProjectPanel").then((m) => m.GcpProjectPanel));
 const OciIdentityPanel = lazyPanel(() => import("@/components/OciIdentityPanel").then((m) => m.OciIdentityPanel));
 const OciKmsActionsPanel = lazyPanel(() => import("@/components/OciKmsActionsPanel").then((m) => m.OciKmsActionsPanel));
 const SecretValuePanel = lazyPanel(() => import("@/components/SecretValuePanel").then((m) => m.SecretValuePanel));
 const SqsMessagingPanel = lazyPanel(() => import("@/components/SqsMessagingPanel").then((m) => m.SqsMessagingPanel));
 const StreamMessagesPanel = lazyPanel(() => import("@/components/StreamMessagesPanel").then((m) => m.StreamMessagesPanel));
+const FirehoseRecordsPanel = lazyPanel(() => import("@/components/FirehoseRecordsPanel").then((m) => m.FirehoseRecordsPanel));
 const LogsQueryPanel = lazyPanel(() => import("@/components/LogsQueryPanel").then((m) => m.LogsQueryPanel));
 const SageMakerDashboardPanel = lazyPanel(() => import("@/components/SageMakerDashboardPanel").then((m) => m.SageMakerDashboardPanel));
 
@@ -1200,6 +1206,28 @@ export function DynamicResourceView({
       {service === "storage" && cloud === "oci" && (
         <OciParPanel resource={selected} runtimeReachable={canUseRuntime} />
       )}
+      {service === "containers" && cloud === "oci" && (
+        <OciContainerLogsPanel resource={activeSelected} runtimeReachable={canUseRuntime} />
+      )}
+      {service === "webapps" && cloud === "azure" && (
+        <AzureWebAppPanel
+          resource={inspectedDetail}
+          selected={activeSelected}
+          detailError={resourceDetailQuery.error as Error | null}
+        />
+      )}
+      {service === "registry" && cloud === "oci" && (
+        <OciRegistryImagesPanel
+          resource={activeSelected}
+          runtimeReachable={canUseRuntime}
+          onChanged={() => {
+            void qc.invalidateQueries({queryKey: cloudQueryKeys.explorer(cloud, service, accountId, region)});
+            if (activeSelected) {
+              void qc.invalidateQueries({queryKey: cloudQueryKeys.explorerResource(cloud, service, accountId, region, activeSelected.id)});
+            }
+          }}
+        />
+      )}
       {service === "events" && cloud === "azure" && (
         <EventGridSubscriptionsPanel resource={activeSelected} runtimeReachable={canUseRuntime} />
       )}
@@ -1225,15 +1253,21 @@ export function DynamicResourceView({
           }}
         />
       )}
-      {service === "compute" && cloud !== "aws" && (
+      {((service === "compute" && cloud !== "aws") || (service === "containers" && cloud === "oci")) && (
         <ComputePowerPanel
           resource={inspectedResource}
           capabilities={resourceCapabilities}
           onChanged={() => {
-            void qc.invalidateQueries({queryKey: cloudQueryKeys.explorer(cloud, service, accountId, region)});
-            if (activeSelected) {
-              void qc.invalidateQueries({queryKey: cloudQueryKeys.explorerResource(cloud, service, accountId, region, activeSelected.id)});
-            }
+            const refresh = () => {
+              void qc.invalidateQueries({queryKey: cloudQueryKeys.explorer(cloud, service, accountId, region)});
+              if (activeSelected) {
+                void qc.invalidateQueries({queryKey: cloudQueryKeys.explorerResource(cloud, service, accountId, region, activeSelected.id)});
+              }
+            };
+            refresh();
+            // Container instances answer a power action before Docker has finished, so the first read
+            // still says UPDATING; read again shortly after so the state and the buttons settle.
+            if (service === "containers") POWER_SETTLE_REFRESH_MS.forEach((delay) => window.setTimeout(refresh, delay));
           }}
         />
       )}
@@ -1382,6 +1416,13 @@ export function DynamicResourceView({
       )}
       {service === "streams" && cloud === "oci" && (
         <StreamMessagesPanel
+          cloud={cloud}
+          resource={activeSelected}
+          runtimeReachable={canUseRuntime}
+        />
+      )}
+      {service === "firehose" && cloud === "aws" && (
+        <FirehoseRecordsPanel
           cloud={cloud}
           resource={activeSelected}
           runtimeReachable={canUseRuntime}

@@ -17,9 +17,10 @@ const ACTIONS: Array<{action: ComputePowerAction; fallbackLabel: string}> = [
   {action: "reboot", fallbackLabel: "Restart"},
 ];
 
-/** Azure reports `running`, GCP `RUNNING`; anything else counts as not running. */
+/** Azure reports `running`, GCP `RUNNING`, OCI Container Instances `ACTIVE`; anything else counts as not running. */
 function isRunning(resource: CloudResource): boolean {
-  return resource.status?.toLowerCase() === "running";
+  const status = resource.status?.toLowerCase();
+  return status === "running" || status === "active";
 }
 
 export function ComputePowerPanel({resource, capabilities, onChanged}: ComputePowerPanelProps) {
@@ -48,7 +49,9 @@ export function ComputePowerPanel({resource, capabilities, onChanged}: ComputePo
     setPending(action);
     setError(null);
     try {
-      await powerComputeResource(resource.cloud, id, action);
+      await (resource.service === "containers"
+        ? powerComputeResource(resource.cloud, id, action, undefined, "containers")
+        : powerComputeResource(resource.cloud, id, action));
       onChanged();
     } catch (err) {
       if (!stale()) setError(err instanceof Error ? err.message : String(err));

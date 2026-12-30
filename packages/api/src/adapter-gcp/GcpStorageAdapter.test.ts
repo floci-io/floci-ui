@@ -281,6 +281,15 @@ describe('GcpStorageAdapter', () => {
             expect(download.contentLength).toBe(5)
         })
 
+        test('getObject leaves out the length of an encoded object, which fetch decodes', async () => {
+            stubFetch(() => new Response('hello', {
+                status: 200,
+                headers: {'content-encoding': 'gzip', 'content-length': '25'},
+            }))
+            const download = await adapter().getObject('assets', 'dir/a.txt')
+            expect(download.contentLength).toBeNull()
+        })
+
         test('getObject falls back to octet-stream when the runtime sends no content type', async () => {
             stubFetch(() => {
                 const res = new Response(new Uint8Array([1, 2, 3]), {status: 200})

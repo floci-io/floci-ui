@@ -175,6 +175,18 @@ describe('GcpComputeAdapter', () => {
         expect(calls[0].url).toBe(`${ENDPOINT}${PROJECT_PATH}/zones/us-central1-a/instances/vm1`)
     })
 
+    test('waits for the delete operation and surfaces its failure', async () => {
+        let operationReads = 0
+        stubFetch((_url, init) => {
+            if (init?.method === 'DELETE') return json(operation('PENDING'))
+            operationReads++
+            return json(operation('DONE', {errors: [{message: 'resource in use'}]}))
+        })
+
+        await expect(adapter().delete('us-central1-a/vm1')).rejects.toBeInstanceOf(RuntimeError)
+        expect(operationReads).toBe(1)
+    })
+
     test('maps start, stop and reboot to start, stop and reset', async () => {
         const calls = stubFetch(() => json(operation('DONE')))
 

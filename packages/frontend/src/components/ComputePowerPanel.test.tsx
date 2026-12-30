@@ -129,3 +129,31 @@ describe('OCI instance transitions', () => {
     expect(powerComputeResource).toHaveBeenCalledWith('oci', resource.id, 'start');
   });
 });
+
+describe('OCI container instances', () => {
+  const containerInstance = (status: string): CloudResource => ({
+    ...instance(status), cloud: 'oci', service: 'containers', id: 'ocid1.computecontainerinstance.oc1.iad.web',
+  });
+
+  it('treats ACTIVE as running and stops it under the containers service', async () => {
+    vi.mocked(powerComputeResource).mockClear();
+    const resource = containerInstance('ACTIVE');
+    render(<ComputePowerPanel resource={resource} capabilities={capabilities} onChanged={vi.fn()} />);
+
+    expect(screen.getByRole('button', {name: 'Start'})).toBeDisabled();
+    expect(screen.getByRole('button', {name: 'Reset'})).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', {name: 'Stop'}));
+
+    expect(powerComputeResource).toHaveBeenCalledWith('oci', resource.id, 'stop', undefined, 'containers');
+  });
+
+  it('starts an INACTIVE one and offers nothing else', async () => {
+    vi.mocked(powerComputeResource).mockClear();
+    const resource = containerInstance('INACTIVE');
+    render(<ComputePowerPanel resource={resource} capabilities={capabilities} onChanged={vi.fn()} />);
+
+    expect(screen.getByRole('button', {name: 'Stop'})).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', {name: 'Start'}));
+    expect(powerComputeResource).toHaveBeenCalledWith('oci', resource.id, 'start', undefined, 'containers');
+  });
+});
