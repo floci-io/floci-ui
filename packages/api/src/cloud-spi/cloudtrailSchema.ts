@@ -13,10 +13,13 @@ export const AWS_CLOUDTRAIL_TRAIL_NAME_PATTERN = '^(?!\\d+\\.\\d+\\.\\d+\\.\\d+$
 export const AWS_CLOUDTRAIL_TRAIL_NAME_MESSAGE =
     'Use 3 to 128 letters, numbers, periods, underscores, or hyphens, starting and ending with a letter or number, with no two separators in a row and not an IP address.'
 
-/** S3 bucket names: 3 to 63 lowercase letters, numbers, periods or hyphens, starting and ending with a letter or number. */
-export const AWS_CLOUDTRAIL_BUCKET_NAME_PATTERN = '^[a-z0-9][a-z0-9.\\-]{1,61}[a-z0-9]$'
+/**
+ * S3 bucket names: 3 to 63 lowercase letters, numbers, periods or hyphens, starting and ending with a
+ * letter or number, with no two periods in a row and not in IP address format.
+ */
+export const AWS_CLOUDTRAIL_BUCKET_NAME_PATTERN = '^(?!\\d+\\.\\d+\\.\\d+\\.\\d+$)(?!.*\\.\\.)[a-z0-9][a-z0-9.\\-]{1,61}[a-z0-9]$'
 export const AWS_CLOUDTRAIL_BUCKET_NAME_MESSAGE =
-    'Use 3 to 63 lowercase letters, numbers, periods, or hyphens, starting and ending with a letter or number.'
+    'Use 3 to 63 lowercase letters, numbers, periods, or hyphens, starting and ending with a letter or number, with no two periods in a row and not an IP address.'
 
 const awsCloudTrailColumns: TableColumnSchema[] = [
     {name: 'name', label: 'Name'},

@@ -513,7 +513,7 @@ describe('AwsCloudTrailAdapter create', () => {
     })
 
     test('refuses an invalid bucket name before any request', async () => {
-        for (const s3BucketName of ['', 'ab', 'Audit-Logs', 'audit_logs', '-audit', 'audit-', 'a'.repeat(64)]) {
+        for (const s3BucketName of ['', 'ab', 'Audit-Logs', 'audit_logs', '-audit', 'audit-', 'a'.repeat(64), 'a..b', '192.168.1.1']) {
             const {adapter, sent} = recording()
             await expect(adapter.create({values: {name: 'audit-trail', s3BucketName}})).rejects.toBeInstanceOf(ValidationError)
             expect({s3BucketName, sent}).toEqual({s3BucketName, sent: []})
@@ -546,6 +546,10 @@ describe('AwsCloudTrailAdapter create', () => {
         expect(bucketOk('audit.logs-2026')).toBe(true)
         expect(bucketOk('Audit-Logs')).toBe(false)
         expect(bucketOk('a'.repeat(64))).toBe(false)
+        expect(bucketOk('a..b')).toBe(false)
+        expect(bucketOk('192.168.1.1')).toBe(false)
+        expect(bucketOk('a.b')).toBe(true)
+        expect(bucketOk('192.168.1.1a')).toBe(true)
     })
 
     test('a taken name reaches the console as a 409 with the runtime message', async () => {
