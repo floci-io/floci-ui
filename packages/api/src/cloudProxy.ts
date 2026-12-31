@@ -113,6 +113,7 @@ import {AwsEcsAdapter} from './adapter-aws/AwsEcsAdapter'
 import {AwsRegistryAdapter} from './adapter-aws/AwsRegistryAdapter'
 import {AwsCloudFrontAdapter} from './adapter-aws/AwsCloudFrontAdapter'
 import {AwsRoute53Adapter} from './adapter-aws/AwsRoute53Adapter'
+import {AwsCloudMapAdapter} from './adapter-aws/AwsCloudMapAdapter'
 import {AwsSchedulerAdapter} from './adapter-aws/AwsSchedulerAdapter'
 import {AwsAthenaAdapter} from './adapter-aws/AwsAthenaAdapter'
 import {AwsGlueAdapter} from './adapter-aws/AwsGlueAdapter'
@@ -122,6 +123,7 @@ import {AwsResourceGroupsAdapter} from './adapter-aws/AwsResourceGroupsAdapter'
 import {AwsOrganizationsAdapter} from './adapter-aws/AwsOrganizationsAdapter'
 import {AwsXrayAdapter} from './adapter-aws/AwsXrayAdapter'
 import {AwsBackupAdapter} from './adapter-aws/AwsBackupAdapter'
+import {AwsMqAdapter} from './adapter-aws/AwsMqAdapter'
 import {AwsPipesAdapter} from './adapter-aws/AwsPipesAdapter'
 import {awsClientsForAccount, resolveAccountId, resolveRegion} from './aws'
 import {createEc2Service} from './services/ec2'
@@ -179,6 +181,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new AwsRegistryAdapter(clients.ecr),
         new AwsCloudFrontAdapter(clients.cloudfront),
         new AwsRoute53Adapter(clients.route53),
+        new AwsCloudMapAdapter(clients.serviceDiscovery),
         new AwsSchedulerAdapter(clients.scheduler),
         new AwsAthenaAdapter(clients.athena),
         new AwsGlueAdapter(clients.glue),
@@ -188,6 +191,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new AwsOrganizationsAdapter(clients.organizations),
         new AwsXrayAdapter(clients.xray, awsRegion),
         new AwsBackupAdapter(clients.backup),
+        new AwsMqAdapter(clients.mq),
         new AwsPipesAdapter(clients.pipes),
         new AzureStorageAdapter(),
         new AzureCommunicationEmailAdapter(),

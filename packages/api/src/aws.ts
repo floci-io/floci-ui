@@ -42,10 +42,12 @@ import { ECSClient } from "@aws-sdk/client-ecs";
 import { ECRClient } from "@aws-sdk/client-ecr";
 import { CloudFrontClient } from "@aws-sdk/client-cloudfront";
 import { Route53Client } from "@aws-sdk/client-route-53";
+import { ServiceDiscoveryClient } from "@aws-sdk/client-servicediscovery";
 import { ResourceGroupsClient } from "@aws-sdk/client-resource-groups";
 import { SchedulerClient } from "@aws-sdk/client-scheduler";
 import { XRayClient } from "@aws-sdk/client-xray";
 import { BackupClient } from "@aws-sdk/client-backup";
+import { MqClient } from "@aws-sdk/client-mq";
 import { PipesClient } from "@aws-sdk/client-pipes";
 import { STSClient } from "@aws-sdk/client-sts";
 import { cloudEndpoint } from "./service/endpoints";
@@ -153,6 +155,7 @@ export type AwsClients = {
   ecr: ECRClient;
   cloudfront: CloudFrontClient;
   route53: Route53Client;
+  serviceDiscovery: ServiceDiscoveryClient;
   scheduler: SchedulerClient;
   athena: AthenaClient;
   glue: GlueClient;
@@ -163,6 +166,7 @@ export type AwsClients = {
   xray: XRayClient;
   dsql: DSQLClient;
   backup: BackupClient;
+  mq: MqClient;
   pipes: PipesClient;
   sts: STSClient;
 };
@@ -216,6 +220,7 @@ function buildClients(accountId: string, region: string): AwsClients {
     ecr: new ECRClient(base),
     cloudfront: new CloudFrontClient(base),
     route53: new Route53Client(base),
+    serviceDiscovery: new ServiceDiscoveryClient(base),
     scheduler: new SchedulerClient(base),
     athena: new AthenaClient(base),
     // Floci core sends Glue table times with nanosecond precision, which the SDK refuses.
@@ -227,6 +232,7 @@ function buildClients(accountId: string, region: string): AwsClients {
     xray: new XRayClient(base),
     dsql: new DSQLClient(base),
     backup: new BackupClient(base),
+    mq: new MqClient(base),
     pipes: new PipesClient(base),
     sts: new STSClient(base),
   };
