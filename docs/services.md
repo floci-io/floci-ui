@@ -36,7 +36,7 @@ Generated from the service catalog and adapter registry, so it never drifts. Aft
 | Integration | Streams (AWS: Kinesis, Azure: Event Hubs, GCP: Managed Kafka, OCI: Streaming) | ✅ | ✅ | ✅ | ✅ |
 | Integration | Data Firehose | ✅ | – | – | – |
 | Integration | Managed Kafka (AWS: MSK) | ✅ | – | – | – |
-| Integration | Events (AWS: EventBridge, Azure: Event Grid, GCP: Eventarc) | ✅ | ✅ | ✅ | – |
+| Integration | Events (AWS: EventBridge, Azure: Event Grid, GCP: Eventarc) | ✅ | ✅ | ✅ | ✅ |
 | Integration | Event Buses (AWS: EventBridge V2) | ✅ | – | – | – |
 | Integration | Email (AWS: SES Mailbox, Azure: Communication Email) | 👁 | 👁 | – | – |
 | Integration | Scheduler (AWS: EventBridge Scheduler, GCP: Cloud Scheduler) | ✅ | – | ✅ | – |
@@ -162,3 +162,5 @@ Adding a service is a catalog row, a schema and an adapter, with no frontend cha
 </p>
 
 Azure Monitor lists and inspects Log Analytics workspaces. Workspace creation and deletion are supported. Application Insights components are read-only and require Floci-AZ 0.18.0 or later; older runtimes continue to show workspaces. KQL execution is not offered.
+
+OCI Events: rules list with their state and JSON condition (filterable by `ACTIVE` or `INACTIVE`), are created with a display name, JSON condition and one delivery action (Notifications topic, Streaming stream or Functions function OCID), are enabled or disabled from the row via `UpdateRule`, and are deleted. Inspecting a rule shows its condition and delivery actions. Invalid conditions are forwarded to the runtime so its HTTP 400 error reaches the caller. Verified with mocked runtime adapter tests covering list, empty state, inspect, create (ONS/OSS/FAAS), invalid-condition 400, enable/disable update, delete and service availability.
