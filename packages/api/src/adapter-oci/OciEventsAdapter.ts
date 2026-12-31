@@ -29,7 +29,7 @@ import {oci, type OciRuntimeClient} from '../oci'
 
 const API = '/20181201'
 const RULE_NAME_MAX_LENGTH = 255
-const OCID_PATTERN = /^ocid1\.[A-Za-z0-9._-]+$/
+const RULE_OCID_PATTERN = /^ocid1\.eventrule\.[A-Za-z0-9._-]+$/
 
 const TARGET_FIELD_BY_ACTION: Record<OciEventActionType, 'topicId' | 'streamId' | 'functionId'> = {
     ONS: 'topicId',
@@ -108,9 +108,9 @@ export class OciEventsAdapter implements CloudServiceAdapter {
         if (!displayName || displayName.length > RULE_NAME_MAX_LENGTH) {
             throw new ValidationError(`name is required and at most ${RULE_NAME_MAX_LENGTH} characters`)
         }
-        // Send condition to the runtime as given so invalid JSON surfaces the runtime's 400.
-        const condition = text(values.condition)
-        if (!condition) throw new ValidationError('condition is required')
+        // Keep the exact condition string for Floci-OCI so whitespace and malformed JSON are preserved as sent.
+        const condition = values.condition
+        if (typeof condition !== 'string' || !condition.trim()) throw new ValidationError('condition is required')
 
         const description = text(values.description)
         const isEnabled = values.isEnabled === undefined || values.isEnabled === ''
@@ -212,7 +212,7 @@ function normalizeAction(action: OciEventAction): Record<string, unknown> {
 }
 
 function assertRuleId(id: string): void {
-    if (!OCID_PATTERN.test(id)) throw new ValidationError('An Events rule OCID is required')
+    if (!RULE_OCID_PATTERN.test(id)) throw new ValidationError('An Events rule OCID is required')
 }
 
 function parseBoolean(value: unknown, field: string): boolean {

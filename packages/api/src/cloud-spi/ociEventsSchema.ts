@@ -92,6 +92,7 @@ export function ociEventsSchema(): ServiceSchema {
                 required: true,
                 defaultValue: 'ONS',
                 group: 'Action',
+                description: 'The destination service (Notifications, Streaming or Functions) must be running in Floci-OCI for events to be delivered. Saving an active rule does not guarantee delivery while its target service is disabled.',
                 options: [
                     {value: 'ONS', label: 'Notifications topic (ONS)'},
                     {value: 'OSS', label: 'Streaming stream (OSS)'},

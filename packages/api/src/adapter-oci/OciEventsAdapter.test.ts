@@ -125,6 +125,17 @@ describe('OCI Events', () => {
         await expect(missing.adapter.get('nope')).rejects.toBeInstanceOf(ValidationError)
     })
 
+    test('rejects non-eventrule OCI resource OCIDs without calling the runtime', async () => {
+        const {adapter, calls} = setup(() => Response.json(fullRule))
+
+        for (const wrongId of [topicId, streamId, functionId]) {
+            await expect(adapter.get(wrongId)).rejects.toBeInstanceOf(ValidationError)
+            await expect(adapter.update(wrongId, {values: {isEnabled: false}})).rejects.toBeInstanceOf(ValidationError)
+            await expect(adapter.delete(wrongId)).rejects.toBeInstanceOf(ValidationError)
+        }
+        expect(calls).toHaveLength(0)
+    })
+
     test('creates rules with ONS, OSS and FAAS actions', async () => {
         const {adapter, calls} = setup(() => Response.json(fullRule))
 
@@ -190,6 +201,39 @@ describe('OCI Events', () => {
         })
     })
 
+    test('preserves surrounding whitespace on a valid condition and leading NBSP on a malformed condition', async () => {
+        const paddedCondition = '  {"eventType":["com.oraclecloud.objectstorage.createobject"]}  '
+        const ok = setup(() => Response.json({...fullRule, condition: paddedCondition}))
+
+        await ok.adapter.create({
+            values: {
+                name: 'padded-condition',
+                condition: paddedCondition,
+                actionType: 'ONS',
+                topicId,
+            },
+        })
+        expect(JSON.parse(String(ok.calls[0].init.body)).condition).toBe(paddedCondition)
+
+        const nbspCondition = '\u00A0{}'
+        const bad = setup(() =>
+            Response.json({code: 'InvalidParameter', message: 'condition must be a JSON object'}, {status: 400}),
+        )
+        const err = await bad.adapter.create({
+            values: {
+                name: 'nbsp-condition',
+                condition: nbspCondition,
+                actionType: 'ONS',
+                topicId,
+            },
+        }).catch((caught: unknown) => caught)
+
+        expect(bad.calls).toHaveLength(1)
+        expect(JSON.parse(String(bad.calls[0].init.body)).condition).toBe(nbspCondition)
+        expect(err).toBeInstanceOf(ValidationError)
+        expect((err as Error).message).toContain('InvalidParameter: condition must be a JSON object')
+    })
+
     test('surfaces the runtime 400 when condition JSON is invalid', async () => {
         const {adapter, calls} = setup(() =>
             Response.json({code: 'InvalidParameter', message: 'condition must be a JSON object'}, {status: 400}),
@@ -247,6 +291,8 @@ describe('OCI Events', () => {
             {condition: '{}', actionType: 'ONS', topicId},
             {name: 'a'.repeat(256), condition: '{}', actionType: 'ONS', topicId},
             {name: 'missing-cond', actionType: 'ONS', topicId},
+            {name: 'blank-cond', condition: '   ', actionType: 'ONS', topicId},
+            {name: 'non-string-cond', condition: {}, actionType: 'ONS', topicId},
             {name: 'bad-action', condition: '{}', actionType: 'SQS', topicId},
             {name: 'missing-topic', condition: '{}', actionType: 'ONS'},
             {name: 'missing-stream', condition: '{}', actionType: 'OSS'},
@@ -275,5 +321,6 @@ describe('OCI Events', () => {
         expect(schema.actions).toEqual(['list', 'create', 'update', 'delete', 'inspect'])
         expect(schema.capabilities?.resourceActions?.map((action) => action.name)).toEqual(schema.actions)
         expect(schema.updateFields?.map((field) => field.name)).toEqual(['isEnabled'])
+        expect(schema.fields.find((field) => field.name === 'actionType')?.description).toContain('must be running')
     })
 })
