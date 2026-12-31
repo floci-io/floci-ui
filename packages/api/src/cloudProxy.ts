@@ -113,6 +113,7 @@ import {AwsEcsAdapter} from './adapter-aws/AwsEcsAdapter'
 import {AwsRegistryAdapter} from './adapter-aws/AwsRegistryAdapter'
 import {AwsCloudFrontAdapter} from './adapter-aws/AwsCloudFrontAdapter'
 import {AwsRoute53Adapter} from './adapter-aws/AwsRoute53Adapter'
+import {AwsCloudMapAdapter} from './adapter-aws/AwsCloudMapAdapter'
 import {AwsSchedulerAdapter} from './adapter-aws/AwsSchedulerAdapter'
 import {AwsAthenaAdapter} from './adapter-aws/AwsAthenaAdapter'
 import {AwsGlueAdapter} from './adapter-aws/AwsGlueAdapter'
@@ -179,6 +180,7 @@ export function createCloudAdapterRegistry(accountId?: string | null, region?: s
         new AwsRegistryAdapter(clients.ecr),
         new AwsCloudFrontAdapter(clients.cloudfront),
         new AwsRoute53Adapter(clients.route53),
+        new AwsCloudMapAdapter(clients.serviceDiscovery),
         new AwsSchedulerAdapter(clients.scheduler),
         new AwsAthenaAdapter(clients.athena),
         new AwsGlueAdapter(clients.glue),

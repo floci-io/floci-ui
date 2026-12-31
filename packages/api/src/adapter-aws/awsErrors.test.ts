@@ -248,6 +248,27 @@ describe('route 53 errors', () => {
 })
 
 /**
+ * AWS Cloud Map answers a missing namespace or service with HTTP 400, which the
+ * status fallback would read as a validation error; the name table makes it a 404.
+ */
+describe('cloud map errors', () => {
+    test('a missing namespace or service is a 404', () => {
+        for (const name of ['NamespaceNotFound', 'ServiceNotFound']) {
+            const mapped = mapAwsSdkError(sdkError(name, {$metadata: {httpStatusCode: 400}}))
+
+            expect(mapped?.status).toBe(404)
+            expect(mapped?.code).toBe('resource_not_found')
+        }
+    })
+
+    test('a taken name, or a namespace or service still in use, is a 409', () => {
+        for (const name of ['NamespaceAlreadyExists', 'ServiceAlreadyExists', 'ResourceInUse']) {
+            expect(mapAwsSdkError(sdkError(name, {$metadata: {httpStatusCode: 400}}))?.status).toBe(409)
+        }
+    })
+})
+
+/**
  * ECR answers a missing repository with HTTP 400, which the status fallback would
  * read as a validation error; the name table makes it a 404.
  */
