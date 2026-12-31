@@ -330,7 +330,7 @@ export const SERVICE_CATALOG = {
         displayNameByCloud: {aws: 'EventBridge', azure: 'Event Grid', gcp: 'Eventarc'},
         description: 'Route events from producers to application targets.',
         descriptionByCloud: {azure: 'Manage Event Grid custom topics and browse their event subscriptions.'},
-        docsSlugByCloud: {aws: 'eventbridge', azure: 'event-grid', gcp: 'eventarc'},
+        docsSlugByCloud: {aws: 'eventbridge', azure: 'event-grid', gcp: 'eventarc', oci: 'events'},
         iconKey: 'events',
         group: 'Integration',
         order: 15,
