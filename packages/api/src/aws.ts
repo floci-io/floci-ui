@@ -48,6 +48,7 @@ import { SchedulerClient } from "@aws-sdk/client-scheduler";
 import { XRayClient } from "@aws-sdk/client-xray";
 import { BackupClient } from "@aws-sdk/client-backup";
 import { MqClient } from "@aws-sdk/client-mq";
+import { PipesClient } from "@aws-sdk/client-pipes";
 import { STSClient } from "@aws-sdk/client-sts";
 import { cloudEndpoint } from "./service/endpoints";
 
@@ -166,6 +167,7 @@ export type AwsClients = {
   dsql: DSQLClient;
   backup: BackupClient;
   mq: MqClient;
+  pipes: PipesClient;
   sts: STSClient;
 };
 
@@ -231,6 +233,7 @@ function buildClients(accountId: string, region: string): AwsClients {
     dsql: new DSQLClient(base),
     backup: new BackupClient(base),
     mq: new MqClient(base),
+    pipes: new PipesClient(base),
     sts: new STSClient(base),
   };
 }

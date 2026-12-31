@@ -4,6 +4,7 @@ import {InMemoryTransport} from '@modelcontextprotocol/sdk/inMemory.js'
 import {Hono} from 'hono'
 import {createApiApp} from '../app'
 import {NotFoundError} from '../cloud-spi/errors'
+import {awsPipesSchema} from '../cloud-spi/pipesSchema'
 import type {CloudProvider, CloudResource, CloudServiceAdapter, ServiceSchema} from '../cloud-spi/types'
 import {createCloudAdapterRegistry} from '../cloudProxy'
 import {CloudAdapterRegistry} from '../registry/CloudAdapterRegistry'
@@ -664,5 +665,41 @@ describe('the console API\'s /api/mcp route', () => {
         const rebound = new Request('http://evil.example:4502/mcp', {headers: {origin: 'http://evil.example:4502'}})
         expect(mcpOriginAllowed(rebound, [])).toBe(false)
         expect(mcpOriginAllowed(rebound, ['http://evil.example:4502'])).toBe(true)
+    })
+})
+
+describe('run_action pipes', () => {
+    test('start and stop reach the pipes adapter, not the compute one', async () => {
+        const calls: string[] = []
+        const pipe = {...queue('orders-pipe'), service: 'pipes', type: 'pipe', status: 'RUNNING'}
+        const pipesAdapter = {
+            cloud: 'aws',
+            service: 'pipes',
+            schema: () => awsPipesSchema(),
+            list: async () => [pipe],
+            get: async () => pipe,
+            start: async (id: string) => { calls.push(`start ${id}`) },
+            stop: async (id: string) => { calls.push(`stop ${id}`) },
+        } as unknown as CloudServiceAdapter
+        const computeAdapter = {
+            cloud: 'aws',
+            service: 'compute',
+            schema: () => ({...queueSchema, service: 'compute', displayName: 'Compute', capabilities: {}}),
+            list: async () => [],
+            get: async () => null,
+            start: async (id: string) => { calls.push(`compute start ${id}`) },
+        } as unknown as CloudServiceAdapter
+        const service = new CloudProxyService(new CloudAdapterRegistry([pipesAdapter, computeAdapter]), stubProbes(), null)
+        const {client} = await connect({serviceFor: () => service})
+
+        const described = JSON.parse((await call(client, 'describe_service', {cloud: 'aws', service: 'pipes'})).text)
+        expect(described.runActions.map((a: {name: string}) => a.name)).toEqual(expect.arrayContaining(['start', 'stop']))
+
+        const started = await call(client, 'run_action', {cloud: 'aws', service: 'pipes', id: 'orders-pipe', action: 'start'})
+        const stopped = await call(client, 'run_action', {cloud: 'aws', service: 'pipes', id: 'orders-pipe', action: 'stop'})
+
+        expect(started.isError).not.toBe(true)
+        expect(stopped.isError).not.toBe(true)
+        expect(calls).toEqual(['start orders-pipe', 'stop orders-pipe'])
     })
 })

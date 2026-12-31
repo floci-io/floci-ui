@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import {KEY_CONDITION_OPERATORS, MAX_PAGE_LIMIT, parseKeyQuery, type CollectionActionName, type ItemActionName} from '../cloud-spi/childCollections'
 import {NotSupportedError, ValidationError} from '../cloud-spi/errors'
-import {MAX_QUERY_LOG_GROUPS} from '../cloud-spi/types'
+import {MAX_QUERY_LOG_GROUPS, type PowerService} from '../cloud-spi/types'
 import type {
     CapabilitySchema,
     CloudServiceAdapter,
@@ -127,6 +127,11 @@ function base64Bytes(value: string, field: string, maxBytes: number): Uint8Array
 }
 
 const toBase64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64')
+
+/** The power route a service's verbs go through: compute instances are the default. */
+function powerServiceOf(service: CloudServiceType): PowerService {
+    return service === 'containers' || service === 'pipes' ? service : 'compute'
+}
 
 function requireService(target: ActionTarget, services: CloudServiceType[], verb: string): void {
     if (!services.includes(target.serviceType)) {
@@ -303,17 +308,17 @@ const RESOURCE_ACTIONS: Record<ResourceActionName, McpAction | null> = {
         return {ok: true}
     }),
 
-    start: action('resourceActions', 'start', 'write', 'Start an instance.', {}, (t) => {
-        requireService(t, ['compute', 'containers'], 'Start')
-        return t.service.powerCompute(t.cloud, t.id, 'start', t.serviceType === 'containers' ? 'containers' : 'compute')
+    start: action('resourceActions', 'start', 'write', 'Start an instance or a pipe.', {}, (t) => {
+        requireService(t, ['compute', 'containers', 'pipes'], 'Start')
+        return t.service.powerCompute(t.cloud, t.id, 'start', powerServiceOf(t.serviceType))
     }),
-    stop: action('resourceActions', 'stop', 'write', 'Stop an instance.', {}, (t) => {
-        requireService(t, ['compute', 'containers'], 'Stop')
-        return t.service.powerCompute(t.cloud, t.id, 'stop', t.serviceType === 'containers' ? 'containers' : 'compute')
+    stop: action('resourceActions', 'stop', 'write', 'Stop an instance or a pipe.', {}, (t) => {
+        requireService(t, ['compute', 'containers', 'pipes'], 'Stop')
+        return t.service.powerCompute(t.cloud, t.id, 'stop', powerServiceOf(t.serviceType))
     }),
     reboot: action('resourceActions', 'reboot', 'write', 'Reboot an instance.', {}, (t) => {
         requireService(t, ['compute', 'containers'], 'Reboot')
-        return t.service.powerCompute(t.cloud, t.id, 'reboot', t.serviceType === 'containers' ? 'containers' : 'compute')
+        return t.service.powerCompute(t.cloud, t.id, 'reboot', powerServiceOf(t.serviceType))
     }),
 }
 

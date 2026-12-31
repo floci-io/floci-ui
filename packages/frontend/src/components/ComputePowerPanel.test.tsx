@@ -157,3 +157,35 @@ describe('OCI container instances', () => {
     expect(powerComputeResource).toHaveBeenCalledWith('oci', resource.id, 'start', undefined, 'containers');
   });
 });
+
+describe('EventBridge pipes', () => {
+  const pipe = (status: string): CloudResource => ({
+    ...instance(status), cloud: 'aws', service: 'pipes', type: 'pipe', id: 'orders-pipe', name: 'orders-pipe', region: 'us-east-1',
+  });
+  const pipeCapabilities = [available('start', 'Start'), available('stop', 'Stop')];
+
+  it('labels the panel for a pipe and stops a running one under the pipes service', async () => {
+    vi.mocked(powerComputeResource).mockClear();
+    vi.mocked(powerComputeResource).mockResolvedValue(pipe('STOPPED'));
+    const resource = pipe('RUNNING');
+    render(<ComputePowerPanel resource={resource} capabilities={pipeCapabilities} onChanged={vi.fn()} />);
+
+    expect(screen.getByText('Pipe actions')).toBeInTheDocument();
+    expect(screen.queryByRole('button', {name: 'Reset'})).not.toBeInTheDocument();
+    expect(screen.getByRole('button', {name: 'Start'})).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', {name: 'Stop'}));
+
+    expect(powerComputeResource).toHaveBeenCalledWith('aws', 'orders-pipe', 'stop', undefined, 'pipes');
+  });
+
+  it('starts a stopped pipe', async () => {
+    vi.mocked(powerComputeResource).mockClear();
+    vi.mocked(powerComputeResource).mockResolvedValue(pipe('RUNNING'));
+    render(<ComputePowerPanel resource={pipe('STOPPED')} capabilities={pipeCapabilities} onChanged={vi.fn()} />);
+
+    expect(screen.getByRole('button', {name: 'Stop'})).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', {name: 'Start'}));
+
+    expect(powerComputeResource).toHaveBeenCalledWith('aws', 'orders-pipe', 'start', undefined, 'pipes');
+  });
+});

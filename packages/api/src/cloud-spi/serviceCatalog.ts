@@ -353,6 +353,15 @@ export const SERVICE_CATALOG = {
         group: 'Integration',
         order: 17,
     },
+    pipes: {
+        displayName: 'Pipes',
+        displayNameByCloud: {aws: 'EventBridge Pipes'},
+        description: 'Connect a source to a target, with optional enrichment, and start or stop the pipe.',
+        docsSlugByCloud: {aws: 'pipes'},
+        iconKey: 'events',
+        group: 'Integration',
+        order: 18,
+    },
     identity: {
         globalIn: ['aws'],
         displayName: 'Identity',
