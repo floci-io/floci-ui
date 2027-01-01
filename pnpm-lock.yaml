@@ -37,6 +37,9 @@ importers:
       '@aws-sdk/client-cloudfront':
         specifier: ^3.1177.0
         version: 3.1177.0
+      '@aws-sdk/client-cloudtrail':
+        specifier: ^3.1177.0
+        version: 3.1177.0
       '@aws-sdk/client-cloudwatch':
         specifier: ^3.1177.0
         version: 3.1177.0
@@ -367,6 +370,10 @@ packages:
 
   '@aws-sdk/client-cloudfront@3.1177.0':
     resolution: {integrity: sha512-qCtwIpQalX+abQQIDd+B1ixzPWgt86hJCH1W3bWuVD2HgfzPcEioxijsprZMrEDu0yKNZdEcr/BAE2+WOt3OoA==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/client-cloudtrail@3.1177.0':
+    resolution: {integrity: sha512-sCtc8LfDmllTouf/pT38ggLJCcUUXHj/gCWu6ZL2/DAUqLLAptK8N71M+3R4wwsTpoTuIiCdHeigYCejfmLwsw==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/client-cloudwatch-logs@3.1177.0':
@@ -3385,6 +3392,17 @@ snapshots:
       '@smithy/fetch-http-handler': 5.8.1
       '@smithy/node-http-handler': 4.14.2
       '@smithy/types': 4.20.0
+      tslib: 2.9.1
+
+  '@aws-sdk/client-cloudtrail@3.1177.0':
+    dependencies:
+      '@aws-sdk/core': 3.982.3
+      '@aws-sdk/credential-provider-node': 3.973.3
+      '@aws-sdk/types': 3.975.3
+      '@smithy/core': 3.44.0
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
+      '@smithy/types': 4.22.0
       tslib: 2.9.1
 
   '@aws-sdk/client-cloudwatch-logs@3.1177.0':

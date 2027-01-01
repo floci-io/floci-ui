@@ -581,6 +581,15 @@ export const SERVICE_CATALOG = {
         group: 'Observability',
         order: 20,
     },
+    cloudtrail: {
+        displayName: 'Audit Trail',
+        displayNameByCloud: {aws: 'CloudTrail'},
+        description: 'Record API activity in trails and browse the recent event history.',
+        docsSlugByCloud: {aws: 'cloudtrail'},
+        iconKey: 'logs',
+        group: 'Observability',
+        order: 25,
+    },
     xray: {
         displayName: 'Tracing',
         displayNameByCloud: {aws: 'X-Ray', azure: 'Application Insights', gcp: 'Cloud Trace'},
