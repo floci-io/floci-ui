@@ -41,8 +41,9 @@ import {regionFromArn} from './arnRegion'
  * Region only, the one Region where AWS lets it be deleted.
  *
  * The event history is read newest first, four pages of 50, so the list holds
- * the newest 200 events, and an event row says the list is incomplete when
- * LookupEvents still has a page to give. Floci keeps that history in memory and
+ * the newest 200 events. That window is chosen, and the kind filter's label
+ * names it, so no event row carries `incompleteListing`, which says that rows
+ * the adapter could not read are missing. Floci keeps that history in memory and
  * records IAM and STS calls, S3 bucket calls and the Secrets Manager
  * `PutSecretValue` and `UpdateSecret` writes there, not CloudTrail's own
  * CreateTrail and DeleteTrail. Events are history: they cannot be deleted.
@@ -52,13 +53,11 @@ const EVENT_PREFIX = 'event:'
 /** LookupEvents answers at most 50 events a page. */
 const EVENT_PAGE_SIZE = 50
 const EVENT_PAGES = 4
-const EVENT_WINDOW = EVENT_PAGE_SIZE * EVENT_PAGES
 const STATUS_CONCURRENCY = 8
 const TRAIL_NAME = new RegExp(AWS_CLOUDTRAIL_TRAIL_NAME_PATTERN)
 const BUCKET_NAME = new RegExp(AWS_CLOUDTRAIL_BUCKET_NAME_PATTERN)
 
 const EVENT_DELETE_REASON = 'Events are a record of past calls: they cannot be deleted.'
-const INCOMPLETE_HISTORY = `Only the newest ${EVENT_WINDOW} events of the event history are listed.`
 
 export class AwsCloudTrailAdapter implements CloudServiceAdapter {
     readonly cloud = 'aws' as const
@@ -135,8 +134,7 @@ export class AwsCloudTrailAdapter implements CloudServiceAdapter {
             nextToken = response.NextToken
             page += 1
         } while (nextToken && page < EVENT_PAGES)
-        const incomplete = Boolean(nextToken)
-        return events.map((event) => eventResource(event, this.region, {incomplete}))
+        return events.map((event) => eventResource(event, this.region))
     }
 
     private async getEvent(eventId: string): Promise<CloudResource | null> {
@@ -214,7 +212,7 @@ function trailResource(trail: Trail, status: GetTrailStatusResponse | null, clie
 function eventResource(
     event: Event,
     region: string,
-    options: {incomplete?: boolean; includeRecord?: boolean} = {},
+    options: {includeRecord?: boolean} = {},
 ): CloudResource {
     const eventId = event.EventId ?? ''
     return {
@@ -227,7 +225,6 @@ function eventResource(
         createdAt: event.EventTime?.toISOString() ?? null,
         status: null,
         unavailableActions: {delete: EVENT_DELETE_REASON},
-        ...(options.incomplete ? {incompleteListing: INCOMPLETE_HISTORY} : {}),
         metadata: {
             provider: 'aws',
             eventId: eventId || null,

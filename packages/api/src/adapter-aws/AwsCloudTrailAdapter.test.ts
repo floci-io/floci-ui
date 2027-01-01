@@ -209,36 +209,33 @@ describe('AwsCloudTrailAdapter list', () => {
         expect(resources.every((resource) => resource.incompleteListing === undefined)).toBe(true)
     })
 
-    test('reads at most the newest 200 events and says the list is incomplete when a token remains', async () => {
-        let page = 0
-        const {adapter, sent} = recording(async (command) => {
-            if (!(command instanceof LookupEventsCommand)) return {}
-            page += 1
-            const events = Array.from({length: 50}, (_, index) => event(`id-${page}-${index}`, 'GetBucketAcl'))
-            return {Events: events, NextToken: `page-${page + 1}`}
-        })
+    test('lists at most the newest 200 events and marks no row incomplete, for a history of 0, 200 or 201 events', async () => {
+        // The 200-event window is chosen, not a read that failed, so no row carries incompleteListing.
+        const cases = [
+            {count: 0, tokens: [undefined], rows: 0},
+            {count: 200, tokens: [undefined, '50', '100', '150'], rows: 200},
+            {count: 201, tokens: [undefined, '50', '100', '150'], rows: 200},
+        ]
+        for (const {count, tokens, rows} of cases) {
+            // Newest first, 50 a page, and a token while events remain, as Floci pages the history.
+            const history = Array.from({length: count}, (_, index) => event(`id-${index}`, 'ListBuckets'))
+            const {adapter, sent} = recording(async (command) => {
+                if (!(command instanceof LookupEventsCommand)) return {}
+                const start = Number(command.input.NextToken ?? 0)
+                const end = start + 50
+                return {Events: history.slice(start, end), ...(end < count ? {NextToken: String(end)} : {})}
+            })
 
-        const resources = await adapter.list({filters: {kind: 'events'}})
+            const resources = await adapter.list({filters: {kind: 'events'}})
 
-        const lookups = sent.filter((command) => command instanceof LookupEventsCommand) as LookupEventsCommand[]
-        expect(lookups.map((command) => command.input.NextToken)).toEqual([undefined, 'page-2', 'page-3', 'page-4'])
-        expect(resources).toHaveLength(200)
-        expect(resources.every((resource) => resource.incompleteListing === 'Only the newest 200 events of the event history are listed.')).toBe(true)
-    })
-
-    test('a history of exactly four pages with no token left is complete', async () => {
-        let page = 0
-        const adapter = createAdapter(async (command) => {
-            if (!(command instanceof LookupEventsCommand)) return {}
-            page += 1
-            const events = Array.from({length: 50}, (_, index) => event(`id-${page}-${index}`, 'ListBuckets'))
-            return page < 4 ? {Events: events, NextToken: `page-${page + 1}`} : {Events: events}
-        })
-
-        const resources = await adapter.list({filters: {kind: 'events'}})
-
-        expect(resources).toHaveLength(200)
-        expect(resources.some((resource) => resource.incompleteListing)).toBe(false)
+            const lookups = sent.filter((command) => command instanceof LookupEventsCommand) as LookupEventsCommand[]
+            expect({count, tokens: lookups.map((command) => command.input.NextToken)}).toEqual({count, tokens})
+            expect({count, ids: resources.map((resource) => resource.id)}).toEqual({
+                count,
+                ids: Array.from({length: rows}, (_, index) => `event:id-${index}`),
+            })
+            expect({count, marked: resources.filter((resource) => 'incompleteListing' in resource).length}).toEqual({count, marked: 0})
+        }
     })
 
     test('the trails kind reads no event history, and the events kind reads no trails', async () => {
